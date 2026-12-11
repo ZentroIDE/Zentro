@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     type CommandId,
     eventToKeyToken,
@@ -10,6 +10,9 @@ import {
     normalizeBinding,
     registerCommandContribution,
 } from './shortcutRegistry';
+import { useEditorStore } from '../stores/editorStore';
+import { TAB_TYPE } from './constants';
+import type { TabGroup } from '../stores/editor/types';
 
 describe('shortcutRegistry contributions', () => {
     it('registers and unregisters command contributions', () => {
@@ -116,5 +119,183 @@ describe('tab shortcuts', () => {
         expect(normalizeBinding(getCommandById('editor.prevTab')?.defaultBinding ?? '')).toBe(
             press('PageUp'),
         );
+    });
+});
+
+describe('TABS mode key tokens', () => {
+    // Several TABS-mode bindings are written with a symbol that requires
+    // Shift on a US layout ($ < > ?). e.key already reports the shifted
+    // character directly (unlike Alt, Shift doesn't need the e.code
+    // fallback), so the binding string and the real key event must token-
+    // match without any extra normalization — this guards that assumption.
+    const press = (key: string, modifiers: Partial<KeyboardEventInit> = {}) =>
+        eventToKeyToken(new KeyboardEvent('keydown', { key, ...modifiers }));
+
+    it('matches Shift+$, Shift+<, Shift+> and Shift+? as reported by a real key event', () => {
+        expect(press('$', { shiftKey: true })).toBe(normalizeBinding('Shift+$'));
+        expect(press('<', { shiftKey: true })).toBe(normalizeBinding('Shift+<'));
+        expect(press('>', { shiftKey: true })).toBe(normalizeBinding('Shift+>'));
+        expect(press('?', { shiftKey: true })).toBe(normalizeBinding('Shift+?'));
+    });
+
+    it('matches Shift+H / Shift+L regardless of how the binding capitalizes the letter', () => {
+        expect(press('H', { shiftKey: true })).toBe(normalizeBinding('Shift+H'));
+        expect(press('L', { shiftKey: true })).toBe(normalizeBinding('Shift+L'));
+    });
+
+    it('matches the "g 0" and "g Shift+$" chords token by token', () => {
+        expect(press('g')).toBe(normalizeBinding('g 0').split(' ')[0]);
+        expect(press('0')).toBe(normalizeBinding('g 0').split(' ')[1]);
+        expect(press('$', { shiftKey: true })).toBe(normalizeBinding('g Shift+$').split(' ')[1]);
+    });
+
+    it('every TABS-mode extra binding is scoped to the tab strip and excludes input focus', () => {
+        const scopedIds = [
+            'tabs.focusPrev',
+            'tabs.focusNext',
+            'tabs.first',
+            'tabs.last',
+            'tabs.moveFirst',
+            'tabs.moveLast',
+            'tabs.moveToPrevGroup',
+            'tabs.moveToNextGroup',
+            'editor.renameActiveTab',
+            'tabs.showCheatsheet',
+        ] as const;
+        for (const id of scopedIds) {
+            const command = getCommandById(id);
+            expect(command?.defaultWhen, id).toBe('vimMode && tabStripFocus && !inputFocus');
+        }
+        for (const extra of getCommandById('editor.moveTabLeft')?.extraDefaultBindings ?? []) {
+            expect(extra.when).toMatch(/^(vimMode && )?tabStripFocus && !inputFocus$/);
+        }
+        for (const extra of getCommandById('editor.focusEditor')?.extraDefaultBindings ?? []) {
+            expect(extra.when).toMatch(/^(vimMode && )?tabStripFocus && !inputFocus$/);
+        }
+        for (const extra of getCommandById('editor.closeTab')?.extraDefaultBindings ?? []) {
+            expect(extra.when).toMatch(/^(vimMode && )?tabStripFocus && !inputFocus$/);
+        }
+    });
+});
+
+describe('TABS mode move/focus commands', () => {
+    function tab(id: string) {
+        return { id, name: id, query: '', isRunning: false, type: TAB_TYPE.QUERY };
+    }
+
+    function seedGroups(groups: TabGroup[], activeGroupId: string) {
+        useEditorStore.setState({
+            projectSessions: { __default__: { groups, activeGroupId } },
+            activeProjectId: '__default__',
+            groups,
+            activeGroupId,
+        });
+    }
+
+    function activeGroup() {
+        const state = useEditorStore.getState();
+        return state.groups.find(g => g.id === state.activeGroupId)!;
+    }
+
+    beforeEach(() => {
+        // tabs.moveToNextGroup's split-fallback path calls splitGroup(),
+        // which derives the new group's id from crypto.randomUUID() — not
+        // provided by the jsdom test environment.
+        vi.stubGlobal('crypto', { randomUUID: vi.fn(() => 'group-2') });
+        seedGroups(
+            [{ id: 'group-1', tabs: [tab('a'), tab('b'), tab('c')], activeTabId: 'b' }],
+            'group-1',
+        );
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        useEditorStore.setState({
+            projectSessions: {},
+            activeProjectId: null,
+            groups: [{ id: 'group-1', tabs: [], activeTabId: null }],
+            activeGroupId: 'group-1',
+        });
+    });
+
+    it('editor.moveTabLeft / editor.moveTabRight reorder within the group and stop at the edges', () => {
+        getCommandById('editor.moveTabRight')?.action();
+        expect(activeGroup().tabs.map(t => t.id)).toEqual(['a', 'c', 'b']);
+
+        getCommandById('editor.moveTabRight')?.action();
+        // "b" is now last — moving right again is a no-op, no wrap-around.
+        expect(activeGroup().tabs.map(t => t.id)).toEqual(['a', 'c', 'b']);
+
+        getCommandById('editor.moveTabLeft')?.action();
+        getCommandById('editor.moveTabLeft')?.action();
+        expect(activeGroup().tabs.map(t => t.id)).toEqual(['b', 'a', 'c']);
+        getCommandById('editor.moveTabLeft')?.action();
+        // "b" is now first — moving left again is a no-op.
+        expect(activeGroup().tabs.map(t => t.id)).toEqual(['b', 'a', 'c']);
+    });
+
+    it('tabs.first and tabs.last focus the ends without reordering', () => {
+        getCommandById('tabs.first')?.action();
+        expect(activeGroup().activeTabId).toBe('a');
+        expect(activeGroup().tabs.map(t => t.id)).toEqual(['a', 'b', 'c']);
+
+        getCommandById('tabs.last')?.action();
+        expect(activeGroup().activeTabId).toBe('c');
+        expect(activeGroup().tabs.map(t => t.id)).toEqual(['a', 'b', 'c']);
+    });
+
+    it('tabs.moveFirst and tabs.moveLast move the active tab to the ends', () => {
+        getCommandById('tabs.moveFirst')?.action();
+        expect(activeGroup().tabs.map(t => t.id)).toEqual(['b', 'a', 'c']);
+
+        getCommandById('tabs.moveLast')?.action();
+        expect(activeGroup().tabs.map(t => t.id)).toEqual(['a', 'c', 'b']);
+    });
+
+    it('tabs.moveToNextGroup moves the active tab into the adjacent group and follows it there', () => {
+        seedGroups(
+            [
+                { id: 'group-1', tabs: [tab('a'), tab('b')], activeTabId: 'b' },
+                { id: 'group-2', tabs: [tab('x')], activeTabId: 'x' },
+            ],
+            'group-1',
+        );
+
+        getCommandById('tabs.moveToNextGroup')?.action();
+
+        const state = useEditorStore.getState();
+        expect(state.activeGroupId).toBe('group-2');
+        expect(state.groups.find(g => g.id === 'group-1')?.tabs.map(t => t.id)).toEqual(['a']);
+        expect(state.groups.find(g => g.id === 'group-2')?.tabs.map(t => t.id)).toEqual(['x', 'b']);
+        expect(state.groups.find(g => g.id === 'group-2')?.activeTabId).toBe('b');
+    });
+
+    it('tabs.moveToNextGroup splits a new group to the right when there is none', () => {
+        getCommandById('tabs.moveToNextGroup')?.action();
+
+        const state = useEditorStore.getState();
+        expect(state.groups).toHaveLength(2);
+        expect(state.groups[0].tabs.map(t => t.id)).toEqual(['a', 'c']);
+        expect(state.groups[1].tabs.map(t => t.id)).toEqual(['b']);
+        expect(state.activeGroupId).toBe(state.groups[1].id);
+    });
+
+    it('tabs.moveToPrevGroup is a no-op with only one group (splitGroup never inserts to the left)', () => {
+        getCommandById('tabs.moveToPrevGroup')?.action();
+        const state = useEditorStore.getState();
+        expect(state.groups).toHaveLength(1);
+        expect(state.groups[0].tabs.map(t => t.id)).toEqual(['a', 'b', 'c']);
+    });
+
+    it('editor.renameActiveTab emits RENAME_TAB for the active tab', () => {
+        const seen: string[] = [];
+        const handler = (event: Event) => seen.push((event as CustomEvent<string>).detail);
+        window.addEventListener('zentro:rename-tab', handler);
+        try {
+            getCommandById('editor.renameActiveTab')?.action();
+            expect(seen).toEqual(['b']);
+        } finally {
+            window.removeEventListener('zentro:rename-tab', handler);
+        }
     });
 });

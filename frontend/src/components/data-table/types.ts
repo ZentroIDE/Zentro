@@ -119,6 +119,14 @@ export interface DataTableMeta {
     handleCellContextMenu: (event: React.MouseEvent, rowKey: RowKey, colIdx: number) => void;
     /** Keyboard navigation: select exactly this cell (no editor), clearing row selection. */
     handleCellNavigate: (rowKey: RowKey, colIdx: number) => void;
+    /** Keyboard range select (Shift+Arrow, Ctrl+A): replace the selection with `cells` and, when
+     *  given, move the cursor (`lastSelected`) there; the anchor stays put. */
+    handleSelectionRange: (
+        cells: SelectedCells,
+        cursor?: { rowKey: RowKey; colIdx: number },
+    ) => void;
+    /** cellKey where the current range started — the fixed corner Shift+Arrow grows from. */
+    selectionAnchor: string | null;
     handleRowHeaderMouseDown: (event: React.MouseEvent, rowKey: RowKey) => void;
     handleRowHeaderMouseEnter: (event: React.MouseEvent, rowKey: RowKey) => void;
     handleRowHeaderClick: (event: React.MouseEvent, rowKey: RowKey) => void;
@@ -129,6 +137,14 @@ export interface DataTableMeta {
     blurredColumnIndexes?: Record<number, true>;
     deletedRowKeys?: DeletedRowKeys;
     rowStates?: Record<RowKey, DataTableRowState>;
+}
+
+/** The rows and columns as the user currently sees them (sorted, filtered, reordered, minus hidden
+ *  columns) — the space range selection has to be computed in. */
+export interface VisibleLayout {
+    rowKeys: string[];
+    rowIndexByKey: Map<string, number>;
+    columns: DataColumnMeta[];
 }
 
 // ─── Column meta (internal) ───────────────────────────────────────────────────

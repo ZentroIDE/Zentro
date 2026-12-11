@@ -42,6 +42,7 @@ vi.mock('./layoutStore', () => ({
 
 import { utils } from '../../wailsjs/go/models';
 import { useSettingsStore } from './settingsStore';
+import { FETCH_BATCH_SIZE } from '../lib/constants';
 import { DEFAULT_SQL_FORMAT } from '../lib/sqlFormatSettings';
 import { DEFAULT_SQL_EDITOR_STYLE } from '../lib/sqlEditorStyle';
 
@@ -77,8 +78,8 @@ describe('settingsStore', () => {
             toastPlacement: 'bottom-left',
             connectTimeout: 10,
             queryTimeout: 60,
+            fetchBatchSize: 500,
             viewMode: false,
-            riskHighlight: true,
             minimap: false,
             errorLens: true,
             sqlFormat: DEFAULT_SQL_FORMAT,
@@ -101,7 +102,6 @@ describe('settingsStore', () => {
                 connect_timeout: 10,
                 query_timeout: 60,
                 view_mode: false,
-                risk_highlight: true,
                 minimap: false,
                 editor_focus_mode: false,
                 editor_focus_width: 900,
@@ -142,7 +142,6 @@ describe('settingsStore', () => {
                 connect_timeout: 10,
                 query_timeout: 60,
                 view_mode: false,
-                risk_highlight: true,
                 minimap: false,
                 editor_focus_mode: false,
                 editor_focus_width: 900,
@@ -188,7 +187,6 @@ describe('settingsStore', () => {
                 connect_timeout: 10,
                 query_timeout: 60,
                 view_mode: false,
-                risk_highlight: true,
                 minimap: false,
                 editor_focus_mode: false,
                 editor_focus_width: 900,
@@ -218,7 +216,6 @@ describe('settingsStore', () => {
             connect_timeout: 10,
             query_timeout: 60,
             view_mode: false,
-            risk_highlight: true,
             minimap: false,
             editor_focus_mode: false,
             editor_focus_width: 900,
@@ -276,6 +273,67 @@ describe('settingsStore', () => {
         });
     });
 
+    describe('rows per fetch', () => {
+        const basePrefs = {
+            theme: 'system',
+            font_size: 14,
+            toast_placement: 'bottom-left',
+            connect_timeout: 10,
+            query_timeout: 60,
+            view_mode: false,
+            minimap: false,
+            editor_focus_mode: false,
+            editor_focus_width: 900,
+            shortcuts: {},
+            shortcut_rules: [],
+        };
+
+        beforeEach(() => {
+            gatewayMock.settings.getEnvironmentPolicies.mockImplementation(
+                () => new Promise(() => undefined),
+            );
+            gatewayMock.settings.setPreferences.mockResolvedValue(ok(undefined));
+        });
+
+        it('uses the default when the saved config predates the setting', async () => {
+            gatewayMock.settings.getPreferences.mockResolvedValue(ok(basePrefs));
+
+            await useSettingsStore.getState().load();
+
+            expect(useSettingsStore.getState().fetchBatchSize).toBe(FETCH_BATCH_SIZE.default);
+        });
+
+        it('keeps a stored value inside the allowed range', async () => {
+            gatewayMock.settings.getPreferences.mockResolvedValue(
+                ok({ ...basePrefs, fetch_batch_size: 999999 }),
+            );
+
+            await useSettingsStore.getState().load();
+
+            expect(useSettingsStore.getState().fetchBatchSize).toBe(FETCH_BATCH_SIZE.max);
+        });
+
+        it('persists a new value and keeps it when an unrelated preference is saved', async () => {
+            gatewayMock.settings.getPreferences.mockResolvedValue(ok(basePrefs));
+
+            await useSettingsStore
+                .getState()
+                .save(new utils.Preferences({ fetch_batch_size: 800 }));
+            expect(gatewayMock.settings.setPreferences).toHaveBeenLastCalledWith(
+                expect.objectContaining({ fetch_batch_size: 800 }),
+            );
+            expect(useSettingsStore.getState().fetchBatchSize).toBe(800);
+
+            gatewayMock.settings.getPreferences.mockResolvedValue(
+                ok({ ...basePrefs, fetch_batch_size: 800 }),
+            );
+            await useSettingsStore.getState().save(new utils.Preferences({ minimap: true }));
+            expect(gatewayMock.settings.setPreferences).toHaveBeenLastCalledWith(
+                expect.objectContaining({ minimap: true, fetch_batch_size: 800 }),
+            );
+        });
+    });
+
     describe('SQL formatting options', () => {
         const basePrefs = {
             theme: 'system',
@@ -284,7 +342,6 @@ describe('settingsStore', () => {
             connect_timeout: 10,
             query_timeout: 60,
             view_mode: false,
-            risk_highlight: true,
             minimap: false,
             editor_focus_mode: false,
             editor_focus_width: 900,
@@ -363,7 +420,6 @@ describe('settingsStore', () => {
             connect_timeout: 10,
             query_timeout: 60,
             view_mode: false,
-            risk_highlight: true,
             minimap: false,
             editor_focus_mode: false,
             editor_focus_width: 900,

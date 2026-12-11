@@ -32,6 +32,9 @@ export type CommandPayloadMap = {
      *  and status. */
     [DOM_EVENT.REFRESH_SOURCE_CONTROL]: undefined;
     [DOM_EVENT.JUMP_TO_LINE_ACTION]: { tabId: string; line: number };
+    [DOM_EVENT.TABLE_APPLY_FILTER]: { tabId: string; filter: string };
+    /** Insert `text` at the editor's cursor, replacing the selection. `$0` marks the caret
+     *  and receives the selected text. */
     [DOM_EVENT.SAVE_TAB_ACTION]: string | undefined;
     [DOM_EVENT.RENAME_TAB]: string;
     [DOM_EVENT.FOCUS_ACTIVE_EDITOR]: undefined;

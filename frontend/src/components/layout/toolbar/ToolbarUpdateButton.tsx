@@ -67,7 +67,7 @@ export const ToolbarUpdateButton: React.FC<ToolbarUpdateButtonProps> = ({
                 <Button
                     variant='default'
                     tone='success'
-                    size='sm'
+                    size='default'
                     className='px-2 rounded-sm'
                     title={title}
                     disabled={isApplying}

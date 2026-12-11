@@ -156,7 +156,7 @@ export const LicenseModal: React.FC<LicenseModalProps> = ({ onClose }) => {
                                     <Button
                                         variant='default'
                                         tone='default'
-                                        size='sm'
+                                        size='default'
                                         onClick={() =>
                                             openCheckoutOrUpgradeUrl(
                                                 licenseState?.savedEmail || '',

@@ -30,5 +30,6 @@ export interface SettingsAdapter {
     ): Promise<KernelResult<string>>;
     shouldPromptForFeedback?(): Promise<KernelResult<boolean>>;
     markFeedbackPrompted?(): Promise<KernelResult<void>>;
+    snoozeFeedbackPrompt?(): Promise<KernelResult<void>>;
     submitFeedback?(rating: number, comment: string): Promise<KernelResult<void>>;
 }

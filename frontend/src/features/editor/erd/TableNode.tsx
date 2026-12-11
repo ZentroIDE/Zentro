@@ -29,23 +29,23 @@ const ColumnRow: React.FC<{ column: ErdColumn }> = ({ column }) => (
         />
         <div className='flex min-w-0 items-center gap-1.5'>
             {column.isPk ? (
-                <KeyRound size={11} className='shrink-0 text-(--interactive-primary)' />
+                <KeyRound size={11} className='shrink-0 text-(--interactive-text)' />
             ) : column.isFk ? (
-                <Link2 size={11} className='shrink-0 text-(--status-success)' />
+                <Link2 size={11} className='shrink-0 text-(--status-success-text)' />
             ) : (
                 <span className='w-[11px] shrink-0' />
             )}
             <span
                 className={cn(
                     'truncate',
-                    column.isPk && 'font-semibold text-(--interactive-primary)',
-                    column.isFk && !column.isPk && 'font-semibold text-(--status-success)',
+                    column.isPk && 'font-semibold text-(--interactive-text)',
+                    column.isFk && !column.isPk && 'font-semibold text-(--status-success-text)',
                 )}
             >
                 {column.name}
             </span>
         </div>
-        <span className='shrink-0 truncate text-[11px] opacity-50'>{column.type}</span>
+        <span className='shrink-0 truncate text-label text-muted-foreground'>{column.type}</span>
         <Handle
             type='source'
             position={Position.Right}

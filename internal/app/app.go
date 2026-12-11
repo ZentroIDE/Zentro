@@ -64,6 +64,10 @@ type App struct {
 	// connPool holds pinned Table/Catalog tab connections, additive
 	// alongside db/profile above (see connection_pool.go, ADR-0001).
 	connPool *ConnectionPool
+	// keepAlive keeps db and every connPool connection warm while in use,
+	// and closes them once idle (conn_keepalive.go).
+	keepAlive     *connKeepAlive
+	stopKeepAlive context.CancelFunc
 
 	forceQuit bool
 	emitter   EventEmitter
@@ -71,6 +75,7 @@ type App struct {
 	svc               Services
 	meter             byteCounter        // database traffic counter behind the status-bar stats; nil = none
 	sshTunnels        *sshtunnel.Manager // opens SSH terminals on a connection's tunnel server; nil = none
+	handshakes        *HandshakeWatcher  // reports driver handshakes to the status bar; nil = none
 	licenseSyncCancel context.CancelFunc
 	licenseSyncDone   chan struct{}
 	eval              *EntitlementEvaluator
@@ -99,6 +104,12 @@ func WithSSHTunnels(m *sshtunnel.Manager) AppOption {
 	return func(a *App) { a.sshTunnels = m }
 }
 
+// WithHandshakeWatcher lets the status bar show when a connection is opening a
+// new server session. The same watcher must be given to the drivers.
+func WithHandshakeWatcher(w *HandshakeWatcher) AppOption {
+	return func(a *App) { a.handshakes = w }
+}
+
 // loadConnectionByID finds a saved connection (secrets hydrated) by its ID.
 func loadConnectionByID(id string) (*models.ConnectionProfile, error) {
 	profiles, err := utils.LoadConnections()
@@ -122,6 +133,8 @@ func NewApp(opts ...AppOption) *App {
 	for _, opt := range opts {
 		opt(a)
 	}
+	a.keepAlive = newConnKeepAlive(func() time.Duration { return a.prefs.ConnIdleTimeout() })
+	a.connPool.keepAlive = a.keepAlive
 
 	a.svc.Audit = NewSQLAuditLogService(
 		func() *models.ConnectionProfile { return a.profile },
@@ -138,7 +151,7 @@ func NewApp(opts ...AppOption) *App {
 	a.svc.Tx = NewTransactionService(
 		context.Background(),
 		nil,
-		func() *sql.DB { return a.db },
+		a.activeDB,
 		func() utils.Preferences { return a.prefs },
 		func() string {
 			if a.profile != nil {
@@ -151,10 +164,14 @@ func NewApp(opts ...AppOption) *App {
 
 	a.svc.Conn = NewConnectionService(
 		context.Background(), nil, func() utils.Preferences { return a.prefs },
-		func() *sql.DB { return a.db },
+		a.activeDB,
 		func() *models.ConnectionProfile { return a.profile },
 		func() error { return a.svc.Tx.RollbackActive() },
 		func(db *sql.DB, p *models.ConnectionProfile) {
+			if a.db != db {
+				a.keepAlive.Untrack(a.db)
+				a.keepAlive.Track(db)
+			}
 			a.db = db
 			a.profile = p
 		},
@@ -191,14 +208,14 @@ func NewApp(opts ...AppOption) *App {
 
 	a.svc.Stats = NewStatsService(
 		a.emitter,
-		func() *sql.DB { return a.db },
+		a.activeDB,
 		func() *models.ConnectionProfile { return a.profile },
 		a.meter,
 	)
 
 	a.svc.Query = NewQueryService(
 		context.Background(), nil, func() utils.Preferences { return a.prefs },
-		func() *sql.DB { return a.db },
+		a.activeDB,
 		func() sqlExecutor { return a.svc.Tx.GetExecutor() },
 		func() string {
 			if a.profile != nil {
@@ -267,7 +284,7 @@ func NewApp(opts ...AppOption) *App {
 	a.svc.License = license.NewLocalEntitlements()
 	a.svc.AI = NewAIService(
 		nil,
-		func() *sql.DB { return a.db },
+		a.activeDB,
 		func() *models.ConnectionProfile { return a.profile },
 		func() *models.Project { return a.project },
 		func() string { return a.currentProjectSchema() },
@@ -329,6 +346,13 @@ func NewApp(opts ...AppOption) *App {
 	return a
 }
 
+// activeDB is the ambient connection every service reads through; reading it
+// counts as using it, so the keepalive won't close it as idle.
+func (a *App) activeDB() *sql.DB {
+	a.keepAlive.Touch(a.db)
+	return a.db
+}
+
 // Startup runs once when the Wails window is created. It wires the runtime
 // context into services, initializes the global log file and slog logger,
 // loads user preferences, and registers query audit/preflight hooks.
@@ -340,8 +364,12 @@ func (a *App) Startup(ctx context.Context) {
 	a.logger = utils.NewLogger(a.svc.AppLog)
 	a.svc.Audit.logger = a.logger
 
+	a.handshakes.attach(func(e ConnectionHandshakeEvent) {
+		a.emitter.Emit(ctx, constant.EventConnectionHandshake, e)
+	})
 	a.svc.Conn.ctx = ctx
 	a.svc.Conn.logger = a.logger
+	a.svc.Conn.schemaLoad.SetLogger(a.logger)
 	a.svc.Query.ctx = ctx
 	a.svc.Query.logger = a.logger
 	a.svc.Jobs.SetContext(ctx)
@@ -350,8 +378,12 @@ func (a *App) Startup(ctx context.Context) {
 	a.svc.Terminal.SetContext(ctx)
 	a.svc.Tx.ctx = ctx
 	a.svc.Tx.logger = a.logger
+	keepAliveCtx, stopKeepAlive := context.WithCancel(context.Background())
+	a.stopKeepAlive = stopKeepAlive
+	go a.keepAlive.Run(keepAliveCtx)
 	a.svc.Scripts.logger = a.logger
 	a.svc.AI.logger = a.logger
+	a.svc.AI.appCtx = ctx
 	go a.svc.AI.AutoStartMCP()
 	a.svc.Projects.logger = a.logger
 	a.svc.ProjectLock.SetLogger(a.logger)
@@ -447,7 +479,11 @@ func (a *App) Shutdown() {
 	a.svc.Jobs.Shutdown()
 	a.closeAllWritePreviews()
 	_ = a.svc.Tx.RollbackActive()
+	if a.stopKeepAlive != nil {
+		a.stopKeepAlive()
+	}
 	if a.db != nil {
+		a.keepAlive.Untrack(a.db)
 		_ = a.db.Close()
 		a.db = nil
 	}

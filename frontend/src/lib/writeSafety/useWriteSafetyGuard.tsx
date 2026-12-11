@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import React from 'react';
-import { Button } from '../../components/ui';
+import { Button, Spinner } from '../../components/ui';
 import { UpgradeDialog } from '../../components/layout/UpgradeDialog';
 import { useToast } from '../../components/layout/Toast';
 import { reportFeatureUsage } from '../../lib/license/featureUsage';
@@ -47,7 +47,8 @@ export interface WriteGuardNotice {
 }
 
 export interface WriteGuardOptions {
-    notice?: WriteGuardNotice;
+    /** A promise opens the dialog at once; the notice fills in (and Confirm unlocks) when it settles. */
+    notice?: WriteGuardNotice | Promise<WriteGuardNotice | null>;
 }
 
 interface UseWriteSafetyGuardOptions {
@@ -63,6 +64,7 @@ interface UseWriteSafetyGuardOptions {
 type PendingRequest = {
     decision: WriteSafetyDecision;
     notice?: WriteGuardNotice;
+    noticeLoading?: boolean;
     preflight: QueryPreflightResult | null;
     sourceSql?: string;
     previewContent?: string;
@@ -174,7 +176,7 @@ export function useWriteSafetyGuard(
             actionLabel: string,
             operationsList?: string[],
             sql?: string,
-            notice?: WriteGuardNotice,
+            notice?: WriteGuardOptions['notice'],
         ): Promise<WriteSafetyGuardResult> => {
             const policy = resolveQueryPolicy(environmentKey || undefined);
             const decision = evaluateWriteSafetyDecision({
@@ -200,16 +202,32 @@ export function useWriteSafetyGuard(
                       safetyFeatures,
                   );
 
+            const pendingNotice = notice instanceof Promise ? notice : null;
             return new Promise(resolve => {
                 setPendingRequest({
                     decision,
-                    notice,
+                    notice: notice instanceof Promise ? undefined : notice,
+                    noticeLoading: Boolean(pendingNotice),
                     preflight,
                     sourceSql: sql,
                     previewContent: sql ?? operationsList?.join('\n'),
                     preflightLoading: Boolean(sql && getApiGateway().query.preflight),
                     resolve,
                 });
+                void pendingNotice
+                    ?.catch(() => null)
+                    .then(resolved => {
+                        // Only the request that asked for it; the dialog may have closed or moved on.
+                        setPendingRequest(current =>
+                            current?.resolve === resolve
+                                ? {
+                                      ...current,
+                                      notice: resolved ?? undefined,
+                                      noticeLoading: false,
+                                  }
+                                : current,
+                        );
+                    });
             });
         },
         [environmentKey, safetyFeatures],
@@ -378,7 +396,16 @@ export function useWriteSafetyGuard(
                     decision={pendingRequest?.decision ?? null}
                     preflight={preview ?? null}
                     loading={Boolean(pendingRequest?.preflightLoading)}
-                    notice={pendingRequest?.notice?.content({ dismiss: handleClose })}
+                    notice={
+                        pendingRequest?.noticeLoading ? (
+                            <span className='flex items-center gap-2 text-label text-muted-foreground'>
+                                <Spinner size={11} tone='primary' />
+                                Checking rows that reference these…
+                            </span>
+                        ) : (
+                            pendingRequest?.notice?.content({ dismiss: handleClose })
+                        )
+                    }
                     cooldownLeft={cooldownLeft}
                     unlocking={unlocking}
                     onUnlock={() => void handleUnlock()}
@@ -392,6 +419,7 @@ export function useWriteSafetyGuard(
                     largePreviewSupported={previewSupportsLargePreview}
                     largePreviewLoading={Boolean(pendingRequest?.preflightLoading)}
                     environmentKey={environmentKey}
+                    confirmBlocked={Boolean(pendingRequest?.noticeLoading)}
                     showSecondaryCta={canPromptUpgrade}
                     secondaryCtaLabel='Upgrade to Pro'
                     onSecondaryCta={() => setShowUpgradeDialog(true)}
@@ -448,6 +476,7 @@ export function useWriteSafetyGuard(
                                     const { confirmText, reason } = getValues();
                                     handleConfirm(confirmText, reason);
                                 }}
+                                // confirmDisabled includes the pending relationship check, so a delete is never confirmed blind.
                                 disabled={confirmDisabled}
                             >
                                 {pendingRequest?.decision.action === 'block'

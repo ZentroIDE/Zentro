@@ -84,11 +84,11 @@ export const StartTrialDialog: React.FC<StartTrialDialogProps> = ({ open, onClos
                 </div>
 
                 <DialogFooter>
-                    <Button variant='ghost' size='sm' onClick={onClose} disabled={submitting}>
+                    <Button variant='ghost' size='default' onClick={onClose} disabled={submitting}>
                         Cancel
                     </Button>
                     <Button
-                        size='sm'
+                        size='default'
                         variant='default'
                         onClick={() => void handleSubmit()}
                         disabled={!email.trim() || submitting}

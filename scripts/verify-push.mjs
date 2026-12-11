@@ -43,7 +43,47 @@ function ensureEmbeddedFrontendStub() {
     writeFileSync(indexFile, '<!doctype html><html><body></body></html>\n', 'utf8');
 }
 
+// CI's secret-scan job scans the whole git history once per run
+// (--log-opts="--all"); re-scanning all of history on every local push would
+// only get slower over time for no benefit, since history already pushed
+// was already scanned. Scope to what this push is actually introducing:
+// commits not yet on origin/dev. Falls back to a full scan if origin/dev
+// isn't known locally (fresh clone before the first fetch) or this push
+// *is* to dev/main directly (no merge-base range to diff against).
+function secretScanLogOpts() {
+    const hasOriginDev =
+        spawnSync('git', ['rev-parse', '--verify', 'origin/dev'], {
+            cwd: repoRoot,
+            stdio: 'ignore',
+        }).status === 0;
+    if (!hasOriginDev) return '--all';
+    const mergeBase = spawnSync('git', ['merge-base', 'HEAD', 'origin/dev'], {
+        cwd: repoRoot,
+        encoding: 'utf8',
+    });
+    if (mergeBase.status !== 0) return '--all';
+    const base = mergeBase.stdout.trim();
+    return base ? `${base}..HEAD` : '--all';
+}
+
 ensureEmbeddedFrontendStub();
+
+// Same detector CI's secret-scan job uses (gitleaks); scoped to this push's
+// own commits instead of the whole history (see secretScanLogOpts above).
+// Runs first: cheapest check, and a leaked secret should fail fast.
+runStep('Secret scan', 'go', [
+    'run',
+    'github.com/zricethezav/gitleaks/v8@latest',
+    'detect',
+    '--source',
+    '.',
+    '--log-opts',
+    secretScanLogOpts(),
+    '-v',
+    '--no-banner',
+    '--exit-code',
+    '1',
+]);
 
 runStep('Backend guardrails', 'node', ['scripts/check-be-guardrails.mjs']);
 runStep('License check', 'node', ['scripts/check-licenses.mjs']);

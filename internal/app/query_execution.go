@@ -5,6 +5,7 @@ package app
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -17,8 +18,6 @@ import (
 
 var routineDDLPattern = regexp.MustCompile(`(?is)\b(create|alter|drop)\s+(or\s+replace\s+)?(function|procedure)\b`)
 
-const preferredResultFetchBatchSize = 100
-
 // streamSelect runs statement's SELECT and streams results as chunk events.
 // driver/db identify the connection actually being queried — the ambient
 // caller (query_batch.go) passes s.getDriver()/s.getDB(); the pinned caller
@@ -27,7 +26,7 @@ const preferredResultFetchBatchSize = 100
 func (s *QueryService) streamSelect(ctx context.Context, driver string, db *sql.DB, executor sqlExecutor, statement queryStatement, offset int, start time.Time) error {
 	prefs := s.getPrefs()
 	hasExplicitPagination := dbpkg.HasPaginationClause(statement.Text)
-	fetchLimit := preferredResultFetchBatchSize
+	fetchLimit := prefs.FetchBatchRows()
 	checkLimit := fetchLimit + 1
 	normalized := dbpkg.InjectPageClause(driver, statement.Text, checkLimit, offset)
 
@@ -168,39 +167,66 @@ func (s *QueryService) streamSelect(ctx context.Context, driver string, db *sql.
 	}
 	s.emitDoneWithMore(statement, int64(totalRowsFetched), duration, true, hasMore, err)
 	s.logger.Debug("query profile", "stage", "stream-select", "tab", statement.TabID, "rows", totalRowsFetched, "duration_ms", duration.Milliseconds())
-	if err == nil && hasMore && offset == 0 && !hasExplicitPagination {
-		go s.countQueryRows(statement)
-	}
 	return err
 }
 
-func (s *QueryService) countQueryRows(statement queryStatement) {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+// CountQueryRows counts the total rows of the result kept under tabID and emits
+// them as a query:count event. It runs only when the user asks: COUNT(*) reads
+// every row the query matches, which is a long scan on a big table. profileName
+// and dbName name a Table/Catalog tab's Pinned Environment; empty means the
+// ambient connection a Query tab runs on.
+func (s *QueryService) CountQueryRows(tabID, profileName, dbName string) error {
+	s.activeQueriesMu.Lock()
+	query := s.activeQueries[tabID]
+	s.activeQueriesMu.Unlock()
+	if strings.TrimSpace(query) == "" {
+		return fmt.Errorf("no active query found to count")
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(s.getPrefs().QueryTimeout)*time.Second)
 	defer cancel()
-
-	executor := s.getExecutor()
-	if !isExecutorReady(executor) {
-		return
+	if _, counting := s.countCancels.LoadOrStore(tabID, context.CancelFunc(cancel)); counting {
+		return fmt.Errorf("already counting this result")
 	}
-	queryExecutor, releaseExecutor, prepErr := s.prepareExecutor(ctx, executor)
-	if prepErr != nil {
-		return
+	defer s.countCancels.Delete(tabID)
+
+	var executor sqlExecutor
+	if profileName != "" {
+		db, _, err := s.pinnedExecutor(profileName, dbName)
+		if err != nil {
+			return err
+		}
+		executor = db
+	} else {
+		ambient := s.getExecutor()
+		if !isExecutorReady(ambient) {
+			return fmt.Errorf("no active connection")
+		}
+		prepared, release, err := s.prepareExecutor(ctx, ambient)
+		if err != nil {
+			return fmt.Errorf("count: prepare query context failed: %w", err)
+		}
+		defer release()
+		executor = prepared
 	}
-	defer releaseExecutor()
 
-	trimmed := strings.TrimRight(strings.TrimSpace(statement.Text), ";")
-	countQuery := "SELECT COUNT(*) FROM (" + trimmed + ") AS _zentro_count"
-
-	row := queryExecutor.QueryRowContext(ctx, countQuery)
+	countQuery := "SELECT COUNT(*) FROM (" + dbpkg.StripTrailingOrderBy(query) + ") AS _zentro_count"
 	var count int64
-	if err := row.Scan(&count); err != nil {
-		s.logger.Debug("count query failed", "tab", statement.TabID, "err", err)
-		return
+	if err := executor.QueryRowContext(ctx, countQuery).Scan(&count); err != nil {
+		if errors.Is(ctx.Err(), context.Canceled) {
+			return nil // the user stopped it: no total, no error
+		}
+		return fmt.Errorf("count: %w", err)
 	}
-	s.emitter.Emit(s.ctx, constant.EventQueryCount, QueryCountEvent{
-		TabID: statement.TabID,
-		Count: count,
-	})
+	s.emitter.Emit(s.ctx, constant.EventQueryCount, QueryCountEvent{TabID: tabID, Count: count})
+	return nil
+}
+
+// CancelCountRows stops the count CountQueryRows is running for tabID, if any.
+func (s *QueryService) CancelCountRows(tabID string) {
+	if cancel, ok := s.countCancels.Load(tabID); ok {
+		cancel.(context.CancelFunc)()
+	}
 }
 
 // CopyActiveQuery lets a result that the frontend keeps under a new tab id
@@ -239,7 +265,7 @@ func (s *QueryService) FetchMoreRows(tabID string, offset int) {
 	driver := s.getDriver()
 	executor := s.getExecutor()
 	prefs := s.getPrefs()
-	limit := preferredResultFetchBatchSize
+	limit := prefs.FetchBatchRows()
 	checkLimit := limit + 1
 	paginatedQuery := dbpkg.InjectPageClause(driver, query, checkLimit, offset)
 

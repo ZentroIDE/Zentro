@@ -59,7 +59,8 @@ func setupApp(t *testing.T) *App {
 	a.svc.Jobs.SetLogger(a.logger)
 	a.svc.Jobs.emitter = noopEventEmitter{}
 	a.db = setupTestDB(t)
-	a.prefs = utils.Preferences{QueryTimeout: 30}
+	// A fixed batch keeps the paging tests independent of the shipped default.
+	a.prefs = utils.Preferences{QueryTimeout: 30, FetchBatchSize: 100}
 	return a
 }
 
@@ -632,5 +633,50 @@ func TestConnectionService_FetchDatabaseSchema_EmitsSchemaError(t *testing.T) {
 		}
 	case <-time.After(3 * time.Second):
 		t.Fatal("timeout waiting schema:error.v2 event")
+	}
+}
+
+func TestExecuteQuery_InitialBatchFollowsFetchBatchSizePreference(t *testing.T) {
+	a := setupApp(t)
+	defer a.db.Close()
+	a.prefs.FetchBatchSize = 250
+
+	rowsStreamed := 0
+	hasMore := false
+	doneChan := make(chan bool, 1)
+	em := funcEventEmitter{fn: func(_ context.Context, eventName string, payload any) {
+		data, ok := payload.(map[string]any)
+		if !ok {
+			return
+		}
+		switch eventName {
+		case "query:chunk":
+			if rows, ok := data["rows"].([][]string); ok {
+				rowsStreamed += len(rows)
+			}
+		case "query:done":
+			hasMore, _ = data["hasMore"].(bool)
+			doneChan <- true
+		}
+	}}
+	a.emitter = em
+	a.svc.Conn.emitter = em
+	a.svc.Query.emitter = em
+	a.svc.Tx.emitter = em
+
+	a.ExecuteQuery("tab-batch-pref", `WITH RECURSIVE cnt(x) AS (
+		SELECT 1 UNION ALL SELECT x+1 FROM cnt LIMIT 5000
+	) SELECT x FROM cnt;`)
+
+	select {
+	case <-doneChan:
+	case <-time.After(5 * time.Second):
+		t.Fatal("timeout waiting for query:done")
+	}
+	if rowsStreamed != 250 {
+		t.Fatalf("expected the first page to hold the configured 250 rows, got %d", rowsStreamed)
+	}
+	if !hasMore {
+		t.Fatal("expected hasMore=true: the result has more rows than one batch")
 	}
 }

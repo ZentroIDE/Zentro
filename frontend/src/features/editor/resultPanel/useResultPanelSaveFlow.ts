@@ -24,8 +24,8 @@ export function useResultPanelSaveFlow({
 
         // Rows in other tables that reference the deleted ones are shown in the
         // same confirmation as the write itself, not in a dialog of their own.
-        const notice = await resolveDeleteNotice();
-        const guard = await guardSql(script, 'Execute', notice ? { notice } : undefined);
+        // Not awaited: the dialog opens at once and the check fills in behind it.
+        const guard = await guardSql(script, 'Execute', { notice: resolveDeleteNotice() });
         if (!guard.allowed) {
             if (guard.blockedReason) toast.error(guard.blockedReason);
             return false;

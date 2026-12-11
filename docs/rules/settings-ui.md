@@ -9,7 +9,7 @@ How a section of System Settings (`frontend/src/components/layout/settings/`) lo
 3. **Every row is one of three shapes**, from `SettingItem.tsx`:
    - `SettingToggle`: a boolean. Title and description on the left, `Switch` on the right.
    - `SettingField`: an input, select, or text area. Label above, control, helper text below.
-   - `SettingAction`: a row whose controls are buttons. Same shape as `SettingToggle`, buttons on the right.
+   - `SettingAction`: a row whose controls are buttons. Title, then description, then the buttons **under the text** in a wrapping row, so people read first and act second (VS Code style). Never park a column of buttons to the right of a paragraph.
    A section that truly fits none of these (a status card such as License) may build its own markup, still without a border.
 
 ## Controls
@@ -19,7 +19,7 @@ How a section of System Settings (`frontend/src/components/layout/settings/`) lo
 6. **The action a row exists for is the primary button** (`variant='default'`, the default): Add, Test, Save, Connect. At most one per row. Other actions are `outline`; quiet ones (Hide, Show) are `ghost`.
    **A dangerous action is `variant='ghost'` with `tone='destructive'`**: anything that deletes, removes, clears a saved secret, or breaks something already working (Clear, Remove, Rotate token). Never make it primary, and never leave it as plain `ghost`.
 7. **App buttons only**, from `components/ui`. No round buttons, no native `<button>`.
-8. **A field and its action share one line.** A key input with Test and Clear is `Input` + buttons in one flex row inside a `SettingField`, not a field followed by a separate row of buttons.
+8. **A field and its own action share one line.** A key input with Test and Clear is `Input` + buttons in one flex row inside a `SettingField` (or a `SettingAction`), not a field followed by a separate row of buttons. This is about the control row under the text, not a reason to push buttons beside it.
 
 ## Text and state
 

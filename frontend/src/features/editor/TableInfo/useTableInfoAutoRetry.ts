@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useConnectionStore } from '../../../stores/connectionStore';
 
 const AUTO_RETRY_DELAYS_MS = [250, 500, 900, 1300, 1700, 2200];
-const AUTO_RETRY_MAX_ATTEMPTS = 10;
+const AUTO_RETRY_MAX_ATTEMPTS = 3;
 
 const RECOVERABLE_ERROR_NEEDLES = [
     'no active connection',

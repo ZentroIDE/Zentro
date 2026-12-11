@@ -75,20 +75,16 @@ export const FKFormBody: React.FC<FKFormBodyProps> = ({
                 <div className='pl-3'>
                     <div className='flex items-center'>
                         <span className='text-foreground font-semibold'>{sourceTable}.</span>
-                        {/* <span className='text-muted-foreground/50'>.</span> */}
+                        {/* <span className='text-text-muted'>.</span> */}
                         <span className='text-success font-semibold'>{sourceColumn}</span>
-                        {sourceType && (
-                            <span className='text-muted-foreground/60'>({sourceType})</span>
-                        )}
+                        {sourceType && <span className='text-text-muted'>({sourceType})</span>}
                     </div>
-                    <span className='text-muted-foreground pl-1 text-[10px]'>↓</span>
+                    <span className='text-muted-foreground pl-1 text-label'>↓</span>
                     <div className='flex items-center'>
                         <span className='text-foreground font-semibold'>{targetTable}.</span>
-                        {/* <span className='text-muted-foreground/50'>.</span> */}
+                        {/* <span className='text-text-muted'>.</span> */}
                         <span className='text-success font-semibold'>{targetColumn}</span>
-                        {targetType && (
-                            <span className='text-muted-foreground/60'>({targetType})</span>
-                        )}
+                        {targetType && <span className='text-text-muted'>({targetType})</span>}
                     </div>
                 </div>
             </div>

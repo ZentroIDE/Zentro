@@ -62,8 +62,9 @@ export function splitDatetimeEditableValue(val: string): {
     }
 
     const match = trimmed.match(DATETIME_SUFFIX_RE);
+    // Without a timezone suffix this may be plain text that only looks like a date: keep it as is.
     if (!match) {
-        return { editableValue: trimmed, suffix: '' };
+        return { editableValue: val, suffix: '' };
     }
 
     return {
@@ -72,10 +73,11 @@ export function splitDatetimeEditableValue(val: string): {
     };
 }
 
+// Whitespace is the user's data: only a value with a timezone suffix to re-attach is touched.
 export function mergeDatetimeEditableValue(editableValue: string, suffix: string): string {
     const normalized = editableValue.trim();
-    if (!normalized) return editableValue;
-    return suffix ? `${normalized} ${suffix}` : normalized;
+    if (!suffix || !normalized) return editableValue;
+    return `${normalized} ${suffix}`;
 }
 
 // ─── DnD helpers ─────────────────────────────────────────────────────────────

@@ -63,7 +63,9 @@ export const buttonVariants = cva(
             size: {
                 default: '[height:var(--control-height-default)] ui-text-small',
                 icon: '[height:var(--control-height-icon)] [width:var(--control-height-icon)] p-0 ui-text-small',
-                micro: '[height:var(--control-height-micro)] ui-text-small',
+                // 20px tall, so an invisible 2px halo brings the pointer target
+                // to 24px (WCAG 2.5.8) without changing how the control looks.
+                micro: "[height:var(--control-height-micro)] ui-text-small relative after:absolute after:-inset-0.5 after:content-['']",
             },
             layout: {
                 text: '',

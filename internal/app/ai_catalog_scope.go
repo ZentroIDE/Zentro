@@ -33,6 +33,19 @@ func withExternalAgent(ctx context.Context) context.Context {
 	return context.WithValue(ctx, aiExternalAgentKey{}, true)
 }
 
+type aiAgentNameKey struct{}
+
+// withAgentName records which external agent made the call, so a proposal can
+// show who wrote it.
+func withAgentName(ctx context.Context, name string) context.Context {
+	return context.WithValue(ctx, aiAgentNameKey{}, name)
+}
+
+func agentNameFrom(ctx context.Context) string {
+	name, _ := ctx.Value(aiAgentNameKey{}).(string)
+	return name
+}
+
 type aiCompactMetaKey struct{}
 
 // withCompactMeta asks runTool for the chat's shorter meta (aiCompactMeta).

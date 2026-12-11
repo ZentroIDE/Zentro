@@ -238,6 +238,16 @@ export interface ResultPanelRowDetailSyncDeps {
     setDraftRows: React.Dispatch<React.SetStateAction<DraftRow[]>>;
 }
 
+export interface ResultPanelCalculationSyncDeps {
+    result: TabResult | undefined;
+    showRightSidebar: boolean;
+    selectedCells: Set<string>;
+    selectedRowKeys: string[];
+    displayRowsByKey: Map<string, DisplayRow>;
+    getPersistedRowValues: (rowIndex: number) => string[];
+    columnDefsByName: Map<string, models.ColumnDef>;
+}
+
 export interface ResultPanelEnvironmentDeps {
     // Callers resolve Pinned Environment (ADR-0001) precedence over the
     // ambient Active Environment before passing this in — see ResultPanel.tsx.

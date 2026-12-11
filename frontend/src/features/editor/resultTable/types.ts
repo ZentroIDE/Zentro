@@ -22,6 +22,8 @@ export interface ResultCellContextMenuPayload {
 export interface ResultTableProps {
     tabId: string;
     previewSessionId?: string;
+    tableName?: string;
+    primaryKeys?: string[];
     columns: string[];
     rows: string[][];
     isDone: boolean;

@@ -2,6 +2,7 @@
 
 import { loader } from '@monaco-editor/react';
 import { installSqlTokenizer } from '../../lib/monaco/sqlLanguage';
+import { defineAppMonacoThemes } from '../../app/useThemeManager';
 
 // Languages the chat colors. Everything else stays plain text.
 const LANGUAGES = new Set([
@@ -60,6 +61,7 @@ export async function highlightCode(
         const monaco = await loader.init();
         // Let a theme redefinition that is already queued finish first.
         await new Promise<void>(resolve => window.setTimeout(resolve, 0));
+        defineAppMonacoThemes(monaco);
         if (language === 'sql') installSqlTokenizer(monaco);
         monaco.editor.setTheme(themeId);
         return await monaco.editor.colorize(code, language, { tabSize: 4 });

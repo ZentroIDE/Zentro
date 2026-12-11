@@ -29,6 +29,10 @@ func OpenConnection(p *models.ConnectionProfile) (*sql.DB, error) {
 	}
 
 	// Connection policy (hard-cap): keep server sessions low per app instance.
+	// This is the only place it is set; drivers leave pool settings alone.
+	// The two timers below are switched off for long-lived handles (the
+	// ambient connection, pinned tab connections): the app's keepalive
+	// closes those on the user's idle timeout instead (app/conn_keepalive.go).
 	db.SetMaxOpenConns(2)
 	db.SetMaxIdleConns(1)
 	db.SetConnMaxIdleTime(2 * time.Minute)

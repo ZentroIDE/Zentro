@@ -10,6 +10,9 @@ import { Input } from './input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './select';
 import { Switch } from './switch';
 import { AppShell, DataEmpty, FormSection } from './app-shell-pattern';
+import { Chip } from './chip';
+import { SegmentedControl } from './segmented-control';
+import { TabStrip, TabStripItem, TabStripItems } from './tab-strip';
 import {
     buttonDestructive,
     buttonGhost,
@@ -18,6 +21,8 @@ import {
     interactiveCommandItem,
     interactiveDestructive,
     interactiveGhostField,
+    interactiveSelectable,
+    interactiveSelected,
     interactiveTabTrigger,
 } from './contract';
 
@@ -199,5 +204,109 @@ describe('design system contract', () => {
         fireEvent.click(confirmButton);
         expect(onConfirm).toHaveBeenCalledTimes(1);
         expect(confirmButton.className).toContain(buttonDestructive);
+    });
+
+    it('TabStrip renders document tabs as role="tab" with activate/close wiring', () => {
+        const onActivate = vi.fn();
+        const onClose = vi.fn();
+
+        render(
+            <TabStrip>
+                <TabStripItems>
+                    <TabStripItem
+                        tabId='t1'
+                        active
+                        onActivate={onActivate}
+                        onClose={onClose}
+                        closeLabel='Close Query 1'
+                    >
+                        Query 1
+                    </TabStripItem>
+                </TabStripItems>
+            </TabStrip>,
+        );
+
+        const tab = screen.getByRole('tab', { name: 'Query 1' });
+        expect(tab).toHaveAttribute('aria-selected', 'true');
+        expect(tab).toHaveAttribute('data-tab-id', 't1');
+
+        fireEvent.click(tab);
+        expect(onActivate).toHaveBeenCalledTimes(1);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Close Query 1' }));
+        expect(onClose).toHaveBeenCalledTimes(1);
+        // The close click must not also activate the tab it's closing.
+        expect(onActivate).toHaveBeenCalledTimes(1);
+    });
+
+    it('TabStripItem activates on Enter/Space and omits the close button when onClose is absent', () => {
+        const onActivate = vi.fn();
+        render(
+            <TabStrip>
+                <TabStripItems>
+                    <TabStripItem tabId='t1' onActivate={onActivate}>
+                        Audit
+                    </TabStripItem>
+                </TabStripItems>
+            </TabStrip>,
+        );
+
+        const tab = screen.getByRole('tab', { name: 'Audit' });
+        expect(screen.queryByRole('button')).not.toBeInTheDocument();
+
+        fireEvent.keyDown(tab, { key: 'Enter' });
+        fireEvent.keyDown(tab, { key: ' ' });
+        expect(onActivate).toHaveBeenCalledTimes(2);
+    });
+
+    it('Chip uses the shared selected/selectable recipes and wires an optional remove action', () => {
+        const onRemove = vi.fn();
+        render(
+            <div>
+                <Chip selected>Tables</Chip>
+                <Chip onRemove={onRemove} removeLabel='Remove views filter'>
+                    Views
+                </Chip>
+            </div>,
+        );
+
+        expect(screen.getByRole('button', { name: 'Tables' })).toHaveAttribute(
+            'aria-pressed',
+            'true',
+        );
+        expect(screen.getByRole('button', { name: 'Tables' }).className).toContain(
+            interactiveSelected,
+        );
+        expect(screen.getByRole('button', { name: 'Views' }).className).toContain(
+            interactiveSelectable,
+        );
+
+        fireEvent.click(screen.getByLabelText('Remove views filter'));
+        expect(onRemove).toHaveBeenCalledTimes(1);
+    });
+
+    it('SegmentedControl is a radiogroup of mutually exclusive options', () => {
+        const onChange = vi.fn();
+        render(
+            <SegmentedControl
+                aria-label='Result view'
+                value='grid'
+                onChange={onChange}
+                options={[
+                    { value: 'grid', label: 'Grid' },
+                    { value: 'json', label: 'JSON' },
+                ]}
+            />,
+        );
+
+        expect(screen.getByRole('radiogroup', { name: 'Result view' })).toBeInTheDocument();
+        expect(screen.getByRole('radio', { name: 'Grid' })).toHaveAttribute('aria-checked', 'true');
+        expect(screen.getByRole('radio', { name: 'JSON' })).toHaveAttribute(
+            'aria-checked',
+            'false',
+        );
+
+        fireEvent.click(screen.getByRole('radio', { name: 'JSON' }));
+        expect(onChange).toHaveBeenCalledWith('json');
     });
 });

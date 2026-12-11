@@ -53,6 +53,8 @@ import { interactiveSelected, interactiveSurface } from '../../ui/contract';
 import { cn } from '../../../lib/cn';
 
 const QUICK_PROJECT_CLOSE_DELAY_MS = 120;
+const PROJECT_LISTBOX_ID = 'quick-project-listbox';
+const projectOptionId = (id: string) => `quick-project-option-${id}`;
 
 /**
  * QuickProjectPopover renders the project-switch trigger badge and its hover
@@ -371,6 +373,18 @@ export const QuickProjectPopover: React.FC = () => {
                                     value={query}
                                     onChange={event => setQuery(event.target.value)}
                                     onKeyDown={handleSearchKeyDown}
+                                    // Focus stays here; the highlighted row is announced via
+                                    // aria-activedescendant, so the list is not tabbed through.
+                                    role='combobox'
+                                    aria-expanded
+                                    aria-controls={PROJECT_LISTBOX_ID}
+                                    aria-autocomplete='list'
+                                    aria-activedescendant={
+                                        visibleProjects[highlightedIndex]
+                                            ? projectOptionId(visibleProjects[highlightedIndex].id)
+                                            : undefined
+                                    }
+                                    aria-label='Search projects'
                                     placeholder='Search your project...'
                                     className='h-7'
                                 />
@@ -379,7 +393,7 @@ export const QuickProjectPopover: React.FC = () => {
                                 <Button
                                     type='button'
                                     variant='default'
-                                    size='sm'
+                                    size='default'
                                     className='min-w-0 flex-1'
                                     onClick={() => {
                                         setQuickOpen(false);
@@ -395,7 +409,7 @@ export const QuickProjectPopover: React.FC = () => {
                                 <Button
                                     type='button'
                                     variant='ghost'
-                                    size='sm'
+                                    size='default'
                                     className='min-w-0 flex-1'
                                     title='Open an existing Zentro project folder'
                                     onClick={() => {
@@ -410,7 +424,12 @@ export const QuickProjectPopover: React.FC = () => {
                         </div>
                     </div>
 
-                    <div className='max-h-80 overflow-y-auto p-1.5 flex gap-1 flex-col'>
+                    <div
+                        id={PROJECT_LISTBOX_ID}
+                        role='listbox'
+                        aria-label='Projects'
+                        className='max-h-80 overflow-y-auto p-1.5 flex gap-1 flex-col'
+                    >
                         {visibleProjects.length === 0 ? (
                             <div className='px-2 py-4 text-center text-label text-muted-foreground'>
                                 No matching project
@@ -447,8 +466,11 @@ export const QuickProjectPopover: React.FC = () => {
                                                 ref={el => {
                                                     rowRefs.current[index] = el;
                                                 }}
-                                                role='button'
-                                                tabIndex={isDisabled ? -1 : 0}
+                                                id={projectOptionId(project.id)}
+                                                role='option'
+                                                // Not a tab stop: arrow keys in the search box move
+                                                // the highlight (aria-activedescendant).
+                                                tabIndex={-1}
                                                 aria-disabled={isDisabled}
                                                 aria-selected={isHighlighted}
                                                 data-testid={`quick-switch-project-${project.id}`}

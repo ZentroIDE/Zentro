@@ -17,6 +17,8 @@ export interface SchemaNode {
     Sequences?: string[];
     DataTypes?: string[];
     AggregateFunctions?: string[];
+    /** Tables/views the connected user cannot SELECT from (still listed). */
+    NoAccess?: string[];
 }
 
 export interface CachedColumnEntry {
@@ -28,6 +30,31 @@ export interface CachedRelationshipEntry {
     relationships: models.TableRelationship[];
     fetchedAt: number;
 }
+
+export type CategoryLoadStatus = 'loading' | 'ready' | 'error';
+
+/** Progress of one in-flight schema load, keyed by "ProfileName:DBName". */
+export interface SchemaLoadProgress {
+    epoch: number;
+    /** Categories the driver can fill; the rest never load and are not tracked. */
+    supported: string[];
+    status: Record<string, CategoryLoadStatus>;
+}
+
+// SchemaNode field per category key (the backend's catalog names).
+type ObjectListField = Exclude<keyof SchemaNode, 'Name'>;
+const CATEGORY_FIELD: Record<string, ObjectListField> = {
+    tables: 'Tables',
+    foreign_tables: 'ForeignTables',
+    views: 'Views',
+    materialized_views: 'MaterializedViews',
+    indexes: 'Indexes',
+    functions: 'Functions',
+    procedures: 'Procedures',
+    sequences: 'Sequences',
+    data_types: 'DataTypes',
+    aggregate_functions: 'AggregateFunctions',
+};
 
 export const COLUMN_CACHE_TTL_MS = 5 * 60 * 1000;
 export const RELATIONSHIP_CACHE_TTL_MS = 5 * 60 * 1000;
@@ -41,7 +68,33 @@ interface SchemaTreeState {
     pendingColumnRequests: Partial<Record<string, Promise<models.ColumnDef[]>>>;
     pendingRelationshipRequests: Partial<Record<string, Promise<models.TableRelationship[]>>>;
     loadingKeys: Set<string>;
+    // Trees still being filled category by category. Kept apart from `trees`
+    // so the many consumers that treat `trees[key]` as complete (lint
+    // warnings, diff, search) never see half a schema; only the explorer
+    // reads it, to show Tables before Functions have arrived.
+    partialTrees: Record<string, SchemaNode[]>;
+    loadProgress: Record<string, SchemaLoadProgress>;
 
+    applySkeleton: (
+        profileName: string,
+        dbName: string,
+        epoch: number,
+        schemaNames: string[],
+        supported: string[],
+    ) => void;
+    mergeCategory: (
+        profileName: string,
+        dbName: string,
+        epoch: number,
+        categories: string[],
+        schemas: SchemaNode[],
+    ) => void;
+    markCategoryError: (
+        profileName: string,
+        dbName: string,
+        epoch: number,
+        categories: string[],
+    ) => void;
     setTree: (profileName: string, dbName: string, schemas: SchemaNode[]) => void;
     setLoading: (profileName: string, dbName: string, loading: boolean) => void;
     // Atomically checks-and-sets loadingKeys via get() so two components
@@ -86,6 +139,13 @@ function removeRecordKeysByPrefix<T>(
     return next;
 }
 
+function omitKey<T>(source: Record<string, T>, key: string): Record<string, T> {
+    if (!(key in source)) return source;
+    const next = { ...source };
+    delete next[key];
+    return next;
+}
+
 export const useSchemaStore = create<SchemaTreeState>((set, get) => ({
     trees: {},
     cachedColumns: {},
@@ -93,6 +153,66 @@ export const useSchemaStore = create<SchemaTreeState>((set, get) => ({
     pendingColumnRequests: {},
     pendingRelationshipRequests: {},
     loadingKeys: new Set(),
+    partialTrees: {},
+    loadProgress: {},
+
+    applySkeleton: (profileName, dbName, epoch, schemaNames, supported) =>
+        set(state => {
+            const key = `${profileName}:${dbName}`;
+            const status: Record<string, CategoryLoadStatus> = {};
+            supported.forEach(category => {
+                status[category] = 'loading';
+            });
+            const empty = (name: string): SchemaNode => ({ Name: name, Tables: [], Views: [] });
+            return {
+                partialTrees: { ...state.partialTrees, [key]: schemaNames.map(empty) },
+                loadProgress: { ...state.loadProgress, [key]: { epoch, supported, status } },
+            };
+        }),
+
+    mergeCategory: (profileName, dbName, epoch, categories, schemas) =>
+        set(state => {
+            const key = `${profileName}:${dbName}`;
+            const progress = state.loadProgress[key];
+            if (!progress || progress.epoch !== epoch) return state;
+            const fields = categories
+                .map(category => CATEGORY_FIELD[category])
+                .filter((field): field is ObjectListField => Boolean(field));
+            const byName = new Map(schemas.map(schema => [schema.Name, schema]));
+            const merged = (state.partialTrees[key] ?? []).map(node => {
+                const incoming = byName.get(node.Name);
+                if (!incoming) return node;
+                const next: SchemaNode = { ...node };
+                fields.forEach(field => {
+                    next[field] = incoming[field] ?? [];
+                });
+                // Access is reported with the group that lists tables and views.
+                if (incoming.NoAccess) {
+                    next.NoAccess = [...new Set([...(node.NoAccess ?? []), ...incoming.NoAccess])];
+                }
+                return next;
+            });
+            const status = { ...progress.status };
+            categories.forEach(category => {
+                status[category] = 'ready';
+            });
+            return {
+                partialTrees: { ...state.partialTrees, [key]: merged },
+                loadProgress: { ...state.loadProgress, [key]: { ...progress, status } },
+            };
+        }),
+
+    markCategoryError: (profileName, dbName, epoch, categories) =>
+        set(state => {
+            const key = `${profileName}:${dbName}`;
+            const progress = state.loadProgress[key];
+            if (!progress || progress.epoch !== epoch) return state;
+            const status = { ...progress.status };
+            categories.forEach(category => {
+                status[category] = 'error';
+            });
+            return { loadProgress: { ...state.loadProgress, [key]: { ...progress, status } } };
+        }),
 
     setTree: (profileName, dbName, schemas) =>
         set(state => {
@@ -117,6 +237,8 @@ export const useSchemaStore = create<SchemaTreeState>((set, get) => ({
                     columnPrefix,
                 ),
                 loadingKeys: new Set([...state.loadingKeys].filter(k => k !== dbKey)),
+                partialTrees: omitKey(state.partialTrees, dbKey),
+                loadProgress: omitKey(state.loadProgress, dbKey),
             };
         }),
 
@@ -126,7 +248,13 @@ export const useSchemaStore = create<SchemaTreeState>((set, get) => ({
             const next = new Set(state.loadingKeys);
             if (loading) next.add(key);
             else next.delete(key);
-            return { loadingKeys: next };
+            // A load that ends without a tree (error/cancel) leaves no half-tree behind.
+            if (loading) return { loadingKeys: next };
+            return {
+                loadingKeys: next,
+                partialTrees: omitKey(state.partialTrees, key),
+                loadProgress: omitKey(state.loadProgress, key),
+            };
         }),
 
     beginLoad: (profileName, dbName) => {
@@ -161,6 +289,8 @@ export const useSchemaStore = create<SchemaTreeState>((set, get) => ({
             pendingColumnRequests: {},
             pendingRelationshipRequests: {},
             loadingKeys: new Set(),
+            partialTrees: {},
+            loadProgress: {},
         }),
 
     // `force` skips the TTL cache for an explicit user-triggered refresh, but

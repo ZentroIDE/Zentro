@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -16,6 +15,7 @@ import (
 
 	"zentro/internal/constant"
 	dbpkg "zentro/internal/db"
+	"zentro/internal/driver"
 	"zentro/internal/models"
 	"zentro/internal/utils"
 )
@@ -38,12 +38,10 @@ type ConnectionService struct {
 	// no-op.
 	setWindowTitle func(ctx context.Context, title string)
 
-	// schemaFetchesMu guards schemaFetchesInFlight, which tracks in-progress
-	// FetchDatabaseSchema calls keyed by "profileName:dbName" so overlapping FE
-	// triggers for the same target join the existing fetch instead of racing
-	// a second goroutine (and a second live query) against it.
-	schemaFetchesMu       sync.Mutex
-	schemaFetchesInFlight map[string]bool
+	// schemaLoad runs FetchDatabaseSchema's background loads: overlapping
+	// triggers for one target join a single load, and loads are cancelled
+	// before their connection is closed.
+	schemaLoad *SchemaLoadService
 }
 
 // SetSessionInitHook wires a post-connect initializer. Must be called before
@@ -60,17 +58,40 @@ func NewConnectionService(
 	setDB func(*sql.DB, *models.ConnectionProfile),
 	emitter EventEmitter,
 ) *ConnectionService {
-	return &ConnectionService{
-		ctx:                   ctx,
-		logger:                logger,
-		getPrefs:              getPrefs,
-		getDB:                 getDB,
-		getProfile:            getProfile,
-		rollbackActiveTx:      rollbackActiveTx,
-		setDB:                 setDB,
-		emitter:               emitter,
-		setWindowTitle:        runtime.WindowSetTitle,
-		schemaFetchesInFlight: make(map[string]bool),
+	s := &ConnectionService{
+		ctx:              ctx,
+		logger:           logger,
+		getPrefs:         getPrefs,
+		getDB:            getDB,
+		getProfile:       getProfile,
+		rollbackActiveTx: rollbackActiveTx,
+		setDB:            setDB,
+		emitter:          emitter,
+		setWindowTitle:   runtime.WindowSetTitle,
+	}
+	s.schemaLoad = NewSchemaLoadService(
+		logger, emitter,
+		func() context.Context { return s.ctx },
+		getPrefs,
+		func() (*sql.DB, *models.ConnectionProfile) { return s.getDB(), s.getProfile() },
+		dbpkg.OpenConnection,
+		func(name string) (driver.CatalogLoader, bool) {
+			d, ok := getDriver(name)
+			if !ok {
+				return nil, false
+			}
+			// s.logger, not the constructor's: Startup replaces the nil one given here.
+			return driver.AsCatalogLoader(d, s.logger), true
+		},
+	)
+	return s
+}
+
+// cancelSchemaLoads stops background schema loads of the active profile; call
+// it before closing that profile's connection.
+func (s *ConnectionService) cancelSchemaLoads() {
+	if prof := s.getProfile(); prof != nil {
+		s.schemaLoad.CancelProfile(prof.Name)
 	}
 }
 
@@ -214,6 +235,7 @@ func (s *ConnectionService) swapConnection(prof *models.ConnectionProfile, succe
 	if s.rollbackActiveTx != nil {
 		_ = s.rollbackActiveTx()
 	}
+	s.cancelSchemaLoads()
 	if previousDB := s.getDB(); previousDB != nil {
 		_ = previousDB.Close()
 	}
@@ -328,6 +350,7 @@ func (s *ConnectionService) Disconnect() {
 	if s.rollbackActiveTx != nil {
 		_ = s.rollbackActiveTx()
 	}
+	s.cancelSchemaLoads()
 	db := s.getDB()
 	if db != nil {
 		_ = db.Close()

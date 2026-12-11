@@ -5,6 +5,7 @@ import { MessageSquareWarning } from 'lucide-react';
 import { BrowserOpenURL, Environment } from '../../../../wailsjs/runtime/runtime';
 import { getApiGateway } from '../../../platform/apiGatewayRuntime';
 import { buildIssueUrl } from '../../../lib/feedback/issueUrl';
+import { DISCORD_FEEDBACK_URL } from '../../../lib/feedback/discordChannels';
 import { SettingsClasses } from './SettingsStyles';
 import { SettingsSectionHeader } from './SettingsSectionHeader';
 import { SettingField } from './SettingItem';
@@ -32,10 +33,10 @@ interface AppDiagnosticInfo {
     buildType: string;
 }
 
-// Filenames must match the issue forms under .github/ISSUE_TEMPLATE/ in the
-// zentro-window-issue-tracker repo. Field ids below (app-version, os-info, ...)
-// must match each form's field `id` so GitHub's query-param prefill lands in
-// the right box: https://github.com/OWNER/REPO/issues/new?template=<file>&<id>=<value>
+// Filenames must match the issue forms under .github/ISSUE_TEMPLATE/ (synced to
+// the public ZentroIDE/Zentro repo). Field ids below must match each form's
+// field `id` so GitHub's query-param prefill lands in the right box:
+// https://github.com/OWNER/REPO/issues/new?template=<file>&<id>=<value>
 const FEEDBACK_KIND_META: Record<
     FeedbackKind,
     {
@@ -99,16 +100,26 @@ export const SettingsFeedback: React.FC<Props> = ({ environmentLabel }) => {
 
     const handleOpenIssue = () => {
         const finalTitle = title.trim() || `${kindMeta.defaultTitle} (${environmentLabel})`;
+        const text = details.trim() || '_No details provided yet._';
+        const version = appInfo?.version || 'unknown';
+        const commit = appInfo?.commit || 'unknown';
+        const buildType = appInfo?.buildType || 'unknown';
+        const os = appInfo?.os || 'unknown';
+        // The three forms name their fields differently; GitHub ignores ids a form lacks.
         BrowserOpenURL(
             buildIssueUrl({
                 template: kindMeta.templateFile,
                 title: finalTitle,
                 labels: kindMeta.label,
-                description: details.trim() || '_No details provided yet._',
-                'app-version': appInfo?.version || 'unknown',
-                'build-commit': appInfo?.commit || 'unknown',
-                'build-type': appInfo?.buildType || 'unknown',
-                'os-info': appInfo?.os || 'unknown',
+                description: text, // feedback.yml
+                steps: text, // bug_report.yml
+                problem: text, // feature_request.yml
+                version, // bug_report.yml
+                'logs-screenshots': `Build ${commit} (${buildType}), ${os}, environment: ${environmentLabel}`, // bug_report.yml
+                'app-version': version,
+                'build-commit': commit,
+                'build-type': buildType,
+                'os-info': os,
                 environment: environmentLabel,
             }),
         );
@@ -163,9 +174,25 @@ export const SettingsFeedback: React.FC<Props> = ({ environmentLabel }) => {
                 </p>
 
                 <div className='flex flex-wrap items-center gap-2.5'>
-                    <Button type='button' variant='outline' size='sm' onClick={handleOpenIssue}>
+                    <Button
+                        type='button'
+                        variant='outline'
+                        size='default'
+                        onClick={handleOpenIssue}
+                    >
                         {kindMeta.buttonText}
                     </Button>
+                    {DISCORD_FEEDBACK_URL && (
+                        <Button
+                            type='button'
+                            variant='outline'
+                            size='default'
+                            title='Open the feedback forum on Discord'
+                            onClick={() => BrowserOpenURL(DISCORD_FEEDBACK_URL)}
+                        >
+                            Discuss on Discord
+                        </Button>
+                    )}
                 </div>
             </div>
         </div>

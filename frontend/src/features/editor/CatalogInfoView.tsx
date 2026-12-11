@@ -9,6 +9,7 @@ import type { CatalogObjectDetails } from '../../platform/app-api/types';
 import { useSettingsStore } from '../../stores/settingsStore';
 import { useMonacoTheme } from '../../lib/theme';
 import Editor, { DiffEditor } from '@monaco-editor/react';
+import { defineAppMonacoThemes } from '../../app/useThemeManager';
 import { Badge, Button } from '../../components/ui';
 import type { CatalogTabContext } from '../../stores/editor/types';
 
@@ -180,7 +181,7 @@ export const CatalogInfoView: React.FC<CatalogInfoViewProps> = ({ catalog }) => 
                                             </span>
                                             <Button
                                                 variant='ghost'
-                                                size='sm'
+                                                size='default'
                                                 tone='destructive'
                                                 onClick={() => {
                                                     setDdlValue(resolved?.ddl || '');
@@ -194,7 +195,7 @@ export const CatalogInfoView: React.FC<CatalogInfoViewProps> = ({ catalog }) => 
                                             </Button>
                                             <Button
                                                 variant='ghost'
-                                                size='sm'
+                                                size='default'
                                                 onClick={() => setIsConfirmingDiscard(false)}
                                                 className='h-6 w-6 p-0 text-muted-foreground ui-interactive-surface'
                                                 title='Cancel'
@@ -205,7 +206,7 @@ export const CatalogInfoView: React.FC<CatalogInfoViewProps> = ({ catalog }) => 
                                     ) : (
                                         <Button
                                             variant='ghost'
-                                            size='sm'
+                                            size='default'
                                             tone='destructive'
                                             onClick={() => setIsConfirmingDiscard(true)}
                                             className='h-7 w-7 p-0 text-muted-foreground border border-border bg-muted/20 ui-interactive-surface'
@@ -216,7 +217,7 @@ export const CatalogInfoView: React.FC<CatalogInfoViewProps> = ({ catalog }) => 
                                     )}
                                     <Button
                                         variant='ghost'
-                                        size='sm'
+                                        size='default'
                                         onClick={() => setShowDiff(prev => !prev)}
                                         className='h-7 w-7 p-0 border ui-interactive-ghost-primary border-primary/20'
                                         title={showDiff ? 'Show Editor' : 'Compare (Diff)'}
@@ -236,6 +237,7 @@ export const CatalogInfoView: React.FC<CatalogInfoViewProps> = ({ catalog }) => 
                                         modified={ddlValue}
                                         language='sql'
                                         theme={monacoTheme}
+                                        beforeMount={defineAppMonacoThemes}
                                         options={{
                                             minimap: { enabled: false },
                                             scrollBeyondLastLine: false,
@@ -251,6 +253,7 @@ export const CatalogInfoView: React.FC<CatalogInfoViewProps> = ({ catalog }) => 
                                         onChange={val => setDdlValue(val || '')}
                                         language='sql'
                                         theme={monacoTheme}
+                                        beforeMount={defineAppMonacoThemes}
                                         options={{
                                             minimap: { enabled: false },
                                             scrollBeyondLastLine: false,

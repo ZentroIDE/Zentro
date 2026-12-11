@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "design-system-font",
+        "value": "system",
+        "createdAt": "2026-12-01T08:36:26.494Z",
+        "reason": "Claude: settingsStore fontFamily 'system' is a preference key meaning the OS default UI font, not a font face; line dates from 2026-04-26 (8e7eef09)"
+      }
+    ]
+  }
+}

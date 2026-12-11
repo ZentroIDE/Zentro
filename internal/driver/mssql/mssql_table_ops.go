@@ -11,6 +11,40 @@ import (
 	"zentro/internal/models"
 )
 
+// FetchSchemaColumns lists all columns of all tables/views in a schema with a
+// single sys.* query.
+func (d *MSSQLDriver) FetchSchemaColumns(ctx context.Context, db *sql.DB, schema string) ([]*models.ColumnRef, error) {
+	query := `
+		SELECT o.name, c.name, t.name,
+			CASE WHEN ic.object_id IS NOT NULL THEN 1 ELSE 0 END
+		FROM sys.columns c
+		JOIN sys.objects o ON c.object_id = o.object_id AND o.type IN ('U', 'V')
+		JOIN sys.schemas s ON o.schema_id = s.schema_id
+		JOIN sys.types t ON c.user_type_id = t.user_type_id
+		LEFT JOIN sys.indexes i ON o.object_id = i.object_id AND i.is_primary_key = 1
+		LEFT JOIN sys.index_columns ic ON i.object_id = ic.object_id AND i.index_id = ic.index_id AND c.column_id = ic.column_id
+		WHERE s.name = @p1
+		ORDER BY o.name, c.column_id;
+	`
+	rows, err := db.QueryContext(ctx, query, schema)
+	if err != nil {
+		return nil, fmt.Errorf("mssql: fetch schema columns: %w", err)
+	}
+	defer rows.Close()
+
+	var cols []*models.ColumnRef
+	for rows.Next() {
+		ref := &models.ColumnRef{Schema: schema}
+		var isPK int
+		if err := rows.Scan(&ref.Table, &ref.Column, &ref.DataType, &isPK); err != nil {
+			return nil, err
+		}
+		ref.IsPrimaryKey = isPK == 1
+		cols = append(cols, ref)
+	}
+	return cols, rows.Err()
+}
+
 // FetchTableColumns returns detailed column definitions for a given table.
 func (d *MSSQLDriver) FetchTableColumns(ctx context.Context, db *sql.DB, schema, table string) ([]*models.ColumnDef, error) {
 	query := `

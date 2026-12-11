@@ -28,15 +28,15 @@ export const ENVIRONMENT_BRAND: Record<EnvironmentKey, { badgeClass: string; col
     {
         [ENVIRONMENT_KEY.DEVELOPMENT]: {
             badgeClass: 'env-badge-dev',
-            colorClass: 'text-[#0078d4] border-[#0078d4]/35 bg-[#0078d4]/9',
+            colorClass: 'text-(--env-text-dev) border-(--env-color-dev)/35 bg-(--env-color-dev)/9',
         },
         [ENVIRONMENT_KEY.STAGING]: {
             badgeClass: 'env-badge-sta',
-            colorClass: 'text-[#b45309] border-[#b45309]/45 bg-[#b45309]/12',
+            colorClass: 'text-(--env-text-sta) border-(--env-color-sta)/45 bg-(--env-color-sta)/12',
         },
         [ENVIRONMENT_KEY.PRODUCTION]: {
             badgeClass: 'env-badge-pro',
-            colorClass: 'text-[#c92a2a] border-[#c92a2a]/45 bg-[#c92a2a]/11',
+            colorClass: 'text-(--env-text-pro) border-(--env-color-pro)/45 bg-(--env-color-pro)/11',
         },
     };
 
@@ -95,6 +95,26 @@ export function getEnvironmentShortLabel(key?: string | null): string {
 
 export function isProtectedEnvironmentKey(key?: string | null): key is EnvironmentKey {
     return key === ENVIRONMENT_KEY.STAGING || key === ENVIRONMENT_KEY.PRODUCTION;
+}
+
+// Tokens live in tokens.css (ENVIRONMENT SAFETY). Dev gets no safety styling.
+const ENVIRONMENT_SAFETY: Partial<
+    Record<EnvironmentKey, { ringColor: string; glowColor: string; dialogBgClass: string }>
+> = {
+    [ENVIRONMENT_KEY.STAGING]: {
+        ringColor: 'var(--env-ring-sta)',
+        glowColor: 'var(--env-glow-sta)',
+        dialogBgClass: 'bg-(--env-dialog-bg-sta)',
+    },
+    [ENVIRONMENT_KEY.PRODUCTION]: {
+        ringColor: 'var(--env-ring-pro)',
+        glowColor: 'var(--env-glow-pro)',
+        dialogBgClass: 'bg-(--env-dialog-bg-pro)',
+    },
+};
+
+export function getEnvironmentSafetyClasses(key?: string | null) {
+    return key ? ENVIRONMENT_SAFETY[key as EnvironmentKey] : undefined;
 }
 
 // Theme-aware surface tint (toolbar, schema diff). Classes live in index.css

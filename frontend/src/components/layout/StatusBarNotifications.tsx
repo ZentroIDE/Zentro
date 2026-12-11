@@ -90,7 +90,7 @@ export const StatusBarNotifications: React.FC = () => {
                 <Button
                     variant='ghost'
                     size='micro'
-                    className={cn('relative text-background!', interactiveTransparentHover)}
+                    className={cn('relative text-inherit!', interactiveTransparentHover)}
                     aria-label={triggerLabel}
                     title={triggerLabel}
                 >
@@ -98,7 +98,7 @@ export const StatusBarNotifications: React.FC = () => {
                     {unreadCount > 0 && (
                         <span
                             aria-hidden
-                            className='absolute right-0.5 top-0.5 inline-flex h-1.5 w-1.5 rounded-full bg-background'
+                            className='absolute right-0.5 top-0.5 inline-flex h-1.5 w-1.5 rounded-full bg-current'
                         />
                     )}
                 </Button>

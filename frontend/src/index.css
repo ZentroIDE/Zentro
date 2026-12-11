@@ -25,6 +25,16 @@
     --color-overlay: var(--overlay-backdrop);
     --color-overlay-strong: var(--overlay-backdrop-strong);
 
+    /* Text-only overrides. text-* utilities resolve --text-color-* before
+       --color-*, so text-destructive reads the text token while
+       bg-destructive and border-destructive keep the fill. */
+    --text-color-primary: var(--interactive-text);
+    --text-color-accent: var(--interactive-text);
+    --text-color-destructive: var(--status-destructive-text);
+    --text-color-warning: var(--status-warning-text);
+    --text-color-success: var(--status-success-text);
+    --text-color-info: var(--status-info-text);
+
     /* shadcn/ui color aliases */
     --color-background: var(--background);
     --color-foreground: var(--foreground);
@@ -202,17 +212,17 @@
        preset has picked — a green-accented theme still needs a "dev" badge
        people recognize as blue, not the app's own accent. */
     .env-badge-dev {
-        background-color: #0078d4;
+        background-color: var(--env-color-dev);
         color: #fff;
     }
 
     .env-badge-sta {
-        background-color: #b45309;
+        background-color: var(--env-color-sta);
         color: #fff;
     }
 
     .env-badge-pro {
-        background-color: #c92a2a;
+        background-color: var(--env-color-pro);
         color: #fff;
     }
 
@@ -220,21 +230,21 @@
        same fixed brand colors above (not theme tokens) for the same reason.
        Same mix strength in both themes; staging/production strongest. */
     .env-toolbar-dev {
-        background-color: color-mix(in srgb, #0078d4 30%, transparent);
+        background-color: color-mix(in srgb, var(--env-color-dev) 30%, transparent);
     }
 
     .env-toolbar-sta {
-        background-color: color-mix(in srgb, #b45309 36%, transparent);
+        background-color: color-mix(in srgb, var(--env-color-sta) 36%, transparent);
     }
 
     .env-toolbar-pro {
-        background-color: color-mix(in srgb, #c92a2a 36%, transparent);
+        background-color: color-mix(in srgb, var(--env-color-pro) 36%, transparent);
     }
 
     .debug-mode-badge {
         background-color: var(--alert-info-bg);
         border: 1px solid var(--alert-info-border);
-        color: var(--interactive-primary);
+        color: var(--interactive-text);
     }
 
     .glow-warning {
@@ -428,7 +438,7 @@
 /* Monaco suggest documentation table styling */
 .zentro-sql-editor .monaco-editor .suggest-widget .details .markdown-doc .zentro-suggest-doc {
     font-family: var(--font-family-mono);
-    font-size: 12px;
+    font-size: var(--font-size-small);
     line-height: 1.35;
     color: var(--content-primary);
 }
@@ -441,7 +451,7 @@
     .zentro-suggest-doc__title {
     margin: 0 0 8px 0;
     font-weight: 700;
-    font-size: 12px;
+    font-size: var(--font-size-small);
     color: var(--content-primary);
 }
 
@@ -553,7 +563,7 @@
     color: var(--popover-foreground);
     box-shadow: var(--elevation-md);
     border-radius: var(--radius-scale-md);
-    font-size: 12px;
+    font-size: var(--font-size-small);
     line-height: 1.4;
     overflow: hidden;
     pointer-events: auto;
@@ -568,13 +578,12 @@
     min-width: 140px;
     max-width: 280px;
     padding: 8px 12px;
-    border-left: 3px solid var(--interactive-primary);
 }
 
 .zentro-table-nav-widget__header {
     padding: 8px 12px;
     border-bottom: 1px solid var(--border-subtle);
-    font-size: 11px;
+    font-size: var(--font-size-label);
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -597,7 +606,7 @@
     text-align: left;
     cursor: pointer;
     font-family: var(--font-family-sans);
-    font-size: 12px;
+    font-size: var(--font-size-small);
     transition:
         background-color var(--motion-fast) var(--ease-standard),
         color var(--motion-fast) var(--ease-standard);
@@ -665,11 +674,11 @@
 }
 
 .monaco-editor .view-line span.zentro-error-lens-message-error {
-    color: var(--status-destructive);
+    color: var(--status-destructive-text);
 }
 
 .monaco-editor .view-line span.zentro-error-lens-message-warning {
-    color: var(--status-warning);
+    color: var(--status-warning-text);
 }
 
 /* Hide Allotment resize border/highlight line while keeping drag behavior */

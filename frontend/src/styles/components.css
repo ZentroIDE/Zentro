@@ -32,7 +32,7 @@
     outline: none !important;
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ring) 28%, transparent) !important;
     font-family: inherit;
-    font-size: 11px;
+    font-size: var(--font-size-label);
     line-height: 1;
     padding: 0 8px;
     box-sizing: border-box;
@@ -85,7 +85,7 @@
 }
 
 .rt-data-font {
-    font-family: 'Cascadia Code', 'Fira Code', monospace;
+    font-family: var(--font-family-grid);
     font-size: 12px;
 }
 
@@ -171,6 +171,11 @@
        same number (RT_ROW_HEIGHT in components/data-table/gridMetrics.ts), so
        this value and that constant must always agree. */
     --rt-row-height: 20px;
+    /* Fixed, not a type role, and it does not follow the user's base font
+       size: the 20px row above and the column auto-width (charWidth 7.4 in
+       components/data-table/utils.ts) are both tuned to 12px. The other pixel
+       sizes in the grid chrome (.rt-data-font, .rt-th-label, .row-num-col, …)
+       are fixed for the same reason. */
     font-size: 12px;
     font-family: 'Cascadia Code', 'Fira Code', monospace;
     width: max-content;
@@ -236,7 +241,7 @@
 }
 
 .rt-th-sorted .rt-th-label {
-    color: var(--primary);
+    color: var(--interactive-text);
 }
 
 /* Same tint as a selected data-grid cell (--state-cell-selected-bg), not a
@@ -277,13 +282,34 @@
 }
 
 .result-table-tanstack td {
+    font-family: var(--font-family-grid);
+    font-variant-numeric: tabular-nums slashed-zero;
     border-bottom: 1px solid var(--border-grid);
-    /* border-right: 1px solid var(--border-grid); */
     padding: 0;
     height: var(--rt-row-height);
     vertical-align: middle;
     position: relative;
     overflow: visible;
+}
+
+/* Vertical dividers between data cells of the virtual grid. Drawn as a 1px strip
+   inside the cell's right edge — the same spot as the header's inset
+   `-1px 0 0 0` shadow (.rt-th), so the two line up. A real `border-right` would
+   not: with border-collapse it straddles the column boundary. Painted above the
+   cell content so a selected cell's tint (on `.rt-cell-content`) can't cover it.
+   Not on the frozen index column (its own outset divider below) nor on the
+   full-width spacer / loading rows. */
+.result-virtual-scroll
+    .result-table-tanstack
+    td:not(.rt-index-sticky):not(.rt-scroll-spacer):not(.rt-placeholder-cell)::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 1px;
+    background: var(--border-grid);
+    pointer-events: none;
 }
 
 .rt-cell-content {
@@ -346,6 +372,11 @@
     background: var(--state-dirty-bg) !important;
 }
 
+/* A field of a row not yet inserted, tinted like the grid's draft rows. */
+.rt-cell-draft {
+    background: var(--state-draft-bg) !important;
+}
+
 .rt-cell-blurred {
     filter: blur(7px);
     user-select: none;
@@ -359,6 +390,18 @@
 /* Timezone offset on a timestamptz value — shown but de-emphasized so the
    wall-clock time reads first (matches DataGrip / DBeaver). The full value,
    offset included, is still what gets copied. */
+/* Jump link of a foreign key cell: out of sight until the cell is hovered or the link focused. */
+.rt-fk-link {
+    flex-shrink: 0;
+    margin-left: auto;
+    opacity: 0;
+}
+
+.rt-cell-content:hover .rt-fk-link,
+.rt-fk-link:focus-visible {
+    opacity: 1;
+}
+
 .rt-cell-tz {
     color: var(--muted-foreground);
     opacity: 0.75;
@@ -578,7 +621,7 @@
     background: var(--background);
     color: var(--foreground);
     border-radius: 4px;
-    font-size: 11px;
+    font-size: var(--font-size-label);
     line-height: 1.2;
     padding: 4px 8px;
     outline: none;
@@ -777,7 +820,7 @@
     padding: 4px;
     overflow: auto;
     font-family: var(--font-mono, monospace);
-    font-size: 11px;
+    font-size: var(--font-size-label);
     line-height: 1.4;
 }
 
@@ -833,7 +876,7 @@
 }
 
 .json-preview:hover {
-    color: var(--interactive-primary);
+    color: var(--interactive-text);
 }
 
 .json-children {
@@ -860,7 +903,7 @@
     margin: 0;
     padding: 4px;
     font-family: var(--font-mono, monospace);
-    font-size: 10px;
+    font-size: var(--font-size-label);
     line-height: 1.3;
     color: var(--content-primary);
     background: var(--surface-app);
@@ -883,11 +926,11 @@
     gap: 4px;
     background: transparent;
     border: none;
-    color: var(--interactive-primary);
+    color: var(--interactive-text);
     cursor: pointer;
     padding: 4px 8px;
     border-radius: 3px;
-    font-size: 11px;
+    font-size: var(--font-size-label);
     font-family: var(--font-mono, monospace);
 }
 
@@ -897,7 +940,7 @@
 
 .blob-generic {
     color: var(--content-secondary);
-    font-size: 11px;
+    font-size: var(--font-size-label);
 }
 
 .blob-info {
@@ -954,12 +997,54 @@
     display: flex;
     align-items: center;
     gap: 4px;
-    color: var(--status-destructive);
-    font-size: 11px;
+    color: var(--status-destructive-text);
+    font-size: var(--font-size-label);
 }
 
 .blob-image-full {
     max-width: 100%;
     max-height: 80vh;
     object-fit: contain;
+}
+
+/* Row Detail field value. Unlike `.rt-cell-content` (single-line grid cell) this
+   wraps, so long text stays readable instead of being clipped with an ellipsis. */
+.rt-row-detail-value {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    /* Right inset leaves room for the hover copy button. */
+    padding: var(--space-1) calc(var(--space-6) + var(--space-1)) var(--space-1) var(--space-2);
+    line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: 240px;
+    overflow-y: auto;
+}
+
+.rt-row-detail-blob {
+    max-width: 100%;
+}
+
+/* Reduced motion: entrances keep the fade and drop the travel; the skeleton
+   stops sweeping and stays as a still placeholder. */
+@keyframes reduced-motion-fade-in {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .rt-rows-fadein,
+    .ti-fade-in {
+        animation-name: reduced-motion-fade-in;
+    }
+
+    .result-skeleton-row {
+        animation: none;
+    }
 }

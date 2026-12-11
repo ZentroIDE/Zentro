@@ -2,7 +2,7 @@
 
 import React from 'react';
 
-import { CommandEmpty, CommandGroup, CommandItem } from '../../../ui';
+import { CommandEmpty, CommandGroup, PaletteItem } from '../../../ui';
 import type { SearchModeDescriptor, SearchModeResultsProps } from './types';
 // Imported for render-time enumeration only; the registry module finishes
 // initializing before anything renders, so the import cycle is benign.
@@ -41,14 +41,13 @@ export const ModeDirectoryResults: React.FC<ModeDirectoryResultsProps> = ({
             {listedModes.length > 0 ? (
                 <CommandGroup heading={heading}>
                     {listedModes.map(mode => (
-                        <CommandItem
+                        <PaletteItem
                             key={mode.id}
                             value={`mode:${mode.id}`}
                             onSelect={() => onReplaceQuery?.(`${mode.prefix}`)}
-                        >
-                            <span className='font-mono text-muted-foreground'>{mode.prefix}</span>
-                            <span>{mode.description || mode.dialogTitle}</span>
-                        </CommandItem>
+                            icon={<span className='font-mono text-small'>{mode.prefix}</span>}
+                            label={mode.description || mode.dialogTitle}
+                        />
                     ))}
                 </CommandGroup>
             ) : null}

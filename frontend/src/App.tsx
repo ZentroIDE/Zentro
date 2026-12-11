@@ -20,14 +20,12 @@ import { AppShell } from './app/AppShell';
 import { useAppSecurityState } from './app/useAppSecurityState';
 import { useAppStartup } from './app/useAppStartup';
 import { useAppDialogState } from './app/useAppDialogState';
-import { useEnvironmentTint } from './app/useEnvironmentTint';
 import { useNoConnectionNotice } from './app/useNoConnectionNotice';
 import { useOnboardingTour } from './features/onboarding/useOnboardingTour';
 
 function App() {
     const showNoConnectionNotice = useNoConnectionNotice();
     const activeProject = useProjectStore(state => state.activeProject);
-    useEnvironmentTint();
     const activeEnvironmentKey = useEnvironmentStore(state => state.activeEnvironmentKey);
     const gate = useFeatureGate();
     const resolvedEnvironmentKey = activeEnvironmentKey || activeProject?.default_environment_key;
@@ -55,7 +53,10 @@ function App() {
     });
 
     const startupPhase = useAppStartup({
-        onBeforeClose: () => dialog.setShowForceQuitConfirm(true),
+        onBeforeClose: reason => {
+            dialog.setForceQuitReason(reason);
+            dialog.setShowForceQuitConfirm(true);
+        },
         toast,
     });
     const { appLocked, canUseAppLock, resetActivity } = useAppSecurityState();
@@ -84,6 +85,7 @@ function App() {
                         rightSidebarWidth={rightSidebarWidth}
                         setContextSearchIntent={dialog.setContextSearchIntent}
                         setProjectHubLaunchIntent={dialog.setProjectHubLaunchIntent}
+                        forceQuitReason={dialog.forceQuitReason}
                         setRightSidebarWidth={setRightSidebarWidth}
                         setShowForceQuitConfirm={dialog.setShowForceQuitConfirm}
                         setShowProjectHub={dialog.setShowProjectHub}

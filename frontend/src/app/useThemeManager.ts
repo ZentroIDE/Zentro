@@ -82,11 +82,22 @@ export function buildAppMonacoThemes(sqlStyle: SqlEditorStyle): AppMonacoTheme[]
     return themes;
 }
 
+let definedForStyle: SqlEditorStyle | null = null;
+
 function defineSqlMonacoThemes(monaco: MonacoApi, sqlStyle: SqlEditorStyle): void {
+    // Every editor mount calls this; redefining re-themes all open editors, so skip repeats.
+    if (definedForStyle === sqlStyle) return;
+    definedForStyle = sqlStyle;
     installSqlTokenizer(monaco);
     for (const theme of buildAppMonacoThemes(sqlStyle)) {
         monaco.editor.defineTheme(theme.id, theme.data);
     }
+}
+
+// Pass as every Monaco editor's `beforeMount`. The first editor to mount is what
+// loads Monaco, so an idle app with no editor open never pays for it.
+export function defineAppMonacoThemes(monaco: MonacoApi): void {
+    defineSqlMonacoThemes(monaco, useSettingsStore.getState().sqlEditorStyle);
 }
 
 export function useThemeManager() {
@@ -114,20 +125,11 @@ export function useThemeManager() {
         Object.entries(vars).forEach(([name, value]) => root.style.setProperty(name, value));
     }, [effectiveTheme, sqlEditorStyle]);
 
+    // Only re-theme a Monaco that an editor already loaded; calling loader.init()
+    // here would load Monaco at startup (see defineAppMonacoThemes).
     useEffect(() => {
-        let cancelled = false;
-        loader
-            .init()
-            .then(monaco => {
-                if (!cancelled) defineSqlMonacoThemes(monaco, sqlEditorStyle);
-            })
-            .catch(() => {
-                // Monaco failed to load — SQL editors fall back to their default
-                // theme resolution; nothing else in the app depends on this.
-            });
-        return () => {
-            cancelled = true;
-        };
+        const monaco = loader.__getMonacoInstance();
+        if (monaco) defineSqlMonacoThemes(monaco, sqlEditorStyle);
     }, [sqlEditorStyle]);
 
     useEffect(() => {

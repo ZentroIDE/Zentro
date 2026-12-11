@@ -53,17 +53,18 @@ type aiPolicyDTO struct {
 	RowCapPerTab   int    `json:"rowCapPerTab"`
 	TimeoutSeconds int    `json:"timeoutSeconds"`
 	Production     bool   `json:"production"`
-	Locked         bool   `json:"locked"`
+	// SafetyFloorLocked means production's safety level cannot be lowered. It does not block any call.
+	SafetyFloorLocked bool `json:"safetyFloorLocked"`
 }
 
 func policyDTO(policy ExecutionPolicy) aiPolicyDTO {
 	return aiPolicyDTO{
-		SafetyLevel:    policy.SafetyLevel,
-		Strictness:     policy.EnvironmentStrictness,
-		RowCapPerTab:   policy.RowCapPerTab,
-		TimeoutSeconds: policy.TimeoutSeconds,
-		Production:     policy.IsProduction,
-		Locked:         policy.Locked,
+		SafetyLevel:       policy.SafetyLevel,
+		Strictness:        policy.EnvironmentStrictness,
+		RowCapPerTab:      policy.RowCapPerTab,
+		TimeoutSeconds:    policy.TimeoutSeconds,
+		Production:        policy.IsProduction,
+		SafetyFloorLocked: policy.Locked,
 	}
 }
 
@@ -98,7 +99,7 @@ type aiProjectDTO struct {
 }
 
 // aiEnvironmentDTO is one environment slot of a project. Protected and
-// ReadOnly are labels the user set; the app enforces safety through Policy.
+// ReadOnly are notes the user set. They block nothing; the app enforces safety through Policy.
 type aiEnvironmentDTO struct {
 	Key        string      `json:"key"`
 	Label      string      `json:"label"`
@@ -108,8 +109,8 @@ type aiEnvironmentDTO struct {
 	Database   string      `json:"database"`
 	Schema     string      `json:"schema"`
 	Catalog    string      `json:"catalog"`
-	Protected  bool        `json:"protectedLabel"`
-	ReadOnly   bool        `json:"readOnlyLabel"`
+	Protected  bool        `json:"protectedNote"`
+	ReadOnly   bool        `json:"readOnlyNote"`
 	Policy     aiPolicyDTO `json:"policy"`
 }
 

@@ -3,6 +3,7 @@
 import React, { useRef, useEffect, useCallback } from 'react';
 import { useEditorStore, TabGroup } from '../../stores/editorStore';
 import { useConnectionStore } from '../../stores/connectionStore';
+import { useFocusChrome } from '../../stores/focusModeStore';
 import { useBookmarkStore } from '../../stores/bookmarkStore';
 import { useResultStore } from '../../stores/resultStore';
 import { useEnvironmentStore } from '../../stores/environmentStore';
@@ -41,6 +42,7 @@ interface QueryGroupProps {
 
 const QueryGroupComponent: React.FC<QueryGroupProps> = ({ group, isActiveGroup }) => {
     const { id: groupId, tabs, activeTabId } = group;
+    const { tabsMode } = useFocusChrome();
 
     // Lazy-mount: only render a tab's content after it has been active at least once.
     // This prevents N Monaco instances from being created upfront (each costs ~50-100 MB).
@@ -410,16 +412,18 @@ const QueryGroupComponent: React.FC<QueryGroupProps> = ({ group, isActiveGroup }
             className={cn('flex flex-col h-full w-full', isActiveGroup && 'active-group')}
             onClickCapture={handleGroupClick}
         >
-            <TabBar
-                groupId={groupId}
-                tabs={tabs}
-                activeTabId={activeTabId}
-                onActivate={tabId => setActiveTabId(tabId, groupId)}
-                onClose={handleClose}
-                onNewTab={() => addTab(undefined, groupId)}
-                onRename={handleRenameTab}
-                onSplit={handleSplit}
-            />
+            {tabsMode !== 'none' && (
+                <TabBar
+                    groupId={groupId}
+                    tabs={tabsMode === 'single' ? tabs.filter(tab => tab.id === activeTabId) : tabs}
+                    activeTabId={activeTabId}
+                    onActivate={tabId => setActiveTabId(tabId, groupId)}
+                    onClose={handleClose}
+                    onNewTab={() => addTab(undefined, groupId)}
+                    onRename={handleRenameTab}
+                    onSplit={handleSplit}
+                />
+            )}
 
             <div
                 className={cn(

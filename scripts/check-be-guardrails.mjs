@@ -50,6 +50,9 @@ const EVENT_LITERALS = [
   'schema:databases',
   'schema:error',
   'schema:loaded',
+  'schema:skeleton',
+  'schema:category',
+  'schema:category-error',
   'app:before-close',
 ];
 

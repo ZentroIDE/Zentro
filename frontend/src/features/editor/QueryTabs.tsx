@@ -546,7 +546,7 @@ export const QueryTabs: React.FC = () => {
                 />
 
                 <Allotment vertical>
-                    <Allotment.Pane visible={!isResultMaximized} className='pb-0.5'>
+                    <Allotment.Pane visible={!isResultMaximized}>
                         {/* One shell around every split group — the panes inside
                             are divided by a hairline, not re-boxed each. */}
                         <div className='h-full w-full overflow-hidden rounded-md border border-(--border-panel) bg-card'>

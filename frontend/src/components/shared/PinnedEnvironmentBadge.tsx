@@ -39,7 +39,7 @@ export const PinnedEnvironmentBadge: React.FC<PinnedEnvironmentBadgeProps> = ({
                     <EnvironmentBadge
                         label={label}
                         toneClassName={meta.colorClass}
-                        className='h-4! min-w-0! shrink-0 px-1! text-[10px]! font-semibold'
+                        className='h-4! min-w-0! shrink-0 px-1! text-label! font-semibold'
                         title={`Pinned to ${meta.label}`}
                     />
                 </span>

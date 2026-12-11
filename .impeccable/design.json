@@ -1,0 +1,305 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-14T09:00:00.000Z",
+  "title": "Design System: Zentro",
+  "extensions": {
+    "colorMeta": {
+      "zentro-green": {
+        "role": "primary",
+        "displayName": "Zentro Green",
+        "canonical": "#0e7451",
+        "tonalRamp": [
+          "#04241a",
+          "#07382a",
+          "#0a4d38",
+          "#0e7451",
+          "#2c9473",
+          "#5cb399",
+          "#9bd2c0",
+          "#d3ece4"
+        ]
+      },
+      "zentro-green-text-dark": {
+        "role": "primary",
+        "displayName": "Zentro Green, text on dark",
+        "canonical": "#3ecf8e"
+      },
+      "app-dark": {
+        "role": "neutral",
+        "displayName": "App Surface (dark)",
+        "canonical": "#1f1f1f",
+        "tonalRamp": [
+          "#0a0a0a",
+          "#111111",
+          "#181818",
+          "#1f1f1f",
+          "#2b2b2b",
+          "#3c3c3c",
+          "#5a5a5a",
+          "#8a8a8a"
+        ]
+      },
+      "app-light": {
+        "role": "neutral",
+        "displayName": "App Surface (light)",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#3b3b3b",
+          "#6b6b6b",
+          "#8b8b8b",
+          "#c4c4c4",
+          "#e5e5e5",
+          "#f3f3f3",
+          "#f8f8f8",
+          "#ffffff"
+        ]
+      },
+      "destructive-dark": {
+        "role": "status",
+        "displayName": "Destructive",
+        "canonical": "#c92a2a",
+        "tonalRamp": [
+          "#3d0d0d",
+          "#661616",
+          "#8f1f1f",
+          "#c92a2a",
+          "#d65a5a",
+          "#e28888",
+          "#eeb6b6",
+          "#f8e0e0"
+        ]
+      },
+      "env-dev": {
+        "role": "environment",
+        "displayName": "Development Blue",
+        "canonical": "#0078d4"
+      },
+      "env-staging": {
+        "role": "environment",
+        "displayName": "Staging Amber",
+        "canonical": "#b45309"
+      },
+      "env-production": {
+        "role": "environment",
+        "displayName": "Production Red",
+        "canonical": "#c92a2a"
+      }
+    },
+    "typographyMeta": {
+      "title": {
+        "displayName": "Title",
+        "purpose": "Dialog, sheet and drawer headings."
+      },
+      "section": {
+        "displayName": "Section",
+        "purpose": "Panel and section headings."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Reading text and descriptions."
+      },
+      "small": {
+        "displayName": "Small",
+        "purpose": "Controls, nav items and row titles."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Field labels, captions and badges."
+      },
+      "code": {
+        "displayName": "Code",
+        "purpose": "SQL and inline code."
+      },
+      "grid": {
+        "displayName": "Grid",
+        "purpose": "Result-grid cells only."
+      }
+    },
+    "shadows": [
+      {
+        "name": "elevation-sm",
+        "value": "0 1px 3px rgb(0 0 0 / 28%), 0 8px 18px rgb(0 0 0 / 16%)",
+        "purpose": "Lightest lift; a couple of feature overlays, no core primitive."
+      },
+      {
+        "name": "elevation-md",
+        "value": "0 2px 8px rgb(0 0 0 / 28%), 0 16px 30px rgb(0 0 0 / 24%)",
+        "purpose": "Menus, popovers, selects, tooltips, toasts and dialogs."
+      },
+      {
+        "name": "elevation-lg",
+        "value": "0 4px 16px rgb(0 0 0 / 34%), 0 24px 52px rgb(0 0 0 / 26%)",
+        "purpose": "Command palette only."
+      }
+    ],
+    "motion": [
+      {
+        "name": "motion-fast",
+        "value": "120ms",
+        "purpose": "Hover and state colour changes on every control."
+      },
+      {
+        "name": "motion-base",
+        "value": "180ms",
+        "purpose": "Default transitions."
+      },
+      {
+        "name": "motion-slow",
+        "value": "260ms",
+        "purpose": "The slowest step the system allows."
+      },
+      {
+        "name": "ease-standard",
+        "value": "cubic-bezier(0.2, 0, 0, 1)",
+        "purpose": "Default easing."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one action a surface exists for.",
+      "html": "<button class=\"ds-btn ds-btn-primary\">Run</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;height:var(--control-height-default);padding:0 var(--control-px-default);border:1px solid transparent;border-radius:var(--btn-radius);font:var(--font-weight-small) var(--font-size-small)/1 var(--font-family-sans);white-space:nowrap;cursor:pointer;transition:background-color var(--motion-fast) var(--ease-standard),color var(--motion-fast) var(--ease-standard),border-color var(--motion-fast) var(--ease-standard)}.ds-btn:focus-visible{outline:none;box-shadow:0 0 0 1px var(--background),0 0 0 3px var(--btn-focus-ring)}.ds-btn-primary{background:var(--btn-primary-bg);color:var(--btn-primary-fg)}.ds-btn-primary:hover{background:var(--btn-primary-bg-hover)}.ds-btn-primary:active{background:var(--btn-primary-bg-active)}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "What a bare Button renders; a neutral action.",
+      "html": "<button class=\"ds-btn ds-btn-secondary\">Refresh</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;height:var(--control-height-default);padding:0 var(--control-px-default);border:1px solid transparent;border-radius:var(--btn-radius);font:var(--font-weight-small) var(--font-size-small)/1 var(--font-family-sans);white-space:nowrap;cursor:pointer;transition:background-color var(--motion-fast) var(--ease-standard)}.ds-btn:focus-visible{outline:none;box-shadow:0 0 0 1px var(--background),0 0 0 3px var(--btn-focus-ring)}.ds-btn-secondary{border-color:var(--btn-secondary-border);background:var(--btn-secondary-bg);color:var(--btn-secondary-fg)}.ds-btn-secondary:hover{background:var(--btn-secondary-bg-hover)}.ds-btn-secondary:active{background:var(--btn-secondary-bg-active)}"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "description": "A visible secondary action with no primary nearby.",
+      "html": "<button class=\"ds-btn ds-btn-outline\">Test connection</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;height:var(--control-height-default);padding:0 var(--control-px-default);border:1px solid transparent;border-radius:var(--btn-radius);font:var(--font-weight-small) var(--font-size-small)/1 var(--font-family-sans);white-space:nowrap;cursor:pointer;transition:background-color var(--motion-fast) var(--ease-standard)}.ds-btn:focus-visible{outline:none;box-shadow:0 0 0 1px var(--background),0 0 0 3px var(--btn-focus-ring)}.ds-btn-outline{border-color:var(--btn-outline-border);background:transparent;color:var(--btn-outline-fg)}.ds-btn-outline:hover{background:var(--btn-outline-bg-hover)}.ds-btn-outline:active{background:var(--btn-outline-bg-active)}"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "description": "Cancel, toolbar and row actions; transparent until hover.",
+      "html": "<button class=\"ds-btn ds-btn-ghost\">Cancel</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;height:var(--control-height-default);padding:0 var(--control-px-default);border:1px solid transparent;border-radius:var(--btn-radius);font:var(--font-weight-small) var(--font-size-small)/1 var(--font-family-sans);white-space:nowrap;cursor:pointer;transition:background-color var(--motion-fast) var(--ease-standard)}.ds-btn:focus-visible{outline:none;box-shadow:0 0 0 1px var(--background),0 0 0 3px var(--btn-focus-ring)}.ds-btn-ghost{background:transparent;color:var(--btn-ghost-fg)}.ds-btn-ghost:hover{background:var(--btn-ghost-bg-hover)}.ds-btn-ghost:active{background:var(--btn-ghost-bg-active)}"
+    },
+    {
+      "name": "Destructive Button",
+      "kind": "button",
+      "refersTo": "button-destructive",
+      "description": "Only for extremely dangerous, hard-to-undo actions such as dropping data.",
+      "html": "<button class=\"ds-btn ds-btn-destructive\">Drop table</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;height:var(--control-height-default);padding:0 var(--control-px-default);border:1px solid transparent;border-radius:var(--btn-radius);font:var(--font-weight-small) var(--font-size-small)/1 var(--font-family-sans);white-space:nowrap;cursor:pointer;transition:background-color var(--motion-fast) var(--ease-standard)}.ds-btn:focus-visible{outline:none;box-shadow:0 0 0 1px var(--background),0 0 0 3px var(--btn-focus-ring)}.ds-btn-destructive{background:var(--btn-destructive-bg);color:var(--btn-destructive-fg)}.ds-btn-destructive:hover{background:var(--btn-destructive-bg-hover)}.ds-btn-destructive:active{background:var(--btn-destructive-bg-active)}"
+    },
+    {
+      "name": "Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Single-line text entry; a 3:1 boundary, and focus turns the border to the accent text colour.",
+      "html": "<input class=\"ds-input\" placeholder=\"Search tables\" />",
+      "css": ".ds-input{height:var(--control-height-default);width:200px;padding:0 var(--control-px-default);border:1px solid var(--input);border-radius:var(--radius-scale-md);background:var(--surface-elevated);color:var(--content-primary);font:var(--font-weight-small) var(--font-size-small)/1 var(--font-family-sans);outline:none;transition:background-color var(--motion-fast) var(--ease-standard),border-color var(--motion-fast) var(--ease-standard)}.ds-input::placeholder{color:var(--content-secondary)}.ds-input:hover{background:var(--state-hover-bg)}.ds-input:focus-visible{border-color:var(--interactive-text)}"
+    },
+    {
+      "name": "Filter Chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "A toggle filter; the only pill in the system.",
+      "html": "<button class=\"ds-chip\">Views</button> <button class=\"ds-chip ds-chip-selected\" aria-pressed=\"true\">Tables</button>",
+      "css": ".ds-chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--border-default);border-radius:9999px;background:transparent;color:var(--content-primary);font:var(--font-weight-small) var(--font-size-small)/1 var(--font-family-sans);cursor:pointer;transition:background-color var(--motion-fast) var(--ease-standard)}.ds-chip:hover{background:var(--state-hover-bg)}.ds-chip:focus-visible{outline:none;box-shadow:0 0 0 1px var(--background),0 0 0 3px var(--btn-focus-ring)}.ds-chip-selected,.ds-chip-selected:hover{border-color:var(--state-selected-border);background:var(--state-selected-bg);color:var(--state-selected-text)}"
+    },
+    {
+      "name": "Document Tab Strip",
+      "kind": "nav",
+      "description": "Editor-style connected tabs: inactive tabs are dimmed, the active one fuses into the content below.",
+      "html": "<div class=\"ds-tabs\"><div class=\"ds-tab\">orders.sql</div><div class=\"ds-tab ds-tab-active\">users.sql</div><div class=\"ds-tab\">Query 3</div></div>",
+      "css": ".ds-tabs{display:flex;align-items:center;height:28px;background:var(--tab-bar-bg);overflow:hidden}.ds-tab{position:relative;display:flex;align-items:center;height:100%;padding:0 8px;border-radius:6px 6px 0 0;font:var(--font-weight-small) var(--font-size-small)/1 var(--font-family-sans);color:var(--content-secondary);white-space:nowrap;cursor:pointer;user-select:none;transition:background-color var(--motion-fast) var(--ease-standard)}.ds-tab:not(.ds-tab-active):hover{color:var(--content-primary);border-radius:6px;background:var(--state-hover-bg)}.ds-tab-active{z-index:1;background:var(--tab-active-bg);color:var(--interactive-text)}.ds-tab-active::before,.ds-tab-active::after{content:'';position:absolute;bottom:0;width:6px;height:6px}.ds-tab-active::before{left:-6px;background:radial-gradient(circle at top left,var(--tab-bar-bg) 6px,var(--tab-active-bg) 6px)}.ds-tab-active::after{right:-6px;background:radial-gradient(circle at top right,var(--tab-bar-bg) 6px,var(--tab-active-bg) 6px)}"
+    },
+    {
+      "name": "Environment Badge",
+      "kind": "custom",
+      "description": "Names the environment in its fixed colour; identical in every theme.",
+      "html": "<span class=\"ds-env ds-env-dev\">Development</span> <span class=\"ds-env ds-env-sta\">Staging</span> <span class=\"ds-env ds-env-pro\">Production</span>",
+      "css": ".ds-env{display:inline-flex;align-items:center;height:var(--control-height-micro);padding:0 var(--control-px-micro);border-radius:var(--radius-scale-sm);color:#fff;font:var(--font-weight-label) var(--font-size-label)/1 var(--font-family-sans)}.ds-env-dev{background:var(--env-color-dev)}.ds-env-sta{background:var(--env-color-sta)}.ds-env-pro{background:var(--env-color-pro)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Quiet Control Room",
+    "overview": "Zentro looks like a control room at night: neutral, dense, and still. Nearly everything is grey on grey so that the few things that carry meaning can be seen from across the room. Colour is a signal and is spent on exactly three jobs: the single primary action, the environment you are working in, and anything that can destroy data. Everything else stays quiet.\n\nThe system is deliberately close to a code editor (VS Code Dark Modern and Light Modern surfaces, 13px base text, 24px controls, 4px spacing) because the people using it spend hours in it and already read that grammar fluently. Density is a feature. Calm comes from restraint and alignment, not from whitespace.\n\nLight and dark are equal citizens, and users can swap accent, fonts, base size and density; the system is built so that every one of those overrides lands on a single token and the rest follows.",
+    "keyCharacteristics": [
+      "Neutral surfaces; colour only for the primary action, the environment, and danger.",
+      "Compact by default (24px controls, 13px text), with comfortable and spacious density as user options.",
+      "Flat and hairline-separated; shadows are for things that float.",
+      "One primary action per surface.",
+      "Tabular, monospaced data; proportional UI chrome."
+    ],
+    "rules": [
+      {
+        "name": "The Three Jobs Rule",
+        "body": "Saturated colour appears only to mark the primary action, the environment, or danger. If a new use fits none of the three, it is neutral. One deliberate exception: the status bar fill is the connection state (green connected, amber disconnected, red failed, accent connecting), by the owner's decision; its text takes the readable solid-text colour for each fill.",
+        "section": "colors"
+      },
+      {
+        "name": "The Red Is Reserved Rule",
+        "body": "Red means delete, drop, or irreversible. Production's red is an identity and may appear as a wash and ring; destructive red is an action. Neither is used for \"important\".",
+        "section": "colors"
+      },
+      {
+        "name": "The Never Colour Alone Rule",
+        "body": "State is paired with text, an icon, or a shape. One deliberate exception: the result grid's edited, new and deleted states are carried by tint alone, because additions to a dense grid read as noise; the state is exposed to assistive technology as hidden text instead.",
+        "section": "colors"
+      },
+      {
+        "name": "The No Alpha Text Rule",
+        "body": "Emphasis is lowered with a text tier (secondary, then muted), never with an alpha modifier or opacity. Both tiers are tuned to 4.5:1; any alpha on top of them falls under it.",
+        "section": "colors"
+      },
+      {
+        "name": "The Fill Is Not Text Rule",
+        "body": "A colour tuned to sit under white text (the accent, the red) is too dark to be text on a dark surface. Text takes the companion token, never the fill.",
+        "section": "colors"
+      },
+      {
+        "name": "The Five Roles Rule",
+        "body": "Type uses these roles through their utilities (`text-title` … `text-label`). No pixel sizes, no `text-[11px]`.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Data Rule",
+        "body": "Anything in the result grid is monospaced with tabular numerals.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Until It Floats Rule",
+        "body": "A shadow means the element sits above the page and can be dismissed. Nothing in the flow of a panel carries one.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Fixed Grid Rule",
+        "body": "The result grid is the one place type is fixed in pixels (12px cells, 10px chrome) and does not follow the base size: its 20px rows and column auto-width are tuned to that size.",
+        "section": "typography"
+      }
+    ],
+    "dos": [
+      "Do give each surface at most one primary action, and put Cancel (ghost) to its left.",
+      "Do take every colour, space, radius and type size from a token; prefer the canonical name over a legacy alias.",
+      "Do check both themes and a narrow window, and give every icon-only control an `aria-label` or `title`.",
+      "Do keep a visible focus ring on everything clickable; use the one from `contract.ts`.",
+      "Do ask for confirmation in proportion to the damage: inline in a row, a blocking dialog for destructive actions, the write-confirm dialog for anything that previews SQL.",
+      "Do honour reduced motion: decorative loops stop, entrances keep their fade and lose the travel, indeterminate progress keeps a slow breath."
+    ],
+    "donts": [
+      "Don't build a SaaS dashboard: no nested cards, gradients, oversized radii, or decorative whitespace.",
+      "Don't build an old-style database IDE: no thick icon toolbars, no heavy border around every panel, nothing competing for the same attention.",
+      "Don't spend red or amber on ordinary things. Warnings that appear everywhere teach people to ignore the real one.",
+      "Don't put an action behind a modal when an inline confirm, an undo, or no confirmation would do.",
+      "Don't use a hex value, an arbitrary `z-index`, or a pixel font size in feature code.",
+      "Don't use pure black or white for text, or lower the opacity of the foreground to make secondary text.",
+      "Don't use a pill or a native `<button>`, `<input>` or `<textarea>` outside `components/ui`.",
+      "Don't dim text with alpha (`text-muted-foreground/50`, `opacity-50`); use `text-muted-foreground` or `text-text-muted`.",
+      "Don't paint text with a fill token (`--status-destructive`, `--interactive-primary`); use its text companion."
+    ]
+  }
+}

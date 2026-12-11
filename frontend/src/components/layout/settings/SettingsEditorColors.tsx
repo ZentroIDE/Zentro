@@ -275,7 +275,7 @@ export const SettingsEditorColors: React.FC<Props> = ({
                         <Button
                             key={tab}
                             variant={appearance === tab ? 'default' : 'ghost'}
-                            size='sm'
+                            size='default'
                             aria-pressed={appearance === tab}
                             onClick={() => setAppearance(tab)}
                         >

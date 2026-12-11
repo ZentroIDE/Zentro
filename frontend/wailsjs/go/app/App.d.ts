@@ -26,6 +26,8 @@ export function BuildQualifiedTableSelect(arg1:string,arg2:string,arg3:string):P
 
 export function CancelAIChat(arg1:string):Promise<void>;
 
+export function CancelCountRows(arg1:string):Promise<void>;
+
 export function CancelJob(arg1:string):Promise<void>;
 
 export function CancelQuery(arg1:string):Promise<void>;
@@ -59,6 +61,8 @@ export function ConnectProjectEnvironment(arg1:string):Promise<void>;
 export function ConsumeLastUpdateResult():Promise<app.LastUpdateResult|boolean>;
 
 export function CopyActiveQuery(arg1:string,arg2:string):Promise<boolean>;
+
+export function CountQueryRows(arg1:string,arg2:string,arg3:string):Promise<void>;
 
 export function CountReferencingRows(arg1:string,arg2:string,arg3:Array<models.ReferencingRowsProbe>):Promise<Array<models.ReferencingRowsResult>>;
 
@@ -159,6 +163,8 @@ export function FetchPinnedMoreRows(arg1:string,arg2:number,arg3:string,arg4:str
 export function FetchPinnedRowRange(arg1:string,arg2:number,arg3:number,arg4:string,arg5:string):Promise<void>;
 
 export function FetchRowRange(arg1:string,arg2:number,arg3:number):Promise<void>;
+
+export function FetchSchemaColumns(arg1:string,arg2:string,arg3:string):Promise<Array<models.ColumnRef>>;
 
 export function FetchSchemaSnapshot(arg1:string,arg2:string,arg3:string):Promise<models.SchemaSnapshot>;
 
@@ -449,6 +455,8 @@ export function ShouldPromptForFeedback():Promise<boolean>;
 export function Shutdown():Promise<void>;
 
 export function SnapshotStoredProcedures(arg1:string):Promise<number>;
+
+export function SnoozeFeedbackPrompt():Promise<void>;
 
 export function StartAIMCPServer():Promise<app.AIMCPStatus>;
 

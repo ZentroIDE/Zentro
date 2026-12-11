@@ -7,6 +7,7 @@ import { useProjectStore } from '../../stores/projectStore';
 import { useSchemaStore } from '../../stores/schemaStore';
 import { useTemplateStore } from '../../stores/templateStore';
 import { buildCompletionPlan, type SqlCompletionRequest } from './sqlCompletionEngineCore';
+import { resolvePreferredSchemaName } from '../schemaContext';
 import { getSchemasForActiveDatabase } from './sqlCompletionIdentifiers';
 import { resolveTableSuggestionItem } from './sqlSuggestionTableDocs';
 import type { languages } from 'monaco-editor';
@@ -64,13 +65,19 @@ export async function buildEditorCompletionPlan(request: SqlCompletionEditorRequ
     const profileKey = profile?.name ?? '';
     const dbName = profile?.db_name ?? '';
     const activeProject = useProjectStore.getState().activeProject;
+    // Same resolution as the Toolbar's schema select and the editor's schema warnings, so the
+    // suggestions rank the schema the user sees selected, not another environment's.
     const environmentKey =
         useEnvironmentStore.getState().activeEnvironmentKey ||
+        activeProject?.last_active_environment_key ||
         activeProject?.default_environment_key;
-    const currentSchema =
-        activeProject?.environments?.find(environment => environment.key === environmentKey)
-            ?.last_schema || '';
     const schemas = resolveCompletionCatalog(useSchemaStore.getState().trees, profileKey, dbName);
+    const currentSchema = resolvePreferredSchemaName(
+        schemas.map(schema => schema.Name).filter(Boolean),
+        activeProject?.environments
+            ?.find(environment => environment.key === environmentKey)
+            ?.last_schema?.trim() || '',
+    );
 
     return buildCompletionPlan(
         {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import React, { useEffect, useState } from 'react';
-import { Loader2, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { normalizeFKRule, type FKRule } from './TableInfo/fkUtils';
 import { getApiGateway } from '../../platform/apiGatewayRuntime';
 import { unwrapOrThrow } from '../../shared/kernel';
@@ -86,7 +86,7 @@ export const FKDetailSheet: React.FC<FKDetailSheetProps> = ({
     };
 
     return (
-        <div className='absolute bottom-4 right-4 z-10 min-w-72 flex flex-col bg-card rounded-md shadow-elevation-sm animate-in slide-in-from-bottom-2 fade-in-0 duration-150 gap-1.5'>
+        <div className='absolute bottom-4 right-4 z-10 min-w-72 flex flex-col bg-card rounded-md shadow-elevation-sm duration-150 gap-1.5'>
             {/* Header */}
             <div className='flex items-start justify-between px-4 pt-3'>
                 <div className='flex flex-col min-w-0 gap-1.5'>
@@ -102,7 +102,9 @@ export const FKDetailSheet: React.FC<FKDetailSheetProps> = ({
                     variant='ghost'
                     size='icon'
                     onClick={onClose}
-                    className='mt-0.5 p-1 rounded-md text-muted-foreground transition-colors shrink-0 ui-interactive-surface'
+                    aria-label='Close'
+                    title='Close'
+                    className='mt-0.5 text-muted-foreground transition-colors shrink-0 ui-interactive-surface'
                 >
                     <X size={13} />
                 </Button>
@@ -142,9 +144,8 @@ export const FKDetailSheet: React.FC<FKDetailSheetProps> = ({
                         variant='default'
                         onClick={() => void handleSave()}
                         disabled={saving}
-                        className='flex items-center gap-1.5 px-3 py-1.5 rounded-md text-label font-medium bg-primary text-primary-foreground ui-control-emphasis-hover disabled:opacity-50'
+                        state={saving ? 'loading' : 'default'}
                     >
-                        {saving && <Loader2 size={12} className='animate-spin' />}
                         Save
                     </Button>
                 </div>

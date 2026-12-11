@@ -103,7 +103,12 @@ export const SettingsConnections: React.FC = () => {
 
             <div className={SettingsClasses.sectionContent}>
                 <div className='flex flex-wrap items-center gap-2'>
-                    <Button size='sm' variant='default' onClick={m.openCreate} className='gap-1.5'>
+                    <Button
+                        size='default'
+                        variant='default'
+                        onClick={m.openCreate}
+                        className='gap-1.5'
+                    >
                         <Plus size={13} />
                         New connection
                     </Button>
@@ -119,7 +124,7 @@ export const SettingsConnections: React.FC = () => {
                     </Button>
                     <div className='flex-1' />
                     <Button
-                        size='sm'
+                        size='default'
                         variant='outline'
                         onClick={() => void m.importFromFile()}
                         disabled={m.importing}
@@ -129,7 +134,7 @@ export const SettingsConnections: React.FC = () => {
                         Import file
                     </Button>
                     <Button
-                        size='sm'
+                        size='default'
                         variant='outline'
                         onClick={() => void m.importFromTool()}
                         disabled={m.importing}
@@ -139,7 +144,7 @@ export const SettingsConnections: React.FC = () => {
                         Import from tool
                     </Button>
                     <Button
-                        size='sm'
+                        size='default'
                         variant='outline'
                         onClick={m.openExport}
                         disabled={m.connections.length === 0}
@@ -190,7 +195,7 @@ export const SettingsConnections: React.FC = () => {
                                             </span>
                                             {endpoint && (
                                                 <span
-                                                    className='truncate text-label text-muted-foreground/70'
+                                                    className='truncate text-label text-muted-foreground'
                                                     title={endpoint}
                                                 >
                                                     {endpoint}
@@ -250,10 +255,10 @@ export const SettingsConnections: React.FC = () => {
                                                 </div>
                                             ) : (
                                                 <div className='grid grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] gap-x-4 gap-y-1'>
-                                                    <div className='text-label font-medium uppercase tracking-wide text-muted-foreground/70'>
+                                                    <div className='text-label font-medium uppercase tracking-wide text-muted-foreground'>
                                                         Database
                                                     </div>
-                                                    <div className='text-label font-medium uppercase tracking-wide text-muted-foreground/70'>
+                                                    <div className='text-label font-medium uppercase tracking-wide text-muted-foreground'>
                                                         Bound by
                                                     </div>
                                                     {allDbNames.map(db => {
@@ -283,14 +288,14 @@ export const SettingsConnections: React.FC = () => {
                                                                         {db}
                                                                     </span>
                                                                     {!onServer && (
-                                                                        <span className='shrink-0 text-label text-destructive/80'>
+                                                                        <span className='shrink-0 text-label text-destructive'>
                                                                             not on server
                                                                         </span>
                                                                     )}
                                                                 </div>
                                                                 <div className='flex min-w-0 flex-wrap items-center gap-1'>
                                                                     {bindings.length === 0 ? (
-                                                                        <span className='text-label text-muted-foreground/50'>
+                                                                        <span className='text-label text-text-muted'>
                                                                             —
                                                                         </span>
                                                                     ) : (
@@ -335,7 +340,7 @@ export const SettingsConnections: React.FC = () => {
                                                                                             b.environment_name ||
                                                                                             b.environment_key
                                                                                         }
-                                                                                        className='rounded-none px-1 text-[10px] font-medium normal-case tracking-normal'
+                                                                                        className='rounded-none px-1 text-label font-medium normal-case tracking-normal'
                                                                                     />
                                                                                 </span>
                                                                             );
@@ -355,7 +360,7 @@ export const SettingsConnections: React.FC = () => {
                                                 />
                                                 <Button
                                                     type='button'
-                                                    size='sm'
+                                                    size='default'
                                                     variant='outline'
                                                     disabled={!newDbName.trim() || m.creatingDb}
                                                     onClick={() => {

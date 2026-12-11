@@ -45,13 +45,19 @@ export function createShortcutsTab(): Partial<Tab> {
 // mutated afterward. Every call site that opens a table tab must go through
 // this factory rather than constructing `{ type: 'table', ... }` inline, so
 // pinning has exactly one implementation to get right.
-export function createTableTab(qualifiedName: string, connection?: PinnedConnection): Partial<Tab> {
+export function createTableTab(
+    qualifiedName: string,
+    connection?: PinnedConnection,
+    /** WHERE expression the data view loads with, e.g. when jumping to a referenced row. */
+    initialFilter?: string,
+): Partial<Tab> {
     return {
         type: TAB_TYPE.TABLE,
         name: qualifiedName,
         content: qualifiedName,
         query: '',
         connection,
+        ...(initialFilter ? { context: { resultFilterExpr: initialFilter } } : {}),
     };
 }
 

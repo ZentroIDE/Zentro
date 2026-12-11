@@ -6,7 +6,11 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { RowDetailTab } from './RowDetailTab';
 import { useRowDetailStore } from '../../stores/rowDetailStore';
 import { useSidebarUiStore } from '../../stores/sidebarUiStore';
-import { STORAGE_KEY } from '../../lib/constants';
+import { DOM_EVENT, STORAGE_KEY } from '../../lib/constants';
+import { onCommand } from '../../lib/commandBus';
+import { useConnectionStore } from '../../stores/connectionStore';
+import { useEditorStore } from '../../stores/editorStore';
+import { useSchemaStore } from '../../stores/schemaStore';
 
 const { toastSuccessMock, toastErrorMock, toastInfoMock, setClipboardTextMock } = vi.hoisted(
     () => ({
@@ -80,6 +84,32 @@ describe('RowDetailTab', () => {
         expect(screen.getByRole('checkbox')).toBeInTheDocument();
     });
 
+    it('keeps flagging an edited field when its row is selected again', () => {
+        useRowDetailStore.setState({
+            detail: {
+                columns: ['id', 'name'],
+                row: ['1', 'Alice 2'],
+                originalRow: ['1', 'Alice'],
+                primaryKeys: ['id'],
+            },
+        });
+
+        render(<RowDetailTab />);
+
+        expect(screen.getByText('Alice 2').closest('.rt-cell-dirty')).not.toBeNull();
+        expect(screen.getByText('1').closest('.rt-cell-dirty')).toBeNull();
+    });
+
+    it('tints the fields of a row that is not inserted yet like a draft row', () => {
+        useRowDetailStore.setState({
+            detail: { columns: ['name'], row: ['Alice'], primaryKeys: [], isDraft: true },
+        });
+
+        render(<RowDetailTab />);
+
+        expect(screen.getByText('Alice').closest('.rt-cell-draft')).not.toBeNull();
+    });
+
     it('copies selected fields as JSON in selection mode', async () => {
         useRowDetailStore.setState({
             detail: {
@@ -120,6 +150,104 @@ describe('RowDetailTab', () => {
         expect(screen.getByText('metadata')).toBeInTheDocument();
         expect(screen.getByText('archived_at')).toBeInTheDocument();
         expect(screen.getByText('parent_code')).toBeInTheDocument();
+    });
+
+    it('does not duplicate the timezone suffix after cancelling an edit', () => {
+        const onSave = vi.fn();
+        useRowDetailStore.setState({
+            detail: {
+                columns: ['archived_at'],
+                columnTypes: ['timestamp'],
+                row: ['2026-02-27 10:51:33.423 GMT+07:00'],
+                primaryKeys: [],
+                onSave,
+            },
+        });
+
+        render(<RowDetailTab />);
+
+        fireEvent.click(screen.getByTitle('Click to edit'));
+        const editorTitle = 'Enter to save | Shift+Enter for newline | Esc to cancel';
+        fireEvent.keyDown(screen.getByTitle(editorTitle), { key: 'Escape' });
+
+        fireEvent.click(screen.getByTitle('Click to edit'));
+        const textarea = screen.getByTitle(editorTitle) as HTMLTextAreaElement;
+        expect(textarea.value).toBe('2026-02-27 10:51:33.423');
+        fireEvent.change(textarea, { target: { value: '2026-02-28 10:51:33.423' } });
+        fireEvent.keyDown(textarea, { key: 'Enter' });
+
+        expect(onSave).toHaveBeenCalledWith(0, '2026-02-28 10:51:33.423 GMT+07:00');
+    });
+
+    it('renders long values in a wrapping box with the full type in the header', () => {
+        useRowDetailStore.setState({
+            detail: {
+                columns: ['notes'],
+                columnTypes: ['varchar'],
+                columnDefs: [{ FullDataType: 'varchar(100)' }] as never,
+                row: ['a very long note '.repeat(20)],
+                primaryKeys: [],
+            },
+        });
+
+        render(<RowDetailTab />);
+
+        expect(screen.getByText('varchar(100)')).toBeInTheDocument();
+        const value = screen.getByTitle('Read-only (no primary key)');
+        expect(value.className).toContain('rt-row-detail-value');
+        expect(value.className).not.toContain('rt-cell-content');
+    });
+
+    it('follows a foreign key to a table tab filtered to the referenced row', async () => {
+        const addTab = vi.fn().mockReturnValue('tab-1');
+        const applyFilter = vi.fn();
+        const off = onCommand(DOM_EVENT.TABLE_APPLY_FILTER, applyFilter);
+        useEditorStore.setState({ addTab, groups: [], activeGroupId: '' } as never);
+        useConnectionStore.setState({
+            activeProfile: { id: 'c1', db_name: 'shop', driver: 'postgres' },
+        } as never);
+        useSchemaStore.setState({
+            checkAndFetchRelationships: vi.fn().mockResolvedValue([
+                {
+                    ConstraintName: 'fk_orders_user',
+                    SourceSchema: 'public',
+                    SourceTable: 'orders',
+                    SourceColumn: 'user_id',
+                    TargetSchema: 'public',
+                    TargetTable: 'users',
+                    TargetColumn: 'id',
+                },
+            ]),
+        } as never);
+        useRowDetailStore.setState({
+            detail: {
+                columns: ['id', 'user_id'],
+                row: ['10', '7'],
+                // The result panel passes the driver-quoted name.
+                tableName: '"public"."orders"',
+                primaryKeys: ['id'],
+            },
+        });
+
+        render(<RowDetailTab />);
+
+        fireEvent.click(await screen.findByTitle('Navigate to public.users (fk_orders_user)'));
+
+        expect(addTab).toHaveBeenCalledWith(
+            expect.objectContaining({
+                type: 'table',
+                content: 'public.users',
+                context: { resultFilterExpr: `"id" = '7'` },
+            }),
+        );
+        // An already-open target tab gets the filter pushed to it.
+        expect(applyFilter).toHaveBeenCalledWith(
+            { tabId: 'tab-1', filter: `"id" = '7'` },
+            expect.anything(),
+        );
+        off();
+        // Only the foreign-key column gets the link.
+        expect(screen.getAllByTitle(/Navigate to/)).toHaveLength(1);
     });
 
     it('renders datetime timezone suffix separately in display mode', () => {

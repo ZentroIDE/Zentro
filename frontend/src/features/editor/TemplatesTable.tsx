@@ -67,7 +67,7 @@ const EditableCell: React.FC<EditableCellProps> = ({
                 type='text'
                 value={value}
                 autoFocus
-                className='rounded-none border-ring bg-background px-1.5 py-0 text-[11px] leading-none focus-visible:border-primary'
+                className='rounded-none border-ring bg-background px-1.5 py-0 text-label leading-none focus-visible:border-primary'
                 style={{ height: '100%', ...cellStyle }}
                 onChange={event => onDraftUpdate(row.id, field, event.target.value)}
                 onBlur={event => {
@@ -185,7 +185,7 @@ export const TemplatesTable: React.FC<TemplatesTableProps> = ({
                                 row={row}
                                 field='trigger'
                                 editingCell={editingCell}
-                                cellStyle={{ color: 'var(--status-warning)' }}
+                                cellStyle={{ color: 'var(--status-warning-text)' }}
                                 onBeginEdit={onBeginEdit}
                                 onDraftUpdate={onDraftUpdate}
                                 onInlineBlur={onInlineBlur}

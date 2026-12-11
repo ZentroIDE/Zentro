@@ -1,15 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import React from 'react';
-import {
-    DragEndEvent,
-    DragStartEvent,
-    KeyboardSensor,
-    PointerSensor,
-    useSensor,
-    useSensors,
-} from '@dnd-kit/core';
-import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
+import { DragEndEvent, DragStartEvent, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 
 import type { Tab } from '../../../stores/editorStore';
 import type { TabGroup } from '../../../stores/editor/types';
@@ -40,14 +32,14 @@ export function useQueryTabsDnD({
 }: UseQueryTabsDnDArgs) {
     const [activeDragTab, setActiveDragTab] = React.useState<Tab | null>(null);
 
+    // Pointer drag only: keyboard reordering now goes through TABS mode (see
+    // editor.focusTabStrip / shortcutRegistry.ts's Shift+H/Shift+L and the
+    // g0/g$/</> commands) instead of dnd-kit's own pick-up-with-Space flow.
     const sensors = useSensors(
         useSensor(PointerSensor, {
             activationConstraint: {
                 distance: 5,
             },
-        }),
-        useSensor(KeyboardSensor, {
-            coordinateGetter: sortableKeyboardCoordinates,
         }),
     );
 

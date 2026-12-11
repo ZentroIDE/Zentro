@@ -80,6 +80,9 @@ type QueryService struct {
 	activeQueries   map[string]string
 	activeQueriesMu sync.RWMutex
 
+	// countCancels holds the cancel func of each tab's running CountQueryRows.
+	countCancels sync.Map // tabID -> context.CancelFunc
+
 	cancelledTabs   map[string]struct{}
 	cancelledTabsMu sync.RWMutex
 

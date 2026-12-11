@@ -176,7 +176,6 @@ export const ForeignKeysTable: React.FC<ForeignKeysTableProps> = ({
                                 ) : (
                                     <div
                                         className={`rt-cell-content rt-cell-content--compact font-medium
-                                            ${isDeleted ? 'opacity-40' : ''}
                                             ${!readOnlyMode && !isDeleted ? 'cursor-pointer' : ''}
                                         `}
                                         title={row.current.name || '(unnamed)'}
@@ -188,7 +187,7 @@ export const ForeignKeysTable: React.FC<ForeignKeysTableProps> = ({
                                     >
                                         <span className='truncate  text-label'>
                                             {row.current.name || (
-                                                <span className='italic text-muted-foreground/50'>
+                                                <span className='italic text-text-muted'>
                                                     untitled
                                                 </span>
                                             )}
@@ -218,7 +217,6 @@ export const ForeignKeysTable: React.FC<ForeignKeysTableProps> = ({
                                 ) : (
                                     <div
                                         className={`rt-cell-content rt-cell-content--compact  text-label text-muted-foreground
-                                            ${isDeleted ? 'opacity-40' : ''}
                                             ${!readOnlyMode && !isDeleted ? 'cursor-pointer' : ''}
                                         `}
                                         title={row.current.columns.join(', ')}
@@ -231,7 +229,7 @@ export const ForeignKeysTable: React.FC<ForeignKeysTableProps> = ({
                                         {row.current.columns.length > 0 ? (
                                             row.current.columns.join(', ')
                                         ) : (
-                                            <span className='italic text-muted-foreground/40'>
+                                            <span className='italic text-text-muted'>
                                                 select cols
                                             </span>
                                         )}
@@ -300,7 +298,6 @@ export const ForeignKeysTable: React.FC<ForeignKeysTableProps> = ({
                                 ) : (
                                     <div
                                         className={`rt-cell-content rt-cell-content--compact  text-label
-                                            ${isDeleted ? 'opacity-40' : ''}
                                             ${!readOnlyMode && !isDeleted && !isEditingRef ? 'cursor-pointer' : ''}
                                         `}
                                         onDoubleClick={() => {
@@ -316,7 +313,7 @@ export const ForeignKeysTable: React.FC<ForeignKeysTableProps> = ({
                                                         ? '.'
                                                         : ''}
                                                     {row.current.refTable || (
-                                                        <span className='italic text-muted-foreground/40'>
+                                                        <span className='italic text-text-muted'>
                                                             table
                                                         </span>
                                                     )}
@@ -329,7 +326,7 @@ export const ForeignKeysTable: React.FC<ForeignKeysTableProps> = ({
                                                 )}
                                             </>
                                         ) : (
-                                            <span className='italic text-muted-foreground/40'>
+                                            <span className='italic text-text-muted'>
                                                 select target…
                                             </span>
                                         )}
@@ -363,7 +360,6 @@ export const ForeignKeysTable: React.FC<ForeignKeysTableProps> = ({
                                 ) : (
                                     <div
                                         className={`rt-cell-content rt-cell-content--compact  text-label
-                                            ${isDeleted ? 'opacity-40' : ''}
                                             ${!readOnlyMode && !isDeleted ? 'cursor-pointer' : ''}
                                         `}
                                         onDoubleClick={() => {
@@ -375,7 +371,7 @@ export const ForeignKeysTable: React.FC<ForeignKeysTableProps> = ({
                                             className={
                                                 row.current.onDelete !== 'NO ACTION'
                                                     ? 'text-foreground'
-                                                    : 'text-muted-foreground/60'
+                                                    : 'text-text-muted'
                                             }
                                         >
                                             {row.current.onDelete}
@@ -409,7 +405,6 @@ export const ForeignKeysTable: React.FC<ForeignKeysTableProps> = ({
                                 ) : (
                                     <div
                                         className={`rt-cell-content rt-cell-content--compact  text-label
-                                            ${isDeleted ? 'opacity-40' : ''}
                                             ${!readOnlyMode && !isDeleted ? 'cursor-pointer' : ''}
                                         `}
                                         onDoubleClick={() => {
@@ -421,7 +416,7 @@ export const ForeignKeysTable: React.FC<ForeignKeysTableProps> = ({
                                             className={
                                                 row.current.onUpdate !== 'NO ACTION'
                                                     ? 'text-foreground'
-                                                    : 'text-muted-foreground/60'
+                                                    : 'text-text-muted'
                                             }
                                         >
                                             {row.current.onUpdate}

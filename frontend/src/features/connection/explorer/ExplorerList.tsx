@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useVirtualizer } from '@tanstack/react-virtual';
+import { defaultRangeExtractor, useVirtualizer, type Range } from '@tanstack/react-virtual';
 import { useDeleteRelationships } from '../../../hooks/useDeleteRelationships';
 import { OBJECT_TYPE, type DroppableObjectType } from '../../../lib/constants';
 import { useConnectionStore } from '../../../stores/connectionStore';
@@ -18,7 +18,7 @@ import {
     resolveListCapabilities,
     type ExplorerRowContext,
 } from './ExplorerRow';
-import { buildExplorerRows } from './explorerRows';
+import { activeStickyIndex, buildExplorerRows, schemaRowIndexes } from './explorerRows';
 
 /** Rows mounted outside the viewport, to cover a flick before React renders. */
 const OVERSCAN_ROWS = 8;
@@ -140,11 +140,28 @@ export const ExplorerList: React.FC<ExplorerListProps> = ({
         [category?.dropObjectType, driver],
     );
 
+    // The expanded schema's header stays pinned while its objects scroll under it.
+    // position: sticky only works on an element that is actually mounted, and the
+    // virtualizer unmounts rows that scroll away, so the active header is forced
+    // into the range and rendered in normal flow (see the row loop below).
+    const schemaIndexes = useMemo(() => schemaRowIndexes(rows), [rows]);
+    const activeStickyRef = useRef(-1);
+    const rangeExtractor = useCallback(
+        (range: Range) => {
+            activeStickyRef.current = activeStickyIndex(rows, schemaIndexes, range.startIndex);
+            const indexes = new Set(defaultRangeExtractor(range));
+            if (activeStickyRef.current >= 0) indexes.add(activeStickyRef.current);
+            return [...indexes].sort((a, b) => a - b);
+        },
+        [rows, schemaIndexes],
+    );
+
     const virtualizer = useVirtualizer({
         count: rows.length,
         getScrollElement: () => scrollRef.current,
         estimateSize: () => EXPLORER_ROW_HEIGHT,
         overscan: OVERSCAN_ROWS,
+        rangeExtractor,
     });
 
     // Hand the virtualizer's scroll-to-index up once. Held in a ref so the
@@ -357,6 +374,7 @@ export const ExplorerList: React.FC<ExplorerListProps> = ({
                         const row = rows[virtualRow.index];
                         if (!row) return null;
                         const index = virtualRow.index;
+                        const isPinned = index === activeStickyRef.current;
                         const focusProps = {
                             tabIndex: index === tabStopIndex ? 0 : -1,
                             rowRef: (el: HTMLDivElement | null) => {
@@ -370,14 +388,23 @@ export const ExplorerList: React.FC<ExplorerListProps> = ({
                             <div
                                 key={row.key}
                                 data-explorer-row=''
-                                style={{
-                                    position: 'absolute',
-                                    top: 0,
-                                    left: 0,
-                                    width: '100%',
-                                    height: EXPLORER_ROW_HEIGHT,
-                                    transform: `translateY(${virtualRow.start}px)`,
-                                }}
+                                style={
+                                    isPinned
+                                        ? {
+                                              position: 'sticky',
+                                              top: 0,
+                                              zIndex: 1,
+                                              height: EXPLORER_ROW_HEIGHT,
+                                          }
+                                        : {
+                                              position: 'absolute',
+                                              top: 0,
+                                              left: 0,
+                                              width: '100%',
+                                              height: EXPLORER_ROW_HEIGHT,
+                                              transform: `translateY(${virtualRow.start}px)`,
+                                          }
+                                }
                             >
                                 {row.kind === 'schema' && category ? (
                                     <ExplorerSchemaRow

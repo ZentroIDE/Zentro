@@ -3,8 +3,11 @@
 package constant
 
 const (
-	EventConnectionChanged   = "connection:changed"
-	EventConnectionUpdated   = "connection:updated"
+	EventConnectionChanged = "connection:changed"
+	EventConnectionUpdated = "connection:updated"
+	// EventConnectionHandshake marks a server session being opened (dial, TLS,
+	// login) and finished; see app/handshake_watcher.go.
+	EventConnectionHandshake = "connection:handshake"
 	EventQueryStarted        = "query:started"
 	EventQueryChunk          = "query:chunk"
 	EventQueryDone           = "query:done"
@@ -64,6 +67,17 @@ const (
 	EventSchemaErrorV2       = "schema:error.v2"
 	EventSchemaLoadedV2      = "schema:loaded.v2"
 	EventAuditUpdated        = "audit:updated"
+)
+
+const (
+	// EventSchemaSkeleton announces a schema load: the schema names and the
+	// categories the driver can fill, before any object list arrives. See
+	// schema_load_service.go.
+	EventSchemaSkeleton = "schema:skeleton"
+	// EventSchemaCategory carries the objects of one finished catalog group.
+	EventSchemaCategory = "schema:category"
+	// EventSchemaCategoryError says one catalog group failed; the others still load.
+	EventSchemaCategoryError = "schema:category-error"
 )
 
 const (

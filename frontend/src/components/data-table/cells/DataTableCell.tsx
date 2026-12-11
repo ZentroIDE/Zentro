@@ -10,6 +10,9 @@ import {
 import { BLURRED_PLACEHOLDER } from '../../../lib/blurredColumns';
 import { isTimezoneAwareType } from '../../../lib/sqlLiteral';
 import { splitTemporalDisplay } from './cellDisplay';
+import { SquareArrowOutUpRight } from 'lucide-react';
+import { Button } from '../../ui';
+import { useForeignKeyLink } from './foreignKeyLinks';
 import { useIsMarkedImageColumn } from './imageColumnMarks';
 import { DataTableMeta, RowKey } from '../types';
 
@@ -30,12 +33,13 @@ interface DataTableCellProps {
     isDeleted: boolean;
     isBlurred: boolean;
     isNull: boolean;
-    /** Interaction handlers are built here (not passed in as props) so their
-     *  identity stays stable across renders — `meta` is the only thing that
-     *  actually varies, and it's already a referentially-stable object. Taking
-     *  4 fresh closures as props instead would defeat this component's memo on
-     *  every single render. */
-    meta: DataTableMeta | undefined;
+    /** Grid-wide handlers with stable identities (see useDataTableInteractions).
+     *  Not the whole `meta`: that object changes on every selection change and
+     *  would re-render every visible cell instead of only the ones that flipped. */
+    onCellMouseDown?: DataTableMeta['handleCellMouseDown'];
+    onCellMouseEnter?: DataTableMeta['handleCellMouseEnter'];
+    onCellDoubleClick?: DataTableMeta['handleCellDoubleClick'];
+    onCellContextMenu?: DataTableMeta['handleCellContextMenu'];
     rowKey: RowKey;
     colIdx: number;
 }
@@ -59,31 +63,32 @@ export const DataTableCell: React.FC<DataTableCellProps> = React.memo(
         isDeleted,
         isBlurred,
         isNull,
-        meta,
+        onCellMouseDown,
+        onCellMouseEnter,
+        onCellDoubleClick,
+        onCellContextMenu,
         rowKey,
         colIdx,
     }) => {
         const markedAsImage = useIsMarkedImageColumn(columnKey);
+        const foreignKey = useForeignKeyLink(columnKey, rowKey);
         const isImageCell = markedAsImage || detectImageType(stringValue, dataType);
 
         const onMouseDown = React.useCallback(
-            (event: React.MouseEvent<HTMLDivElement>) =>
-                meta?.handleCellMouseDown?.(event, rowKey, colIdx),
-            [meta, rowKey, colIdx],
+            (event: React.MouseEvent<HTMLDivElement>) => onCellMouseDown?.(event, rowKey, colIdx),
+            [onCellMouseDown, rowKey, colIdx],
         );
         const onMouseEnter = React.useCallback(
-            (event: React.MouseEvent<HTMLDivElement>) =>
-                meta?.handleCellMouseEnter?.(event, rowKey, colIdx),
-            [meta, rowKey, colIdx],
+            (event: React.MouseEvent<HTMLDivElement>) => onCellMouseEnter?.(event, rowKey, colIdx),
+            [onCellMouseEnter, rowKey, colIdx],
         );
         const onDoubleClick = React.useCallback(
-            () => meta?.handleCellDoubleClick?.(rowKey, colIdx, displayValue),
-            [meta, rowKey, colIdx, displayValue],
+            () => onCellDoubleClick?.(rowKey, colIdx, displayValue),
+            [onCellDoubleClick, rowKey, colIdx, displayValue],
         );
         const onContextMenu = React.useCallback(
-            (event: React.MouseEvent<HTMLDivElement>) =>
-                meta?.handleCellContextMenu?.(event, rowKey, colIdx),
-            [meta, rowKey, colIdx],
+            (event: React.MouseEvent<HTMLDivElement>) => onCellContextMenu?.(event, rowKey, colIdx),
+            [onCellContextMenu, rowKey, colIdx],
         );
 
         let cellContent: React.ReactNode;
@@ -136,7 +141,27 @@ export const DataTableCell: React.FC<DataTableCellProps> = React.memo(
                 onContextMenu={onContextMenu}
                 title={isBlurred ? BLURRED_PLACEHOLDER : displayValue}
             >
-                {cellContent}
+                {foreignKey && !isNull && !isBlurred ? (
+                    <>
+                        <span className='min-w-0 flex-1 truncate'>{cellContent}</span>
+                        <Button
+                            type='button'
+                            variant='ghost'
+                            size='micro'
+                            className='rt-fk-link'
+                            aria-label={`Navigate to ${foreignKey.label}`}
+                            title={`Navigate to ${foreignKey.label}`}
+                            // Following the link must not select the cell or start a drag.
+                            onMouseDown={event => event.stopPropagation()}
+                            onDoubleClick={event => event.stopPropagation()}
+                            onClick={foreignKey.go}
+                        >
+                            <SquareArrowOutUpRight size={11} />
+                        </Button>
+                    </>
+                ) : (
+                    cellContent
+                )}
             </div>
         );
     },

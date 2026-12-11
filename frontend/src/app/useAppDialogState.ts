@@ -2,10 +2,13 @@
 
 import { useState } from 'react';
 import type { ContextSearchIntent, ProjectHubLaunchIntent } from '../lib/constants';
+import type { CloseGuardReason } from '../features/app-runtime/useBeforeCloseGuard';
 
 export interface AppDialogState {
     showForceQuitConfirm: boolean;
     setShowForceQuitConfirm: (open: boolean) => void;
+    forceQuitReason: CloseGuardReason;
+    setForceQuitReason: (reason: CloseGuardReason) => void;
     showProjectHub: boolean;
     setShowProjectHub: (open: boolean) => void;
     projectHubLaunchIntent: ProjectHubLaunchIntent | undefined;
@@ -16,6 +19,10 @@ export interface AppDialogState {
 
 export function useAppDialogState(): AppDialogState {
     const [showForceQuitConfirm, setShowForceQuitConfirm] = useState(false);
+    const [forceQuitReason, setForceQuitReason] = useState<CloseGuardReason>({
+        jobsRunning: false,
+        unsavedEdits: false,
+    });
     const [showProjectHub, setShowProjectHub] = useState(false);
     const [projectHubLaunchIntent, setProjectHubLaunchIntent] = useState<
         ProjectHubLaunchIntent | undefined
@@ -27,6 +34,8 @@ export function useAppDialogState(): AppDialogState {
     return {
         showForceQuitConfirm,
         setShowForceQuitConfirm,
+        forceQuitReason,
+        setForceQuitReason,
         showProjectHub,
         setShowProjectHub,
         projectHubLaunchIntent,

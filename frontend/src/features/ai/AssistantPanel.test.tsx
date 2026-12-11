@@ -7,6 +7,7 @@ import type { ApiGateway } from '../../platform/apiGateway';
 import { resetApiGateway, setApiGateway } from '../../platform/apiGatewayRuntime';
 import type { AISettingsView } from '../../lib/aiAssistant';
 import { useAIChatStore } from '../../stores/aiChatStore';
+import { useEnvironmentStore } from '../../stores/environmentStore';
 import { AssistantPanel } from './AssistantPanel';
 
 vi.mock('../../lib/eventBus', () => ({
@@ -33,6 +34,8 @@ function view(overrides: Partial<AISettingsView> = {}): AISettingsView {
         allowChanges: false,
         allowAudit: false,
         allowProduction: false,
+        allowProductionData: false,
+        ownKey: false,
         dataMode: false,
         dataPolicyNotice: false,
         autoApprove: false,
@@ -482,6 +485,8 @@ describe('AssistantPanel', () => {
             allowChanges: false,
             allowAudit: false,
             allowProduction: false,
+            allowProductionData: false,
+            ownKey: false,
             dataMode: false,
             autoApprove: false,
         });
@@ -642,7 +647,7 @@ describe('AssistantPanel consent and time', () => {
 
         const question = await screen.findByText('hi');
         // Each question sticks to the top of the chat while its answer scrolls.
-        expect(question.closest('section')?.firstElementChild).toHaveClass('sticky');
+        expect(question.closest('[data-user-turn]')?.firstElementChild).toHaveClass('sticky');
         expect(screen.getByText(/14:32/)).toBeInTheDocument();
     });
 });
@@ -930,5 +935,58 @@ describe('AssistantPanel lookups', () => {
         expect(await screen.findByText('Looked at orders')).toBeInTheDocument();
         expect(screen.getByText('Searched for "order"')).toBeInTheDocument();
         expect(screen.getByText('Looked at customers')).toBeInTheDocument();
+    });
+});
+
+describe('AssistantPanel environment change', () => {
+    afterEach(() => {
+        resetApiGateway();
+        useAIChatStore.setState({ session: null, sessions: [] });
+        useEnvironmentStore.setState({ activeEnvironmentKey: null });
+    });
+
+    const askedOnDev = {
+        ...emptySession,
+        environmentKey: 'dev',
+        turns: [
+            {
+                id: 'u1',
+                role: 'user',
+                text: 'count rows',
+                sql: '',
+                suggestions: [],
+                tools: [],
+                createdAt: '',
+            },
+            {
+                id: 'a1',
+                role: 'assistant',
+                text: '```sql\nselect count(*) from orders\n```',
+                sql: '',
+                suggestions: [],
+                tools: [],
+                createdAt: '',
+            },
+        ],
+    };
+
+    it('warns and holds back Execute when the environment is not the chat’s', () => {
+        setApiGateway({ ai: gatewayWith({}) } as unknown as ApiGateway);
+        useAIChatStore.setState({ session: askedOnDev });
+        useEnvironmentStore.setState({ activeEnvironmentKey: 'pro' });
+        render(<AssistantPanel />);
+
+        expect(screen.getByRole('status')).toHaveTextContent('started on');
+        expect(screen.getByRole('button', { name: 'Execute on Production' })).toBeDisabled();
+    });
+
+    it('lets Execute run when the chat is on the same environment', () => {
+        setApiGateway({ ai: gatewayWith({}) } as unknown as ApiGateway);
+        useAIChatStore.setState({ session: askedOnDev });
+        useEnvironmentStore.setState({ activeEnvironmentKey: 'dev' });
+        render(<AssistantPanel />);
+
+        expect(screen.queryByRole('status')).toBeNull();
+        expect(screen.getByRole('button', { name: 'Execute on Development' })).toBeEnabled();
     });
 });

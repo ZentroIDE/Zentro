@@ -24,6 +24,12 @@ export function createSchemaRestAdapter(client: RestHttpClient): SchemaAdapter {
                 schema,
                 table,
             }),
+        fetchSchemaColumns: (connectionID: string, dbName: string, schema: string) =>
+            client.call<models.ColumnRef[]>('/schema/fetch-schema-columns', {
+                connectionID,
+                dbName,
+                schema,
+            }),
         countReferencingRows: (
             connectionID: string,
             dbName: string,

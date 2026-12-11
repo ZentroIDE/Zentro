@@ -23,7 +23,7 @@ export const CLICKABLE_FOCUS_CLASS =
 export const BUTTON_FOCUS_CLASS =
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--btn-focus-ring) focus-visible:ring-offset-1 focus-visible:ring-offset-background';
 export const TEXT_ENTRY_FOCUS_CLASS =
-    'focus-visible:outline-none focus-visible:border-primary/65 focus-visible:ring-0 focus-visible:ring-offset-0';
+    'focus-visible:outline-none focus-visible:border-(--interactive-text) focus-visible:ring-0 focus-visible:ring-offset-0';
 export const interactiveSurface = 'ui-interactive-surface';
 export const interactiveSelectable = 'ui-interactive-selectable';
 export const interactiveSelected = 'ui-interactive-selected';
@@ -65,23 +65,48 @@ export const buttonLink = 'ui-btn-link';
 export const buttonDestructive = 'ui-btn-destructive';
 
 /**
- * Editor-style tab strip: dim tabs on a `bg-card` bar; the active one goes full
- * opacity and picks up `--tab-active-bg`, a surface tuned to stay distinct from
- * the bar in every theme (plain `--surface-app` collapses to `--card` on the
- * light presets). Shared verbatim by the main editor tab bar, the
- * result/bottom-panel tab bar, and the primary-sidebar Log panel so all three
- * read as one component. Callers append their own radius — `rounded-t-md` when
- * content sits directly below the strip, `rounded-md` when it stands alone.
+ * Editor-style ("connected") document tab strip: tabs sit edge-to-edge (no
+ * gap — needed for the corner trick below to read as one continuous
+ * surface) on a `--tab-bar-bg` bar; inactive ones are dimmed, the active
+ * one goes full opacity and picks up `--tab-active-bg` (just `--card`),
+ * fusing it into the content surface below — the VS Code "connected tab"
+ * look. Every tab is top-rounded only (no bottom radius, no gap under the
+ * active one via `-mb-px`) so the active tab reads as part of the surface
+ * below it rather than a floating pill. Consumed through the
+ * `TabStrip`/`TabStripItem` primitives (components/ui/tab-strip.tsx);
+ * don't reconstruct this bar with raw `role='tab'` markup (see
+ * docs/rules/ui-patterns.md).
  */
-export const TAB_STRIP_BAR_CLASS = 'flex gap-1 items-center bg-card h-9 shrink-0 overflow-hidden';
+export const TAB_STRIP_BAR_CLASS =
+    'flex items-center bg-(--tab-bar-bg) h-7 shrink-0 overflow-hidden';
 export const TAB_STRIP_ITEM_CLASS =
-    'group flex items-center h-full gap-1 px-2 cursor-pointer text-small! opacity-40! hover:opacity-100! hover:bg-(--state-hover-bg) select-none whitespace-nowrap transition-colors mb-0 shrink-0';
+    'group relative flex items-center h-full gap-1 px-2 rounded-t-md cursor-pointer text-small! select-none whitespace-nowrap transition-colors mb-0 shrink-0';
+// Hover only matters for inactive tabs — the active one already reads as
+// "lit" and must stay put (no hover bg/shape flicker while it's selected).
+// Inactive-hover rounds all 4 corners (vs. the resting top-only
+// rounded-t-md) as a distinct "about to activate" affordance.
+//
+// Inactive tabs are dimmed with the secondary text colour, not with opacity:
+// 40% opacity put the label at 2.1–2.7:1, and these are the names of open
+// queries (WCAG 1.4.3 needs 4.5:1).
+export const TAB_STRIP_ITEM_INACTIVE_CLASS =
+    'text-muted-foreground hover:text-foreground hover:rounded-md hover:bg-(--state-hover-bg)';
 // text-(--interactive-text), not text-primary/--interactive-primary: on
 // Solarized Dark --interactive-primary is a dark navy meant for button FILLS
 // with white text on top, not for text painted directly on --tab-active-bg —
 // using it here made the active tab label blend into its own background.
+//
+// The ::before/::after pair draws the "inverted corner" shoulders where the
+// active tab's square bottom corners meet the dimmed bar beside it: each is
+// a tab-radius-sized box, flush to the tab's outer edge and its baseline,
+// filled with a radial-gradient centered on the box's OUTER corner — inside
+// that radius (most of the box, nearest the bar) reads as --tab-bar-bg,
+// outside it (the sliver nearest the tab) reads as --tab-active-bg, so the
+// active tab's own colour appears to flare outward in a concave arc instead
+// of stopping at a hard 90° corner. z-10 keeps that flare painted over
+// whichever neighbour tab happens to come later in DOM order.
 export const TAB_STRIP_ITEM_ACTIVE_CLASS =
-    'bg-(--tab-active-bg) text-(--interactive-text) -mb-px opacity-100!';
+    "z-10 bg-(--tab-active-bg) text-(--interactive-text) -mb-px before:content-[''] before:absolute before:bottom-0 before:-left-1.5 before:size-1.5 before:[background:radial-gradient(circle_at_top_left,var(--tab-bar-bg)_6px,var(--tab-active-bg)_6px)] after:content-[''] after:absolute after:bottom-0 after:-right-1.5 after:size-1.5 after:[background:radial-gradient(circle_at_top_right,var(--tab-bar-bg)_6px,var(--tab-active-bg)_6px)]";
 
 export const normalizeControlSize = (size?: ControlSizeInput): ControlSize => {
     if (!size) return 'default';

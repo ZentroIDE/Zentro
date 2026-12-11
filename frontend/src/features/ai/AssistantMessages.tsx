@@ -1,8 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-import React, { memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import React, { memo, useLayoutEffect, useMemo } from 'react';
 import { CornerDownRight, Search } from 'lucide-react';
-import { Button, ScrollArea } from '../../components/ui';
+import {
+    Bubble,
+    BubbleContent,
+    Button,
+    Message,
+    MessageContent,
+    MessageFooter,
+    MessageScroller,
+    MessageScrollerButton,
+    MessageScrollerContent,
+    MessageScrollerItem,
+    MessageScrollerProvider,
+    MessageScrollerViewport,
+    useMessageScroller,
+} from '../../components/ui';
 import { useAISettingsStore } from '../../stores/aiSettingsStore';
 import { useAIChatStore } from '../../stores/aiChatStore';
 import { visibleReplyText, type AISessionTurn } from '../../lib/aiAssistant';
@@ -63,7 +77,16 @@ const ExchangeView = memo(function ExchangeView({
             onPickSuggestion={onPickSuggestion}
         />
     ));
-    if (!exchange.question) return <>{replies}</>;
+    if (!exchange.question) {
+        return (
+            <MessageScrollerItem
+                messageId={exchange.replies[0]?.id ?? 'lead'}
+                className='flex flex-col gap-4'
+            >
+                {replies}
+            </MessageScrollerItem>
+        );
+    }
     return (
         <ExchangeSection
             id={exchange.question.id}
@@ -81,14 +104,15 @@ const ExchangeView = memo(function ExchangeView({
 
 const UserMessage = memo(function UserMessage({ text, time }: { text: string; time: string }) {
     return (
-        <div className='pointer-events-auto ml-6 flex flex-col items-end gap-0.5'>
-            <div className='bg-background'>
-                <div className='rounded-md bg-muted px-3 py-1.5 text-small'>
-                    {withMentions(text)}
-                </div>
-            </div>
-            {time && <p className='text-label text-muted-foreground'>{time}</p>}
-        </div>
+        <Message align='end' className='pointer-events-auto pl-6'>
+            <MessageContent>
+                {/* Opaque, so the answer scrolling under the pinned question does not show through. */}
+                <Bubble align='end' variant='muted' className='bg-background'>
+                    <BubbleContent>{withMentions(text)}</BubbleContent>
+                </Bubble>
+                {time && <MessageFooter>{time}</MessageFooter>}
+            </MessageContent>
+        </Message>
     );
 });
 
@@ -158,25 +182,29 @@ const TurnView = memo(function TurnView({
         return <UserMessage text={turn.text} time={formatMessageTime(turn.createdAt)} />;
     }
     return (
-        <div className='flex min-w-0 max-w-full flex-col gap-2.5'>
-            <AssistantMarkdown
-                text={visibleReplyText(turn.text)}
-                onOpenSql={onOpenSql}
-                runLabel={runLabel}
-            />
-            <p className='text-label text-muted-foreground'>
-                {[
-                    formatMessageTime(turn.createdAt),
-                    formatDuration(turn.durationMs),
-                    usageLine(turn.usage),
-                ]
-                    .filter(Boolean)
-                    .join(' · ')}
-            </p>
-            {turn.tools.length > 0 && <ToolTrail labels={turn.tools} />}
-            {turn.rounds && turn.rounds.length > 0 && <AssistantSentRounds rounds={turn.rounds} />}
-            {suggestions && <SuggestionList items={suggestions} onPick={onPickSuggestion} />}
-        </div>
+        <Message>
+            <MessageContent className='flex-1 gap-2.5'>
+                <AssistantMarkdown
+                    text={visibleReplyText(turn.text)}
+                    onOpenSql={onOpenSql}
+                    runLabel={runLabel}
+                />
+                <MessageFooter>
+                    {[
+                        formatMessageTime(turn.createdAt),
+                        formatDuration(turn.durationMs),
+                        usageLine(turn.usage),
+                    ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                </MessageFooter>
+                {turn.tools.length > 0 && <ToolTrail labels={turn.tools} />}
+                {turn.rounds && turn.rounds.length > 0 && (
+                    <AssistantSentRounds rounds={turn.rounds} />
+                )}
+                {suggestions && <SuggestionList items={suggestions} onPick={onPickSuggestion} />}
+            </MessageContent>
+        </Message>
     );
 });
 
@@ -212,7 +240,12 @@ function ExchangeSection({
     children: React.ReactNode;
 }) {
     return (
-        <section data-user-turn={id} className='flex flex-col gap-4'>
+        <MessageScrollerItem
+            messageId={id}
+            scrollAnchor
+            data-user-turn={id}
+            className='flex flex-col gap-4'
+        >
             {/* The pinned strip is see-through and spans to the panel edge, so
                 it lets the pointer through (to the scroll bar and the answer
                 under it); only the question itself takes clicks. */}
@@ -220,57 +253,17 @@ function ExchangeSection({
                 {question}
             </div>
             {children}
-        </section>
+        </MessageScrollerItem>
     );
 }
 
-// PINNED_DISTANCE is how close to the bottom still counts as following the
-// reply. It is small, so a short scroll up stops the follow at once instead of
-// being pulled back down while a reply streams.
-const PINNED_DISTANCE = 24;
-
-// useFollowBottom keeps the conversation scrolled to its newest message. It
-// jumps to the bottom when a session opens or a message is added, and keeps
-// following while the content grows (a streaming reply, code that colors in
-// late) until the user scrolls up. Scrolling back near the bottom follows again.
-function useFollowBottom(sessionId: string | undefined, turnCount: number, pendingKey: number) {
-    const contentRef = useRef<HTMLDivElement>(null);
-    const pinned = useRef(true);
-
-    const viewport = () =>
-        contentRef.current?.closest<HTMLElement>('[data-radix-scroll-area-viewport]') ?? null;
-    const toBottom = () => {
-        const el = viewport();
-        if (el) el.scrollTop = el.scrollHeight;
-    };
-
-    useLayoutEffect(() => {
-        pinned.current = true;
-        toBottom();
-    }, [sessionId, turnCount, pendingKey]);
-
-    useEffect(() => {
-        const el = viewport();
-        const content = contentRef.current;
-        if (!el || !content) return;
-        const onScroll = () => {
-            pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < PINNED_DISTANCE;
-        };
-        el.addEventListener('scroll', onScroll, { passive: true });
-        const observer =
-            typeof ResizeObserver === 'undefined'
-                ? null
-                : new ResizeObserver(() => {
-                      if (pinned.current) toBottom();
-                  });
-        observer?.observe(content);
-        return () => {
-            el.removeEventListener('scroll', onScroll);
-            observer?.disconnect();
-        };
-    }, []);
-
-    return contentRef;
+// JumpToEndOnChange scrolls the conversation to its newest message when a
+// session opens or a message is added, even if the person had scrolled up.
+// Growth within a message (a streaming reply) is followed by the scroller.
+function JumpToEndOnChange({ watch }: { watch: unknown[] }) {
+    const { scrollToEnd } = useMessageScroller();
+    useLayoutEffect(() => scrollToEnd(), watch);
+    return null;
 }
 
 interface AssistantMessagesProps {
@@ -302,8 +295,6 @@ export const AssistantMessages = memo(function AssistantMessages({
     const storeError = useAISettingsStore(state => state.error);
     const storeBusy = useAISettingsStore(state => state.busy);
 
-    const contentRef = useFollowBottom(sessionId, turns.length, pending?.startedAt ?? 0);
-
     const busy = chatBusy || storeBusy;
     const error = chatError || storeError;
 
@@ -327,87 +318,90 @@ export const AssistantMessages = memo(function AssistantMessages({
     );
 
     return (
-        // Radix wraps the content in a display:table box that grows with its
-        // widest child, so one long SQL line widened the whole chat and pushed
-        // the code actions out of view. Making that box a block keeps every
-        // message inside the panel; wide code scrolls inside its own block.
-        <div className='relative flex min-h-0 flex-1 flex-col'>
-            <ScrollArea className='min-h-0 flex-1 [&_[data-radix-scroll-area-viewport]>div]:!block'>
-                <div ref={contentRef} className='flex w-full min-w-0 max-w-full flex-col gap-4 p-4'>
-                    {hint && <p className='text-label text-muted-foreground'>{hint}</p>}
-                    {!hint && turns.length === 0 && !pending && (
-                        <>
-                            <div className='flex flex-col gap-1'>
-                                <p className='font-medium'>Ask about this Project</p>
-                                <p className='text-muted-foreground'>
-                                    The assistant sees structure only: tables, columns, keys. Never
-                                    rows, unless you turn on Data mode. Type @ to point at a table,
-                                    schema or column.
-                                </p>
-                            </div>
-                            <SuggestionList items={starters} onPick={onPickSuggestion} />
-                            <AssistantRecentChats
-                                sessions={earlierChats}
-                                onOpen={id => void openSession(id)}
-                            />
-                        </>
-                    )}
-                    {exchanges.map((exchange, index) => (
-                        <ExchangeView
-                            key={exchange.question?.id ?? `lead-${index}`}
-                            exchange={exchange}
-                            lastAssistant={lastAssistant}
-                            busy={busy}
-                            runLabel={runLabel}
-                            onOpenSql={onOpenSql}
-                            onPickSuggestion={onPickSuggestion}
-                        />
-                    ))}
-                    {pending && (
-                        <ExchangeSection
-                            id={PENDING_TURN_ID}
-                            question={
-                                <UserMessage
-                                    text={pending.question}
-                                    time={formatMessageTime(
-                                        new Date(pending.startedAt).toISOString(),
-                                    )}
-                                />
-                            }
-                        >
-                            {pending.tools.length > 0 && (
-                                <ToolTrail
-                                    labels={pending.tools.map(tool =>
-                                        tool.withheld ? `${tool.label} (withheld)` : tool.label,
-                                    )}
-                                />
-                            )}
-                            <AssistantElapsed startedAt={pending.startedAt} />
-                            {pending.rounds.length > 0 && (
-                                <AssistantSentRounds rounds={pending.rounds} />
-                            )}
-                            {visibleReplyText(pending.text) ? (
-                                <AssistantMarkdown
-                                    text={visibleReplyText(pending.text)}
-                                    onOpenSql={onOpenSql}
-                                    runLabel={runLabel}
-                                />
-                            ) : (
-                                <div
-                                    role='status'
-                                    aria-label='Waiting for the reply'
-                                    className='flex flex-col gap-2 pt-0.5'
-                                >
-                                    <div className='ai-shimmer h-2.5 w-3/4' />
-                                    <div className='ai-shimmer h-2.5 w-1/2' />
+        // min-w-0 all the way down keeps one long SQL line from widening the
+        // chat and pushing the code actions out of view; wide code scrolls
+        // inside its own block.
+        <MessageScrollerProvider autoScroll>
+            <MessageScroller className='flex-1'>
+                <MessageScrollerViewport>
+                    <MessageScrollerContent className='gap-4 p-4'>
+                        <JumpToEndOnChange watch={[sessionId, turns.length, pending?.startedAt]} />
+                        {hint && <p className='text-label text-muted-foreground'>{hint}</p>}
+                        {!hint && turns.length === 0 && !pending && (
+                            <>
+                                <div className='flex flex-col gap-1'>
+                                    <p className='font-medium'>Ask about this Project</p>
+                                    <p className='text-muted-foreground'>
+                                        The assistant sees structure only: tables, columns, keys.
+                                        Never rows, unless you turn on Data mode. Type @ to point at
+                                        a table, schema or column.
+                                    </p>
                                 </div>
-                            )}
-                        </ExchangeSection>
-                    )}
-                    {notice && <p className='text-label text-muted-foreground'>{notice}</p>}
-                    {error && <p className='text-label text-destructive'>{error}</p>}
-                </div>
-            </ScrollArea>
-        </div>
+                                <SuggestionList items={starters} onPick={onPickSuggestion} />
+                                <AssistantRecentChats
+                                    sessions={earlierChats}
+                                    onOpen={id => void openSession(id)}
+                                />
+                            </>
+                        )}
+                        {exchanges.map((exchange, index) => (
+                            <ExchangeView
+                                key={exchange.question?.id ?? `lead-${index}`}
+                                exchange={exchange}
+                                lastAssistant={lastAssistant}
+                                busy={busy}
+                                runLabel={runLabel}
+                                onOpenSql={onOpenSql}
+                                onPickSuggestion={onPickSuggestion}
+                            />
+                        ))}
+                        {pending && (
+                            <ExchangeSection
+                                id={PENDING_TURN_ID}
+                                question={
+                                    <UserMessage
+                                        text={pending.question}
+                                        time={formatMessageTime(
+                                            new Date(pending.startedAt).toISOString(),
+                                        )}
+                                    />
+                                }
+                            >
+                                {pending.tools.length > 0 && (
+                                    <ToolTrail
+                                        labels={pending.tools.map(tool =>
+                                            tool.withheld ? `${tool.label} (withheld)` : tool.label,
+                                        )}
+                                    />
+                                )}
+                                <AssistantElapsed startedAt={pending.startedAt} />
+                                {pending.rounds.length > 0 && (
+                                    <AssistantSentRounds rounds={pending.rounds} />
+                                )}
+                                {visibleReplyText(pending.text) ? (
+                                    <AssistantMarkdown
+                                        text={visibleReplyText(pending.text)}
+                                        onOpenSql={onOpenSql}
+                                        runLabel={runLabel}
+                                    />
+                                ) : (
+                                    <div
+                                        role='status'
+                                        aria-label='Waiting for the reply'
+                                        className='flex flex-col gap-2 pt-0.5'
+                                    >
+                                        <div className='ai-shimmer h-2.5 w-3/4' />
+                                        <div className='ai-shimmer h-2.5 w-1/2' />
+                                    </div>
+                                )}
+                            </ExchangeSection>
+                        )}
+                        {notice && <p className='text-label text-muted-foreground'>{notice}</p>}
+                        {error && <p className='text-label text-destructive'>{error}</p>}
+                    </MessageScrollerContent>
+                </MessageScrollerViewport>
+                <MessageScrollerButton />
+            </MessageScroller>
+        </MessageScrollerProvider>
     );
 });

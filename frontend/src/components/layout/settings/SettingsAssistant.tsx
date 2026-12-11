@@ -21,11 +21,12 @@ import { SettingsAssistantMemory } from './SettingsAssistantMemory';
 import type { AssistantSettingsModel } from './useAssistantSettings';
 import type { MCPServerSettingsModel } from './useMCPServerSettings';
 
-function providerState(provider: AIProviderStatus): string {
-    if (!provider.hasKey) return 'No key yet';
+function providerState(provider: AIProviderStatus, ownKey: boolean): string {
+    const scope = ownKey ? 'this project only' : 'shared by all projects';
+    if (!provider.hasKey) return `No key yet (${scope})`;
     if (provider.models.length === 0)
-        return `Key ${provider.keyHint} saved. Press Test to load the models.`;
-    return `Key ${provider.keyHint} saved · ${provider.models.length} models`;
+        return `Key ${provider.keyHint} saved, ${scope}. Press Test to load the models.`;
+    return `Key ${provider.keyHint} saved, ${scope} · ${provider.models.length} models`;
 }
 
 // SettingsAssistant follows docs/rules/settings-ui.md: flat rows, no cards,
@@ -58,6 +59,13 @@ export function SettingsAssistant({ model, mcp }: SettingsAssistantProps) {
     const cloudLocked = settings.airgap;
     const providers = chatProviders(settings);
     const provider = activeAIProvider(settings);
+    // Shown beside the key while it is on screen, so Test answers where it was pressed.
+    const feedback = (
+        <>
+            {status && <p className='text-label text-muted-foreground'>{status}</p>}
+            {error && <p className='text-label text-destructive'>{error}</p>}
+        </>
+    );
     const choices = provider
         ? Array.from(new Set([...provider.models, settings.model].filter(Boolean)))
         : [];
@@ -113,20 +121,27 @@ export function SettingsAssistant({ model, mcp }: SettingsAssistantProps) {
                 </SettingField>
                 {provider && !cloudLocked && (
                     <>
-                        <SettingField label='API key' helperText={providerState(provider)}>
+                        <SettingField
+                            label='API key'
+                            helperText={providerState(provider, settings.ownKey)}
+                        >
                             <div className='flex gap-1.5'>
-                                <Input
-                                    type='password'
-                                    value={draft}
-                                    placeholder={
-                                        provider.hasKey
-                                            ? 'Paste a new key to replace the saved one'
-                                            : `${provider.label} API key`
-                                    }
-                                    aria-label={`${provider.label} API key`}
-                                    onChange={event => setDraft(event.target.value)}
-                                />
+                                {/* A shared key is entered once; the box comes back for a project's own key. */}
+                                {(settings.ownKey || !provider.hasKey) && (
+                                    <Input
+                                        type='password'
+                                        value={draft}
+                                        placeholder={
+                                            provider.hasKey
+                                                ? 'Paste a new key to replace the saved one'
+                                                : `${provider.label} API key`
+                                        }
+                                        aria-label={`${provider.label} API key`}
+                                        onChange={event => setDraft(event.target.value)}
+                                    />
+                                )}
                                 <Button
+                                    variant='secondary'
                                     type='button'
                                     disabled={busy || (draft.trim() === '' && !provider.hasKey)}
                                     onClick={() => {
@@ -148,6 +163,15 @@ export function SettingsAssistant({ model, mcp }: SettingsAssistantProps) {
                                 </Button>
                             </div>
                         </SettingField>
+                        {feedback}
+                        <SettingToggle
+                            title='Separate key for this project'
+                            description='Off: every project uses the same key. On: this project keeps its own.'
+                            checked={settings.ownKey}
+                            disabled={busy}
+                            ariaLabel='Use a separate key for this project'
+                            onCheckedChange={checked => model.setOwnKey(Boolean(checked))}
+                        />
                         {choices.length > 0 && (
                             <SettingField label='Model'>
                                 <Select
@@ -208,6 +232,14 @@ export function SettingsAssistant({ model, mcp }: SettingsAssistantProps) {
                     onCheckedChange={checked => model.setDataMode(Boolean(checked))}
                 />
                 <SettingToggle
+                    title='Production data'
+                    description='Lets Count rows and Data mode work on a Production connection. Off: structure only there.'
+                    checked={settings.allowProductionData}
+                    disabled={busy}
+                    ariaLabel='Allow reading Production data'
+                    onCheckedChange={checked => model.setAllowProductionData(Boolean(checked))}
+                />
+                <SettingToggle
                     title='Run history'
                     description='When queries ran and how long. Never the SQL or errors.'
                     checked={settings.allowAudit}
@@ -241,8 +273,7 @@ export function SettingsAssistant({ model, mcp }: SettingsAssistantProps) {
 
                 <SettingsAssistantMemory connectionId={model.connectionId} />
 
-                {status && <p className='text-label text-muted-foreground'>{status}</p>}
-                {error && <p className='text-label text-destructive'>{error}</p>}
+                {!(provider && !cloudLocked) && feedback}
 
                 <SettingsMCPServer {...mcp} />
             </div>

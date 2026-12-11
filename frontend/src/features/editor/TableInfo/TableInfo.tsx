@@ -2,7 +2,7 @@
 
 import { getDriverCapabilities } from '../../../lib/driverCapabilities';
 import { DOM_EVENT, DRIVER } from '../../../lib/constants';
-import { emitCommand, onCommand } from '../../../lib/commandBus';
+import { emitCommand, onCommand, useTabScopedCommand } from '../../../lib/commandBus';
 import { consumeErdReveal } from '../../../lib/focusZoneReveal';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import cx from 'classnames';
@@ -26,7 +26,7 @@ import { useSettingsStore } from '../../../stores/settingsStore';
 import { useWriteSafetyGuard } from '../../../lib/writeSafety/useWriteSafetyGuard';
 import { useToast } from '../../../components/layout/Toast';
 import { ConfirmActionDialog } from '../../../components/shared/ConfirmActionDialog';
-import { Button, ConfirmDialog } from '../../../components/ui';
+import { Button, ConfirmDialog, DataLoading } from '../../../components/ui';
 
 import { getColumnsDirtyCount, getDataDirtyCount } from './changeBadge';
 import { ResultPanel } from '../ResultPanel';
@@ -47,7 +47,6 @@ import { applySchemaRefreshRevision } from './schemaRefreshQuery';
 import { UnsavedChangesBanner } from '../UnsavedChangesBanner';
 import { getTableInfoDirtySummary } from './tableInfoDirtyState';
 import { registerTableInfoCloseController } from './tableInfoCloseRegistry';
-import { logClientEvent } from '../../../lib/clientEventLog';
 
 interface TableInfoProps {
     tabId: string;
@@ -85,6 +84,12 @@ const TableInfoComponent: React.FC<TableInfoProps> = ({ tabId, tableName }) => {
     const latestLoadRequestRef = useRef(0);
     const loadDataRef = useRef<typeof loadData | null>(null);
     const initialDataLoadRequestedRef = useRef(false);
+    const initialFilterRef = useRef(
+        useEditorStore
+            .getState()
+            .groups.flatMap(group => group.tabs)
+            .find(tab => tab.id === tabId)?.context?.resultFilterExpr ?? '',
+    );
     const filterTabs = useMemo<Set<TableInfoTab>>(() => new Set(['columns']), []);
 
     // Pinned Environment (ADR-0001) — captured once when this tab was
@@ -95,7 +100,7 @@ const TableInfoComponent: React.FC<TableInfoProps> = ({ tabId, tableName }) => {
         state =>
             state.groups.flatMap(group => group.tabs).find(tab => tab.id === tabId)?.connection,
     );
-    const pinStatus = useTableTabConnectionPin(tabId, pinnedConnection);
+    const pinStatus = useTableTabConnectionPin(pinnedConnection);
     const isConnected = pinStatus === 'ready';
     const addTab = useEditorStore(state => state.addTab);
     const setActiveGroupId = useEditorStore(state => state.setActiveGroupId);
@@ -125,40 +130,6 @@ const TableInfoComponent: React.FC<TableInfoProps> = ({ tabId, tableName }) => {
     const types = getTypesForDriver(driver);
     const target = useMemo(() => parseTableTarget(tableName), [tableName]);
     const { schema, table } = target;
-
-    // Temporary diagnostic aid for the table-tab-open latency investigation
-    // (see ADR-0001 follow-up) — marks when this tab actually mounted, so
-    // the click-to-data-loaded timeline in the app log has a start point.
-    const mountLoggedRef = useRef(false);
-    useEffect(() => {
-        if (mountLoggedRef.current) return;
-        mountLoggedRef.current = true;
-        logClientEvent('table-tab.mount', {
-            tabId,
-            schema,
-            table,
-            connectionID: pinnedConnection?.connectionID || '',
-            dbName: pinnedConnection?.dbName || '',
-        });
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
-
-    // Temporary diagnostic aid — no deps array, so this runs after EVERY
-    // commit (not just mount), to directly test whether this tab keeps
-    // re-rendering from clicks/state changes elsewhere in the app that have
-    // nothing to do with it. Throttled to every 5th render past the first
-    // so it doesn't spam the log on its own legitimate re-renders (e.g.
-    // while a query is streaming in row chunks).
-    const renderCountRef = useRef(0);
-    renderCountRef.current += 1;
-    useEffect(() => {
-        if (renderCountRef.current > 1 && renderCountRef.current % 5 === 0) {
-            logClientEvent('table-tab.render-count', {
-                tabId,
-                count: String(renderCountRef.current),
-            });
-        }
-    });
 
     const dataConnectionKey = pinnedConnection
         ? buildConnectionIdentityKey(pinnedConnection.connectionID, pinnedConnection.dbName, driver)
@@ -361,25 +332,29 @@ const TableInfoComponent: React.FC<TableInfoProps> = ({ tabId, tableName }) => {
     // Environment's driver (double quotes for Postgres/MSSQL/SQLite,
     // backticks for MySQL) via BuildQualifiedTableSelect, not hardcoded
     // ANSI syntax — a mixed-engine project's table tab must never send
-    // double-quote-quoted SQL to a MySQL connection. Defaults to the ANSI
-    // form synchronously so the first render has something to show, then
-    // upgrades once the backend call resolves.
-    const [qualifiedBaseQuery, setQualifiedBaseQuery] = useState(
-        () => `SELECT * FROM "${schema}"."${table}"`,
-    );
+    // double-quote-quoted SQL to a MySQL connection. `null` until the
+    // backend answers, so the initial load waits for it; the ANSI form is
+    // only a fallback for a failed lookup or a run triggered before then.
+    const ansiBaseQuery = `SELECT * FROM "${schema}"."${table}"`;
+    const [resolvedBaseQuery, setResolvedBaseQuery] = useState<string | null>(null);
     useEffect(() => {
-        setQualifiedBaseQuery(`SELECT * FROM "${schema}"."${table}"`);
-        if (!pinnedConnection?.connectionID) return;
+        const ansi = `SELECT * FROM "${schema}"."${table}"`;
+        if (!pinnedConnection?.connectionID) {
+            setResolvedBaseQuery(ansi);
+            return;
+        }
+        setResolvedBaseQuery(null);
         let cancelled = false;
         getApiGateway()
             .schema.buildQualifiedTableSelect(pinnedConnection.connectionID, schema, table)
             .then(result => {
-                if (!cancelled && result.ok) setQualifiedBaseQuery(result.data);
+                if (!cancelled) setResolvedBaseQuery(result.ok ? result.data : ansi);
             });
         return () => {
             cancelled = true;
         };
     }, [pinnedConnection?.connectionID, schema, table]);
+    const qualifiedBaseQuery = resolvedBaseQuery ?? ansiBaseQuery;
 
     const loadData = useCallback(
         async (filter = '', orderByExpr = '', filterBaseQuery?: string) => {
@@ -466,31 +441,25 @@ const TableInfoComponent: React.FC<TableInfoProps> = ({ tabId, tableName }) => {
     // without adding it to effect deps (which change on every activeGroupId update).
     loadDataRef.current = loadData;
 
+    // Following a foreign key into this already-open tab: show the referenced row(s).
+    useTabScopedCommand(DOM_EVENT.TABLE_APPLY_FILTER, tabId, ({ filter }) => {
+        initialFilterRef.current = filter;
+        setActiveTab('data');
+        // Not loaded yet: the first load picks the filter up from the ref.
+        if (!dataResult) return;
+        useResultStore.getState().setFilterExpr(dataTabId, filter);
+        useEditorStore.getState().updateTabContext(tabId, { resultFilterExpr: filter });
+        void loadData(filter, '', dataTabCanonicalBaseQuery);
+    });
+
     useEffect(() => {
         if (!isConnected || !isTableTabActive || activeTab !== 'data' || dataResult) return;
-        if (initialDataLoadRequestedRef.current) return;
+        if (resolvedBaseQuery === null || initialDataLoadRequestedRef.current) return;
 
         initialDataLoadRequestedRef.current = true;
-        // Temporary diagnostic aid (see mount log above) — marks when the
-        // initial data query for this tab was actually dispatched.
-        logClientEvent('table-tab.data.start', { tabId, dataTabId });
-        void loadDataRef.current?.();
-    }, [activeTab, dataResult, isConnected, isTableTabActive, dataTabId, tabId]);
-
-    // Temporary diagnostic aid (see mount log above) — marks when the
-    // initial data query's result first landed, closing the
-    // click-to-data-loaded timeline for this tab.
-    const dataLoadedLoggedRef = useRef(false);
-    useEffect(() => {
-        if (dataResult && !dataLoadedLoggedRef.current) {
-            dataLoadedLoggedRef.current = true;
-            logClientEvent('table-tab.data.done', {
-                tabId,
-                dataTabId,
-                rows: String(dataResult.rows.length),
-            });
-        }
-    }, [dataResult, dataTabId, tabId]);
+        // A tab opened to show one row (following a foreign key) carries its WHERE here.
+        void loadDataRef.current?.(initialFilterRef.current);
+    }, [activeTab, dataResult, isConnected, isTableTabActive, resolvedBaseQuery]);
 
     useEffect(() => {
         if (dataResult) {
@@ -868,16 +837,6 @@ const TableInfoComponent: React.FC<TableInfoProps> = ({ tabId, tableName }) => {
         [addTab, pinnedConnection, schema, table],
     );
 
-    if (loading) {
-        return (
-            <div className='flex flex-col items-center justify-center gap-4 h-full bg-background'>
-                <span className='text-body text-muted-foreground font-medium'>
-                    Fetching table schema...
-                </span>
-            </div>
-        );
-    }
-
     if (fetchError) {
         return (
             <div className='flex flex-col items-center justify-center p-12 h-full bg-background text-center'>
@@ -970,7 +929,12 @@ const TableInfoComponent: React.FC<TableInfoProps> = ({ tabId, tableName }) => {
             />
 
             <main className='flex-1 flex flex-col min-h-0 relative'>
-                {activeTab === 'columns' && (
+                {/* Only the column list needs the schema fetch; the header and the other tabs
+                    show at once instead of waiting for it. */}
+                {activeTab === 'columns' && loading && (
+                    <DataLoading title='Fetching table schema...' />
+                )}
+                {activeTab === 'columns' && !loading && (
                     <div className='flex-1 min-h-0 overflow-hidden flex flex-col'>
                         <SchemaInfoView
                             rows={rows}
@@ -1014,6 +978,8 @@ const TableInfoComponent: React.FC<TableInfoProps> = ({ tabId, tableName }) => {
                     <div className='flex-1 h-full flex flex-col min-h-0 bg-background rounded-md'>
                         <ResultPanel
                             tabId={dataTabId}
+                            // The filter lives in the table tab's context, not the data tab's.
+                            contextTabId={tabId}
                             onRun={loadData}
                             result={resolvedDataResult}
                             onActionsChange={actions => setDataTabActions(actions)}

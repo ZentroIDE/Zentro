@@ -11,9 +11,15 @@ func (a *App) ShouldPromptForFeedback() bool {
 }
 
 // MarkFeedbackPrompted records that the feedback toast was shown, so it
-// never asks again regardless of how the user responds.
+// does not ask again unless the user snoozes it.
 func (a *App) MarkFeedbackPrompted() error {
 	return a.svc.Feedback.MarkPrompted()
+}
+
+// SnoozeFeedbackPrompt handles "Not now": the prompt returns once, a few
+// launches later.
+func (a *App) SnoozeFeedbackPrompt() error {
+	return a.svc.Feedback.Snooze()
 }
 
 // SubmitFeedback posts a 1-5 rating and optional comment to the Zentro

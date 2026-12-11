@@ -192,7 +192,10 @@ export function useDataTableVirtualization({
         const frame = requestAnimationFrame(() => {
             const rowEl = parentRef.current?.querySelector<HTMLElement>('[data-rt-row]');
             if (!rowEl) return;
-            const measured = rowEl.getBoundingClientRect().height;
+            // offsetHeight, not getBoundingClientRect: under app zoom (CSS `zoom` on #root) the
+            // latter reports zoomed pixels, while the virtualizer, scrollTop and the spacers are
+            // all in CSS px. Measuring zoomed pixels made the window too short to fill the viewport.
+            const measured = rowEl.offsetHeight;
             if (measured <= 0) return;
             if (Math.abs(measured - rowHeightRef.current) < 0.5) return;
             rowHeightRef.current = measured;

@@ -41,6 +41,8 @@ const settings: AISettingsView = {
     allowChanges: false,
     allowAudit: false,
     allowProduction: false,
+    allowProductionData: false,
+    ownKey: false,
     dataMode: false,
     dataPolicyNotice: false,
     autoApprove: false,

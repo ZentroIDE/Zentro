@@ -195,7 +195,7 @@ export const RelationshipWarning: React.FC<RelationshipWarningProps> = ({
                         </li>
                     ))}
                 </ul>
-                {hidden > 0 ? <p className='text-label mt-2 opacity-70'>+{hidden} more</p> : null}
+                {hidden > 0 ? <p className='text-label mt-2'>+{hidden} more</p> : null}
             </div>
         );
     }
@@ -205,9 +205,7 @@ export const RelationshipWarning: React.FC<RelationshipWarningProps> = ({
     return (
         <div className={cn('rounded-md px-3 py-3', tone)} role='alert'>
             <p className='text-label'>{description.message}</p>
-            {description.detail ? (
-                <p className='text-label mt-1 opacity-70'>{description.detail}</p>
-            ) : null}
+            {description.detail ? <p className='text-label mt-1'>{description.detail}</p> : null}
             <ul className='mt-2 flex flex-col gap-2'>
                 {visible.map(item => {
                     const parts = detailParts(item);
@@ -221,7 +219,7 @@ export const RelationshipWarning: React.FC<RelationshipWarningProps> = ({
                                     {relationshipLabel(item)}
                                 </p>
                                 {parts.length > 0 ? (
-                                    <p className='text-label opacity-70'>
+                                    <p className='text-label'>
                                         {parts.map((part, index) => (
                                             <React.Fragment key={index}>
                                                 {index > 0 ? ' · ' : null}
@@ -238,7 +236,7 @@ export const RelationshipWarning: React.FC<RelationshipWarningProps> = ({
                     );
                 })}
             </ul>
-            {hidden > 0 ? <p className='text-label mt-2 opacity-70'>+{hidden} more</p> : null}
+            {hidden > 0 ? <p className='text-label mt-2'>+{hidden} more</p> : null}
         </div>
     );
 };

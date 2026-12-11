@@ -60,7 +60,7 @@ export const ImagePreviewDialog: React.FC<ImagePreviewDialogProps> = ({
                     <Button
                         type='button'
                         variant='ghost'
-                        size='sm'
+                        size='default'
                         disabled={!resolved}
                         onClick={() => {
                             if (!resolved) return;

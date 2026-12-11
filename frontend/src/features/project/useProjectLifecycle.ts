@@ -17,6 +17,8 @@ import { recoverStartupState } from './startupRecovery';
 import { createProjectSessionCoordinator } from './projectSessionCoordinator';
 import { serializeProjectEditorSession, withProjectLayoutState } from './projectSessionCodec';
 
+const MAX_SCHEMA_PRELOAD_ATTEMPTS = 3;
+
 export function useProjectLifecycle() {
     const bootstrapProjects = useProjectStore(state => state.bootstrap);
     const activeProject = useProjectStore(state => state.activeProject);
@@ -45,6 +47,9 @@ export function useProjectLifecycle() {
     const setSchemaLoading = useSchemaStore(state => state.setLoading);
     const connectAttemptRef = useRef<string>('');
     const failedAutoConnectKeysRef = useRef<Set<string>>(new Set());
+    // A failed preload clears the loading flag, which re-runs the preload effect;
+    // without a cap that refetches forever. Refresh in the explorer stays manual.
+    const schemaPreloadAttemptsRef = useRef<Record<string, number>>({});
     const lastAutoConnectProjectIdRef = useRef<string | null>(null);
     const pendingSessionSaveRef = useRef<{
         projectId: string;
@@ -273,6 +278,9 @@ export function useProjectLifecycle() {
 
         const doConnect = async () => {
             if (activeProject?.id !== currentProjectId) return;
+            // The backend's Connecting event only lands after a round trip;
+            // until then the explorer would read "Not connected".
+            useConnectionStore.getState().setConnectionStatus(CONNECTION_STATUS.CONNECTING);
             try {
                 unwrapOrThrow(
                     await getApiGateway().project.connectProjectEnvironment(targetEnvironmentKey),
@@ -280,6 +288,15 @@ export function useProjectLifecycle() {
                 setStatusMessage('');
             } catch (error) {
                 failedAutoConnectKeysRef.current.add(targetKey);
+                // A failure that never emitted an Error event must not leave the
+                // optimistic Connecting stuck.
+                if (
+                    useConnectionStore.getState().connectionStatus === CONNECTION_STATUS.CONNECTING
+                ) {
+                    useConnectionStore
+                        .getState()
+                        .setConnectionStatus(CONNECTION_STATUS.DISCONNECTED);
+                }
                 appLogger.warn('auto reconnect failed', {
                     envKey: targetEnvironmentKey,
                     profileName,
@@ -339,7 +356,15 @@ export function useProjectLifecycle() {
             return;
 
         const schemaKey = `${targetProfileName}:${targetDbName}`;
-        if (schemaTrees[schemaKey] || schemaLoadingKeys.has(schemaKey)) return;
+        if (schemaTrees[schemaKey]) {
+            schemaPreloadAttemptsRef.current[schemaKey] = 0;
+            return;
+        }
+        if (schemaLoadingKeys.has(schemaKey)) return;
+        if ((schemaPreloadAttemptsRef.current[schemaKey] ?? 0) >= MAX_SCHEMA_PRELOAD_ATTEMPTS)
+            return;
+        schemaPreloadAttemptsRef.current[schemaKey] =
+            (schemaPreloadAttemptsRef.current[schemaKey] ?? 0) + 1;
 
         setSchemaLoading(targetProfileName, targetDbName, true);
         getApiGateway()

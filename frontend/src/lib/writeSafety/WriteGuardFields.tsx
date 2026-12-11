@@ -64,7 +64,7 @@ export const WriteGuardFields = React.forwardRef<WriteGuardFieldsHandle, WriteGu
                             Writes are locked by default in {environmentLabel}.
                         </p>
                         <Button
-                            size='sm'
+                            size='default'
                             variant='destructive'
                             onClick={onUnlock}
                             disabled={unlocking || preflight.productionUnlock.unlocked}

@@ -11,7 +11,6 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
-	"time"
 
 	mysqldrv "github.com/go-sql-driver/mysql"
 
@@ -22,7 +21,8 @@ import (
 )
 
 type MySQLDriver struct {
-	dial driver.DialProvider
+	dial      driver.DialProvider
+	onConnect driver.ConnectObserver
 }
 
 func New() *MySQLDriver {
@@ -33,6 +33,13 @@ func New() *MySQLDriver {
 // provider hands out (SSH tunnel, traffic metering); nil keeps direct dialing.
 func (d *MySQLDriver) WithDialProvider(dp driver.DialProvider) *MySQLDriver {
 	d.dial = dp
+	return d
+}
+
+// WithConnectObserver reports every new server session this driver opens
+// (status bar "Connecting" while a handshake runs); nil watches nothing.
+func (d *MySQLDriver) WithConnectObserver(obs driver.ConnectObserver) *MySQLDriver {
+	d.onConnect = obs
 	return d
 }
 
@@ -90,11 +97,7 @@ func (d *MySQLDriver) Open(p *models.ConnectionProfile) (*sql.DB, error) {
 	if err != nil {
 		return nil, err
 	}
-	db := sql.OpenDB(connector)
-	db.SetMaxOpenConns(2)
-	db.SetMaxIdleConns(1)
-	db.SetConnMaxLifetime(5 * time.Minute)
-	db.SetConnMaxIdleTime(2 * time.Minute)
+	db := sql.OpenDB(d.onConnect.Watch(connector, p))
 	return db, nil
 }
 
@@ -239,6 +242,32 @@ func (d *MySQLDriver) InjectPageClause(query string, limit, offset int) string {
 		return trimmed + fmt.Sprintf(" LIMIT %d OFFSET %d", limit, offset)
 	}
 	return trimmed + fmt.Sprintf(" LIMIT %d", limit)
+}
+
+// FetchSchemaColumns lists all columns of the connected database; schema is
+// ignored because MySQL treats the database as the schema.
+func (d *MySQLDriver) FetchSchemaColumns(ctx context.Context, db *sql.DB, schema string) ([]*models.ColumnRef, error) {
+	query := `
+		SELECT TABLE_NAME, COLUMN_NAME, COLUMN_TYPE, COLUMN_KEY = 'PRI'
+		FROM information_schema.COLUMNS
+		WHERE TABLE_SCHEMA = DATABASE()
+		ORDER BY TABLE_NAME, ORDINAL_POSITION;
+	`
+	rows, err := db.QueryContext(ctx, query)
+	if err != nil {
+		return nil, fmt.Errorf("mysql: fetch schema columns: %w", err)
+	}
+	defer rows.Close()
+
+	var cols []*models.ColumnRef
+	for rows.Next() {
+		ref := &models.ColumnRef{Schema: schema}
+		if err := rows.Scan(&ref.Table, &ref.Column, &ref.DataType, &ref.IsPrimaryKey); err != nil {
+			return nil, err
+		}
+		cols = append(cols, ref)
+	}
+	return cols, rows.Err()
 }
 
 func (d *MySQLDriver) FetchTableColumns(ctx context.Context, db *sql.DB, schema, table string) ([]*models.ColumnDef, error) {

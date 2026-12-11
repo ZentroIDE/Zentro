@@ -40,6 +40,11 @@ export const useZoomStore = create<ZoomState>()(
     ),
 );
 
+/**
+ * Zooms the app with CSS `zoom` on #root, which relays the page out at the new size (like the
+ * browser's own zoom, and VS Code's) instead of scaling a rendered bitmap. `transform: scale()`
+ * blurred composited layers and made sticky elements jitter at fractional levels.
+ */
 export function applyAppZoom(zoomLevel: number) {
     if (typeof document === 'undefined') return;
     if (!APP_ZOOM_ENABLED) return;
@@ -47,21 +52,14 @@ export function applyAppZoom(zoomLevel: number) {
     const appRoot = document.getElementById('root');
     if (!appRoot) return;
 
+    // Lets fixed-size chrome (window controls) counter-scale itself.
     if (level === 1) {
-        appRoot.style.removeProperty('transform');
-        appRoot.style.removeProperty('transform-origin');
-        appRoot.style.removeProperty('width');
-        appRoot.style.removeProperty('height');
+        appRoot.style.removeProperty('--app-zoom');
+        appRoot.style.removeProperty('zoom');
         return;
     }
-
-    // Scale content via transform — window/viewport stays fixed.
-    // Counter-scale width/height so the root still fills the viewport after scaling.
-    const inv = (1 / level) * 100;
-    appRoot.style.transformOrigin = 'top left';
-    appRoot.style.transform = `scale(${level})`;
-    appRoot.style.width = `${inv}%`;
-    appRoot.style.height = `${inv}%`;
+    appRoot.style.setProperty('--app-zoom', String(level));
+    appRoot.style.setProperty('zoom', String(level));
 }
 
 export function toZoomPercent(zoomLevel: number): number {

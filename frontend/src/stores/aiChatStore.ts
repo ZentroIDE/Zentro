@@ -80,6 +80,11 @@ interface AIChatState {
     reviewNeeded: boolean;
     busy: boolean;
 
+    // The project and environment the open chat belongs to. A chat is never
+    // carried across them: its schema context and Execute target would be wrong.
+    scope: string | null;
+    bindScope: (scope: string) => void;
+
     loadSessions: () => Promise<void>;
     openSession: (id: string) => Promise<void>;
     newSession: () => Promise<AISession | null>;
@@ -156,6 +161,30 @@ export const useAIChatStore = create<AIChatState>()((set, get) => {
         error: '',
         reviewNeeded: false,
         busy: false,
+        scope: null,
+
+        bindScope: scope => {
+            const previous = get().scope;
+            if (previous === scope) return;
+            set({ scope });
+            if (previous === null) return;
+            const pending = get().pending;
+            if (pending) void getApiGateway().ai.cancelChat(pending.requestId);
+            set({
+                sessions: [],
+                session: null,
+                grants: {},
+                review: null,
+                pending: null,
+                hold: null,
+                approval: null,
+                mentions: null,
+                notice: '',
+                error: '',
+                reviewNeeded: false,
+                busy: false,
+            });
+        },
 
         loadSessions: async () => {
             const response = await getApiGateway().ai.listSessions();

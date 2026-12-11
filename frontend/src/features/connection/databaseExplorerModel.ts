@@ -59,12 +59,14 @@ function buildSchemaBucket(
 
     if (filteredItems.length === 0) return null;
 
+    const noAccess = new Set(schema.NoAccess ?? []);
     const items: ObjectLeafNode[] = filteredItems.map(item => ({
         id: `${definition.key}:${schemaName}:${item}`,
         name: item,
         schemaName,
         categoryKey: definition.key,
         categoryLabel: definition.label,
+        ...(noAccess.has(item) ? { noAccess: true } : {}),
     }));
 
     return {

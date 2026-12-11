@@ -2,7 +2,7 @@
 
 import { StateCreator } from 'zustand';
 import { TAB_TYPE } from '../../lib/constants';
-import { EditorState, Tab, TabQueryContext } from './types';
+import { EditorState, PinnedConnection, Tab, TabQueryContext } from './types';
 import { getNextTabName, updateActiveSession } from './sessionUtils';
 import { useScriptStore } from '../scriptStore';
 import { useProjectStore } from '../projectStore';
@@ -27,6 +27,16 @@ const APP_LEVEL_TAB_TYPES: ReadonlySet<string> = new Set([TAB_TYPE.SETTINGS, TAB
 function isBlockedWithoutProject(tabType: string | undefined): boolean {
     const { hasBootstrapped, activeProject } = useProjectStore.getState();
     return hasBootstrapped && !activeProject && !APP_LEVEL_TAB_TYPES.has(tabType ?? TAB_TYPE.QUERY);
+}
+
+// environmentKey is part of the identity: staging and production can share a
+// connection + database name, and must still open as separate tabs.
+function isSamePinnedConnection(a?: PinnedConnection, b?: PinnedConnection): boolean {
+    return (
+        a?.connectionID === b?.connectionID &&
+        a?.dbName === b?.dbName &&
+        a?.environmentKey === b?.environmentKey
+    );
 }
 
 export const createTabSlice: StateCreator<EditorState, [], [], TabSlice> = set => ({
@@ -77,8 +87,7 @@ export const createTabSlice: StateCreator<EditorState, [], [], TabSlice> = set =
                             tab =>
                                 tab.type === 'table' &&
                                 tab.content === tabInit.content &&
-                                tab.connection?.connectionID === tabInit.connection?.connectionID &&
-                                tab.connection?.dbName === tabInit.connection?.dbName,
+                                isSamePinnedConnection(tab.connection, tabInit.connection),
                         );
                         if (existingTab) {
                             id = existingTab.id;
@@ -121,8 +130,7 @@ export const createTabSlice: StateCreator<EditorState, [], [], TabSlice> = set =
                                 tab.type === TAB_TYPE.CATALOG &&
                                 tab.catalog?.catalogPath === tabInit.catalog?.catalogPath &&
                                 tab.catalog?.objectKind === tabInit.catalog?.objectKind &&
-                                tab.connection?.connectionID === tabInit.connection?.connectionID &&
-                                tab.connection?.dbName === tabInit.connection?.dbName,
+                                isSamePinnedConnection(tab.connection, tabInit.connection),
                         );
                         if (existingTab) {
                             id = existingTab.id;

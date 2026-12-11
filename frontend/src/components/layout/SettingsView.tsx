@@ -19,8 +19,11 @@ import { SettingsAppearance } from './settings/SettingsAppearance';
 import { SettingsNotifications } from './settings/SettingsNotifications';
 import { SettingsStatusBar } from './settings/SettingsStatusBar';
 import { SettingsTerminal } from './settings/SettingsTerminal';
+import { SettingsKeyboard } from './settings/SettingsKeyboard';
 import { useStatusBarStatsStore } from '../../stores/statusBarStatsStore';
+import { useEnvironmentIndicatorStore } from '../../stores/environmentIndicatorStore';
 import { useTerminalSettingsStore } from '../../stores/terminalSettingsStore';
+import { useVimModeStore } from '../../stores/vimModeStore';
 import { SettingsData } from './settings/SettingsData';
 import { SettingsFormatting } from './settings/SettingsFormatting';
 import { SettingsEditorColors } from './settings/SettingsEditorColors';
@@ -66,6 +69,7 @@ const OUTLINE_ITEMS = [
     { id: 'settings-notifications', label: 'Notifications' },
     { id: 'settings-status-bar', label: 'Status Bar' },
     { id: 'settings-terminal', label: 'Terminal' },
+    { id: 'settings-keyboard', label: 'Keyboard' },
     { id: 'settings-formatting', label: 'SQL Formatting' },
     { id: 'settings-editor-colors', label: 'SQL Editor Colors' },
     { id: 'settings-data', label: 'Data & Query' },
@@ -107,9 +111,9 @@ function normalizeLicenseEmail(value: string): string {
 export const SettingsView: React.FC<SettingsViewProps> = ({ tabId }) => {
     const assistantSettings = useAssistantSettings();
     const mcpSettings = useMCPServerSettings();
-    const { theme, fontSize, toastPlacement, connectTimeout, queryTimeout, save } =
+    const { theme, fontSize, toastPlacement, connectTimeout, queryTimeout, fetchBatchSize, save } =
         useSettingsStore();
-    const riskHighlight = useSettingsStore(state => state.riskHighlight);
+    const connIdleTimeoutMin = useSettingsStore(state => state.connIdleTimeoutMin);
     const minimap = useSettingsStore(state => state.minimap);
     const errorLens = useSettingsStore(state => state.errorLens);
     const sqlFormat = useSettingsStore(state => state.sqlFormat);
@@ -136,12 +140,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ tabId }) => {
     const setStatsShowLatency = useStatusBarStatsStore(state => state.setShowLatency);
     const statsShowNetwork = useStatusBarStatsStore(state => state.showNetwork);
     const setStatsShowNetwork = useStatusBarStatsStore(state => state.setShowNetwork);
-    const statsShowResources = useStatusBarStatsStore(state => state.showResources);
-    const setStatsShowResources = useStatusBarStatsStore(state => state.setShowResources);
     const statsIntervalMs = useStatusBarStatsStore(state => state.intervalMs);
     const setStatsIntervalMs = useStatusBarStatsStore(state => state.setIntervalMs);
+    const indicatorStyle = useEnvironmentIndicatorStore(state => state.style);
+    const setIndicatorStyle = useEnvironmentIndicatorStore(state => state.setStyle);
     const terminalEnabled = useTerminalSettingsStore(state => state.enabled);
     const setTerminalEnabled = useTerminalSettingsStore(state => state.setEnabled);
+    const vimMode = useVimModeStore(state => state.enabled);
+    const setVimMode = useVimModeStore(state => state.setEnabled);
     const appLockEnabled = useSecurityStore(state => state.app_lock_enabled);
     const appLockConfigured = useSecurityStore(state => state.app_lock_configured);
     const appLockTimeoutSec = useSecurityStore(state => state.app_lock_timeout_sec);
@@ -155,6 +161,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ tabId }) => {
     const [formFontSize, setFormFontSize] = useState(fontSize);
     const [formConnectTimeout, setFormConnectTimeout] = useState(connectTimeout);
     const [formQueryTimeout, setFormQueryTimeout] = useState(queryTimeout);
+    const [formFetchBatchSize, setFormFetchBatchSize] = useState(fetchBatchSize);
+    const [formConnIdleTimeoutMin, setFormConnIdleTimeoutMin] = useState(connIdleTimeoutMin);
     const [formToastPlacement, setFormToastPlacement] = useState(toastPlacement);
     const [profileName, setProfileName] = useState('Zentro Profile');
     const [searchQuery, setSearchQuery] = useState('');
@@ -271,8 +279,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ tabId }) => {
         setFormFontSize(fontSize);
         setFormConnectTimeout(connectTimeout);
         setFormQueryTimeout(queryTimeout);
+        setFormFetchBatchSize(fetchBatchSize);
+        setFormConnIdleTimeoutMin(connIdleTimeoutMin);
         setFormToastPlacement(toastPlacement);
-    }, [theme, fontSize, toastPlacement, connectTimeout, queryTimeout]);
+    }, [
+        theme,
+        fontSize,
+        toastPlacement,
+        connectTimeout,
+        queryTimeout,
+        fetchBatchSize,
+        connIdleTimeoutMin,
+    ]);
 
     useEffect(() => {
         setAutoCommitOnExit(Boolean(activeProject?.auto_commit_on_exit));
@@ -285,6 +303,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ tabId }) => {
             formFontSize === fontSize &&
             formConnectTimeout === connectTimeout &&
             formQueryTimeout === queryTimeout &&
+            formFetchBatchSize === fetchBatchSize &&
+            formConnIdleTimeoutMin === connIdleTimeoutMin &&
             formToastPlacement === toastPlacement
         ) {
             return;
@@ -297,6 +317,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ tabId }) => {
                     font_size: formFontSize,
                     connect_timeout: formConnectTimeout,
                     query_timeout: formQueryTimeout,
+                    fetch_batch_size: formFetchBatchSize,
+                    conn_idle_timeout_min: formConnIdleTimeoutMin,
                     toast_placement: formToastPlacement,
                 }),
             );
@@ -308,6 +330,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ tabId }) => {
         formFontSize,
         formConnectTimeout,
         formQueryTimeout,
+        formFetchBatchSize,
+        formConnIdleTimeoutMin,
         formToastPlacement,
         save,
         theme,
@@ -315,6 +339,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ tabId }) => {
         toastPlacement,
         connectTimeout,
         queryTimeout,
+        fetchBatchSize,
+        connIdleTimeoutMin,
     ]);
 
     const matchesSearch = (title: string, labels: string[]) => {
@@ -372,6 +398,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ tabId }) => {
         'Solarized',
         'Interface Font',
         'Editor Font',
+        'Environment Indicator',
+        'Ring',
+        'Glow',
+        'Production',
+        'Staging',
     ]);
     const notificationsMatch = matchesSearch('Notifications', ['Toast Position']);
     const statusBarMatch = matchesSearch('Status Bar', [
@@ -380,11 +411,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ tabId }) => {
         'Ping',
         'Network',
         'Traffic',
-        'CPU',
-        'Memory',
         'Refresh interval',
     ]);
     const terminalMatch = matchesSearch('Terminal', ['Shell', 'SSH', 'Console', 'PowerShell']);
+    const keyboardMatch = matchesSearch('Keyboard', ['Vim', 'Shortcuts', 'Keys', 'Navigation']);
     const formattingMatch = matchesSearch('SQL Formatting', [
         'Format Query',
         'Keyword case',
@@ -447,6 +477,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ tabId }) => {
         notificationsMatch ||
         statusBarMatch ||
         terminalMatch ||
+        keyboardMatch ||
         formattingMatch ||
         editorColorsMatch ||
         dataMatch ||
@@ -466,6 +497,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ tabId }) => {
         'settings-notifications': notificationsMatch,
         'settings-status-bar': statusBarMatch,
         'settings-terminal': terminalMatch,
+        'settings-keyboard': keyboardMatch,
         'settings-formatting': formattingMatch,
         'settings-editor-colors': editorColorsMatch,
         'settings-data': dataMatch,
@@ -611,7 +643,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ tabId }) => {
                     <Button
                         onClick={() => addTab({ type: 'shortcuts', name: 'Keyboard Shortcuts' })}
                         variant='ghost'
-                        size='sm'
+                        size='default'
                         className='gap-2 text-label uppercase tracking-widest'
                         title='Keyboard Shortcuts'
                         aria-label='Open keyboard shortcuts'
@@ -644,7 +676,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ tabId }) => {
                                         isActive
                                             ? `font-medium ${interactiveSelected}`
                                             : isDimmed
-                                              ? 'text-muted-foreground/35'
+                                              ? 'text-text-muted'
                                               : interactiveSurface,
                                     )}
                                     aria-current={isActive ? 'page' : undefined}
@@ -664,7 +696,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ tabId }) => {
 
                 {/* Main content */}
                 <main className='flex-1 overflow-y-auto scroll-smooth'>
-                    <div className='mx-auto flex w-full max-w-3xl flex-col gap-4 px-8 py-6 animate-in fade-in duration-300'>
+                    <div className='mx-auto flex w-full max-w-3xl flex-col gap-4 px-8 py-6 duration-300'>
                         {shouldShow('settings-appearance') && (
                             <SettingsAppearance
                                 theme={formTheme}
@@ -678,6 +710,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ tabId }) => {
                                         .save(new utils.Preferences({ theme: val }));
                                 }}
                                 resolvedTheme={resolvedTheme}
+                                indicatorStyle={indicatorStyle}
+                                onIndicatorStyleChange={setIndicatorStyle}
                                 fontSize={formFontSize}
                                 onFontSizeChange={setFormFontSize}
                                 minimap={minimap}
@@ -769,8 +803,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ tabId }) => {
                                 onShowLatencyChange={setStatsShowLatency}
                                 showNetwork={statsShowNetwork}
                                 onShowNetworkChange={setStatsShowNetwork}
-                                showResources={statsShowResources}
-                                onShowResourcesChange={setStatsShowResources}
                                 intervalMs={statsIntervalMs}
                                 onIntervalMsChange={setStatsIntervalMs}
                             />
@@ -781,6 +813,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ tabId }) => {
                                 enabled={terminalEnabled}
                                 onEnabledChange={setTerminalEnabled}
                             />
+                        )}
+
+                        {shouldShow('settings-keyboard') && (
+                            <SettingsKeyboard vimMode={vimMode} onVimModeChange={setVimMode} />
                         )}
 
                         {shouldShow('settings-formatting') && (
@@ -821,16 +857,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ tabId }) => {
                                 onConnectTimeoutChange={setFormConnectTimeout}
                                 queryTimeout={formQueryTimeout}
                                 onQueryTimeoutChange={setFormQueryTimeout}
+                                fetchBatchSize={formFetchBatchSize}
+                                onFetchBatchSizeChange={setFormFetchBatchSize}
+                                connIdleTimeoutMin={formConnIdleTimeoutMin}
+                                onConnIdleTimeoutMinChange={setFormConnIdleTimeoutMin}
                                 activeSafetyEnvironment={safetyEnvironment}
                                 safetyLevel={safetyLevel}
                                 safetyLevelLocked={activeSafetyPolicy.locked}
                                 onSafetyLevelChange={handleSafetyLevelChange}
-                                riskHighlight={riskHighlight}
-                                onRiskHighlightChange={checked => {
-                                    useSettingsStore
-                                        .getState()
-                                        .save(new utils.Preferences({ risk_highlight: checked }));
-                                }}
                             />
                         )}
 

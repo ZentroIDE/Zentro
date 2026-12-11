@@ -267,3 +267,42 @@
     animation: accordion-up 200ms ease-out;
     height: 0;
 }
+
+/* ── Reduced motion ──────────────────────────────────────────────────────────
+   Not a global kill. Loops that only decorate a state already named in text
+   stop. The two indeterminate bars are the only sign that work is running, so
+   they keep a slow opacity breath in place of the slide. One-shot entrances
+   keep their fade and lose the travel. Spinners are left alone. */
+@keyframes reduced-motion-breathe {
+    from {
+        opacity: 0.45;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .animate-pulse,
+    .connecting-soft-flash,
+    .statusbar-connecting-overlay {
+        animation: none;
+    }
+
+    .toolbar-connecting-progress-track::after,
+    .progress-bar-indeterminate {
+        transform: none;
+        animation: reduced-motion-breathe 1.6s ease-in-out infinite alternate;
+    }
+
+    /* A still 40% bar would read as 40% done. */
+    .progress-bar-indeterminate {
+        width: 100%;
+    }
+
+    .accordion-content-animation[data-state='open'],
+    .accordion-content-animation[data-state='closed'] {
+        animation-duration: 1ms;
+    }
+}

@@ -222,48 +222,48 @@
 }
 
 .ui-interactive-destructive {
-    color: var(--status-destructive);
+    color: var(--status-destructive-text);
     background-color: var(--state-destructive-bg);
 }
 
 .ui-interactive-destructive:hover,
 .ui-interactive-destructive:focus-visible {
     background: var(--state-destructive-bg);
-    color: var(--status-destructive);
+    color: var(--status-destructive-text);
 }
 
 .ui-interactive-success {
-    color: var(--status-success);
+    color: var(--status-success-text);
 }
 
 .ui-interactive-success:hover,
 .ui-interactive-success:focus-visible {
     background: var(--state-success-bg);
-    color: var(--status-success);
+    color: var(--status-success-text);
 }
 
 .ui-interactive-warning {
-    color: var(--status-warning);
+    color: var(--status-warning-text);
 }
 
 .ui-interactive-warning:hover,
 .ui-interactive-warning:focus-visible {
     background: var(--state-warning-bg);
-    color: var(--status-warning);
+    color: var(--status-warning-text);
 }
 
 .ui-interactive-info {
-    color: var(--status-info);
+    color: var(--status-info-text);
 }
 
 .ui-interactive-info:hover,
 .ui-interactive-info:focus-visible {
     background: var(--state-info-bg);
-    color: var(--status-info);
+    color: var(--status-info-text);
 }
 
 .ui-interactive-badge {
-    border: 1px solid var(--state-selected-border);
+    /* border: 1px solid var(--state-selected-border); */
     background: var(--state-selected-bg);
     color: var(--state-selected-text);
 }
@@ -306,14 +306,14 @@
 }
 
 .ui-interactive-menu-item-destructive {
-    color: var(--status-destructive);
+    color: var(--status-destructive-text);
 }
 
 .ui-interactive-menu-item-destructive:hover,
 .ui-interactive-menu-item-destructive:focus-visible,
 .ui-interactive-menu-item-destructive[data-state='open'] {
     background: var(--state-destructive-bg);
-    color: var(--status-destructive);
+    color: var(--status-destructive-text);
 }
 
 .ui-interactive-command-item {
@@ -350,6 +350,28 @@
 .ui-control-surface:focus-visible {
     background: var(--state-hover-bg);
     color: var(--content-primary);
+}
+
+/* Text-entry controls: a boundary that reads at 3:1 against the surface (WCAG
+   1.4.11), and a focus / error border that wins over it. This file is
+   unlayered, so a Tailwind `focus-visible:border-*` or `data-[state=error]:`
+   utility cannot override a border colour set here — it has to be set here too. */
+input.ui-control-surface,
+[role='combobox'].ui-control-surface,
+[role='combobox'].ui-control-outline {
+    border-color: var(--input);
+}
+
+input.ui-control-surface[data-state='error'] {
+    border-color: var(--status-destructive);
+}
+
+input.ui-control-surface:focus-visible,
+input.ui-interactive-ghost-field:focus-visible,
+[role='combobox'].ui-control-surface:focus-visible,
+[role='combobox'].ui-control-outline:focus-visible,
+[role='combobox'].ui-control-ghost:focus-visible {
+    border-color: var(--interactive-text);
 }
 
 .ui-control-emphasis {
@@ -389,43 +411,43 @@
 }
 
 .ui-control-ghost.ui-interactive-ghost-success {
-    color: var(--status-success);
+    color: var(--status-success-text);
 }
 
 .ui-control-ghost.ui-interactive-ghost-success:hover,
 .ui-control-ghost.ui-interactive-ghost-success:focus-visible {
     background: var(--state-success-bg);
-    color: var(--status-success);
+    color: var(--status-success-text);
 }
 
 .ui-control-ghost.ui-interactive-ghost-warning {
-    color: var(--status-warning);
+    color: var(--status-warning-text);
 }
 
 .ui-control-ghost.ui-interactive-ghost-warning:hover,
 .ui-control-ghost.ui-interactive-ghost-warning:focus-visible {
     background: var(--state-warning-bg);
-    color: var(--status-warning);
+    color: var(--status-warning-text);
 }
 
 .ui-control-ghost.ui-interactive-ghost-info {
-    color: var(--status-info);
+    color: var(--status-info-text);
 }
 
 .ui-control-ghost.ui-interactive-ghost-info:hover,
 .ui-control-ghost.ui-interactive-ghost-info:focus-visible {
     background: var(--state-info-bg);
-    color: var(--status-info);
+    color: var(--status-info-text);
 }
 
 .ui-control-ghost.ui-interactive-ghost-destructive {
-    color: var(--status-destructive);
+    color: var(--status-destructive-text);
 }
 
 .ui-control-ghost.ui-interactive-ghost-destructive:hover,
 .ui-control-ghost.ui-interactive-ghost-destructive:focus-visible {
     background: var(--state-destructive-bg);
-    color: var(--status-destructive);
+    color: var(--status-destructive-text);
 }
 
 .ui-control-destructive {
@@ -477,12 +499,12 @@
 }
 
 .ui-control-link {
-    color: var(--interactive-primary);
+    color: var(--interactive-text);
 }
 
 .ui-control-link:hover,
 .ui-control-link:focus-visible {
-    color: var(--interactive-primary);
+    color: var(--interactive-text);
     text-decoration: underline;
 }
 
@@ -614,7 +636,7 @@
 
 .ui-interactive-primary-tab[data-state='active'] {
     background: color-mix(in srgb, var(--interactive-primary) 10%, transparent);
-    color: var(--interactive-primary);
+    color: var(--interactive-text);
 }
 
 /* Command item with primary selected state */
@@ -624,7 +646,7 @@
 
 .ui-interactive-command-item-primary[data-selected='true'] {
     background: color-mix(in srgb, var(--interactive-primary) 10%, transparent);
-    color: var(--interactive-primary);
+    color: var(--interactive-text);
 }
 
 .ui-interactive-command-item-primary:hover,
@@ -635,46 +657,46 @@
 
 /* Success ghost modifier for standalone ghost control */
 .ui-interactive-ghost-success {
-    color: var(--status-success);
+    color: var(--status-success-text);
 }
 
 .ui-interactive-ghost-success:hover,
 .ui-interactive-ghost-success:focus-visible {
     background: var(--state-success-bg);
-    color: var(--status-success);
+    color: var(--status-success-text);
 }
 
 /* Warning ghost modifier */
 .ui-interactive-ghost-warning {
-    color: var(--status-warning);
+    color: var(--status-warning-text);
 }
 
 .ui-interactive-ghost-warning:hover,
 .ui-interactive-ghost-warning:focus-visible {
     background: var(--state-warning-bg);
-    color: var(--status-warning);
+    color: var(--status-warning-text);
 }
 
 /* Info ghost modifier */
 .ui-interactive-ghost-info {
-    color: var(--status-info);
+    color: var(--status-info-text);
 }
 
 .ui-interactive-ghost-info:hover,
 .ui-interactive-ghost-info:focus-visible {
     background: var(--state-info-bg);
-    color: var(--status-info);
+    color: var(--status-info-text);
 }
 
 /* Destructive ghost modifier */
 .ui-interactive-ghost-destructive {
-    color: var(--status-destructive);
+    color: var(--status-destructive-text);
 }
 
 .ui-interactive-ghost-destructive:hover,
 .ui-interactive-ghost-destructive:focus-visible {
     background: var(--state-destructive-bg);
-    color: var(--status-destructive);
+    color: var(--status-destructive-text);
 }
 
 /* Decorative verified / success chip — not interactive, static display only */
@@ -688,7 +710,7 @@
     font-weight: var(--font-weight-label);
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: var(--status-success);
+    color: var(--status-success-text);
 }
 
 /* Decorative icon container with primary tint — not interactive */
@@ -698,7 +720,7 @@
     justify-content: center;
     border-radius: 50%;
     background: color-mix(in srgb, var(--interactive-primary) 10%, transparent);
-    color: var(--interactive-primary);
+    color: var(--interactive-text);
 }
 
 /* Primary emphasis button override for default variant hover */
@@ -715,13 +737,13 @@
 
 /* Ghost-primary modifier — primary-tinted hover/focus for icon/action buttons */
 .ui-interactive-ghost-primary {
-    color: var(--interactive-primary);
+    color: var(--interactive-text);
 }
 
 .ui-interactive-ghost-primary:hover,
 .ui-interactive-ghost-primary:focus-visible {
     background: color-mix(in srgb, var(--interactive-primary) 10%, transparent);
-    color: var(--interactive-primary);
+    color: var(--interactive-text);
 }
 
 /* Scrollbar with hover visibility — applied to overflow scroll containers */
@@ -746,4 +768,29 @@
 
 .ui-scrollbar-hover:hover::-webkit-scrollbar-thumb {
     background: var(--border-default);
+}
+
+/* TabStrip (components/ui/tab-strip.tsx): the active tab's inverted-corner
+   "shoulder" (TAB_STRIP_ITEM_ACTIVE_CLASS ::before/::after) is drawn against
+   an inactive neighbour's resting, square-cornered shape. Hovering that
+   neighbour rounds its corners (TAB_STRIP_ITEM_INACTIVE_CLASS), which no
+   longer matches the shoulder's geometry and reads as a bulge - so hide the
+   shoulder on whichever side currently touches a hovered neighbour.
+   Two selector shapes because tabs aren't always direct siblings: most
+   TabStrip consumers render TabStripItem straight into TabStripItems, but
+   TabBar.tsx (the editor's query tabs) wraps each one in its own
+   ContextMenuTrigger `<div>` for the right-click menu, putting one element
+   between [role='tablist'] and every [role='tab']. */
+[role='tablist'] [role='tab'][aria-selected='true']:has(+ [role='tab']:hover)::after,
+[role='tablist']
+    :has(> [role='tab'][aria-selected='true']):has(+ * > [role='tab']:hover)
+    [role='tab'][aria-selected='true']::after {
+    content: none;
+}
+[role='tablist'] [role='tab']:hover + [role='tab'][aria-selected='true']::before,
+[role='tablist']
+    :has(> [role='tab']:hover)
+    + :has(> [role='tab'][aria-selected='true'])
+    [role='tab'][aria-selected='true']::before {
+    content: none;
 }

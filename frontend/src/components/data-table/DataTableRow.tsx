@@ -83,6 +83,12 @@ export const DataTableRow: React.FC<DataTableRowProps> = React.memo(
                         onContextMenu={e => meta?.handleRowHeaderContextMenu?.(e, displayRow.key)}
                     >
                         {flexRender(fixedCell.column.columnDef.cell, fixedCell.getContext())}
+                        {/* The +/− mark is CSS; this names the state for assistive tech. */}
+                        {(isDeleted || isDraft) && (
+                            <span className='sr-only'>
+                                {isDeleted ? ', marked for deletion' : ', new unsaved row'}
+                            </span>
+                        )}
                     </td>
                 )}
                 {columnPaddingLeft > 0 && (

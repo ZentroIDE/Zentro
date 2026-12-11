@@ -290,6 +290,7 @@ export const SchemaDiffSourceDialog: React.FC<SchemaDiffSourceDialogProps> = ({
                         Cancel
                     </Button>
                     <Button
+                        variant='secondary'
                         type='button'
                         onClick={handleSelectSchemaDiffSource}
                         disabled={!selectedEnvironmentKey}

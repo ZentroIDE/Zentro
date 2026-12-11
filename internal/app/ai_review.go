@@ -382,7 +382,13 @@ func (s *AIService) CreateSession() (AISession, error) {
 	if err != nil {
 		return AISession{}, err
 	}
-	return s.sessionStore().create(projectID, providerIDForBaseURL(settings.BaseURL), settings.Model)
+	store := s.sessionStore()
+	session, err := store.create(projectID, providerIDForBaseURL(settings.BaseURL), settings.Model)
+	if err != nil {
+		return AISession{}, err
+	}
+	session.EnvironmentKey = s.envKey()
+	return session, store.save(projectID, session)
 }
 
 func (s *AIService) ListSessions() ([]AISessionSummary, error) {
@@ -457,6 +463,10 @@ func (s *AIService) appendTurns(projectID, sessionID, question string, prepared 
 	}
 	session.Model = prepared.Model
 	session.UpdatedAt = now
+	// The first question fixes the environment: its schema context came from here.
+	if len(session.Turns) == 0 {
+		session.EnvironmentKey = s.envKey()
+	}
 	session.Turns = append(session.Turns,
 		AISessionTurn{ID: userID, Role: "user", Text: question, CreatedAt: now},
 		AISessionTurn{
@@ -568,7 +578,11 @@ func (s *AIService) Send(ctx context.Context, req AISendRequest) (AISendResult, 
 		if idErr != nil {
 			return AISendResult{}, idErr
 		}
-		key, err = ai.LoadProviderKey(projectID, endpoint.Host)
+		settings, _, setErr := s.readSettings()
+		if setErr != nil {
+			return AISendResult{}, setErr
+		}
+		key, err = loadAIKey(settings, projectID, endpoint.Host)
 		if err != nil {
 			return AISendResult{}, err
 		}

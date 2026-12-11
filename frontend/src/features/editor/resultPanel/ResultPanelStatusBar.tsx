@@ -68,12 +68,11 @@ const ResultPanelStatusBarInner: React.FC<ResultPanelStatusBarProps> = ({
                 <div className='flex flex-wrap items-center gap-x-2 gap-y-1'>
                     <span className='flex items-center gap-1 whitespace-nowrap'>
                         <strong>{visibleRowCount.toLocaleString()}</strong>
-                        {hasMore ? (
+                        {hasMore && totalCount === undefined ? '+' : null}
+                        {hasMore && totalCount !== undefined ? (
                             <>
                                 {' of '}
-                                <strong>
-                                    {totalCount !== undefined ? totalCount.toLocaleString() : '...'}
-                                </strong>
+                                <strong>{totalCount.toLocaleString()}</strong>
                             </>
                         ) : null}
                         {' rows '}

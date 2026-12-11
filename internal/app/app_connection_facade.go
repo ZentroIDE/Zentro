@@ -149,6 +149,15 @@ func (a *App) FetchTableColumns(connectionID, dbName, schema, table string) ([]*
 	return a.svc.Conn.FetchTableColumns(profile, db, schema, table)
 }
 
+func (a *App) FetchSchemaColumns(connectionID, dbName, schema string) ([]*models.ColumnRef, error) {
+	profile, db, release, err := a.resolvePinnedConnection(connectionID, dbName)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	return a.svc.Conn.FetchSchemaColumns(profile, db, schema)
+}
+
 func (a *App) AlterTableColumn(connectionID, dbName, schema, table string, old, updated models.ColumnDef) error {
 	if err := a.ensureWritable("alter table column"); err != nil {
 		return err

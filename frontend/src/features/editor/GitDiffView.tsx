@@ -5,6 +5,7 @@ import { DiffEditor } from '@monaco-editor/react';
 import { useSettingsStore } from '../../stores/settingsStore';
 import type { Tab } from '../../stores/editorStore';
 import { useMonacoTheme } from '../../lib/theme';
+import { defineAppMonacoThemes } from '../../app/useThemeManager';
 
 interface GitDiffViewProps {
     tab: Tab;
@@ -20,6 +21,7 @@ export const GitDiffView: React.FC<GitDiffViewProps> = ({ tab }) => {
             modified={tab.gitDiffAfter ?? ''}
             language='sql'
             theme={monacoTheme}
+            beforeMount={defineAppMonacoThemes}
             options={{
                 readOnly: true,
                 minimap: { enabled: false },

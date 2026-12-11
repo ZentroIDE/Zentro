@@ -114,7 +114,7 @@ const BindingCaptureModal: React.FC<{
                             <Button
                                 type='button'
                                 variant='ghost'
-                                size='sm'
+                                size='default'
                                 className='text-label text-muted-foreground ui-interactive-surface'
                                 onClick={() => setUseTextInput(true)}
                             >
@@ -141,7 +141,7 @@ const BindingCaptureModal: React.FC<{
                             <Button
                                 type='button'
                                 variant='ghost'
-                                size='sm'
+                                size='default'
                                 className='text-label text-muted-foreground ui-interactive-surface'
                                 onClick={() => setUseTextInput(false)}
                             >
@@ -321,7 +321,7 @@ export const ShortcutsView: React.FC = () => {
 
                 <Button
                     variant='ghost'
-                    size='sm'
+                    size='default'
                     className='gap-2  text-label tracking-widest'
                     onClick={() =>
                         resetDefaults().catch(err => console.error('reset shortcuts failed', err))
@@ -446,7 +446,7 @@ export const ShortcutsView: React.FC = () => {
                 </div>
 
                 {rows.length === 0 && (
-                    <div className='flex flex-col items-center justify-center py-24 text-muted-foreground/40'>
+                    <div className='flex flex-col items-center justify-center py-24 text-text-muted'>
                         <Search size={42} strokeWidth={1} className='mb-4 opacity-20' />
                         <p className='text-body font-medium'>No shortcuts match "{searchQuery}"</p>
                     </div>

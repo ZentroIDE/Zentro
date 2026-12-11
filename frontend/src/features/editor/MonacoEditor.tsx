@@ -7,6 +7,7 @@ import type { editor as MonacoEditor } from 'monaco-editor';
 import { useSchemaStore } from '../../stores/schemaStore';
 import { useConnectionStore } from '../../stores/connectionStore';
 import { MONO_FONT_PRESETS, useSettingsStore } from '../../stores/settingsStore';
+import { useFocusChrome } from '../../stores/focusModeStore';
 import { useBookmarkStore } from '../../stores/bookmarkStore';
 import { useEditorStore } from '../../stores/editorStore';
 import { useProjectStore } from '../../stores/projectStore';
@@ -44,6 +45,7 @@ import { setupSchemaTokenDecorations } from '../../lib/monaco/editorSchemaTokenD
 import { collectSqlSchemaTokens } from '../../lib/monaco/sqlSchemaTokens';
 import { setupTokenWeightDecorations } from '../../lib/monaco/editorTokenWeightDecorations';
 import { installSqlTokenizer } from '../../lib/monaco/sqlLanguage';
+import { defineAppMonacoThemes } from '../../app/useThemeManager';
 import { semiboldGrammarCategories } from '../../lib/sqlEditorStyle';
 import { collectSqlSyntaxWarnings } from '../../lib/monaco/sqlSyntaxDiagnostics';
 import { setupCtrlHoverDecorations } from '../../lib/monaco/editorCtrlHoverDecorations';
@@ -63,7 +65,8 @@ import { getApiGateway } from '../../platform/apiGatewayRuntime';
 import { unwrapOrThrow } from '../../shared/kernel';
 import { useMonacoTheme, useResolvedTheme } from '../../lib/theme';
 import { cn } from '../../lib/cn';
-import { resolvePreferredSchemaName } from '../../components/layout/schemaContext';
+import { useZoomStore } from '../../stores/zoomStore';
+import { resolvePreferredSchemaName } from '../../lib/schemaContext';
 import type { EnvironmentKey } from '../../types/project';
 
 // Keystrokes stay purely local to Monaco's own buffer as they happen; this is
@@ -302,13 +305,13 @@ export const MonacoEditorWrapper: React.FC<MonacoEditorProps> = ({
     const trees = useSchemaStore(s => s.trees);
     const addTab = useEditorStore(s => s.addTab);
     const { fontSize, theme, monoFamily, updateFontSize } = useSettingsStore();
-    const riskHighlight = useSettingsStore(state => state.riskHighlight);
     const minimap = useSettingsStore(state => state.minimap);
     const errorLens = useSettingsStore(state => state.errorLens);
     const schemaHighlight = useSettingsStore(state => state.sqlEditorStyle.schemaHighlight);
     const sqlEditorStyle = useSettingsStore(state => state.sqlEditorStyle);
     const cachedColumns = useSchemaStore(s => (schemaHighlight ? s.cachedColumns : null));
     const editorFocusMode = useSettingsStore(state => state.editorFocusMode);
+    const { hideEditorToolbar, showLineNumbers } = useFocusChrome();
     const editorFocusWidth = useSettingsStore(state => state.editorFocusWidth);
     const monacoTheme = useMonacoTheme(theme);
     const targetEnvironmentKey =
@@ -431,11 +434,7 @@ export const MonacoEditorWrapper: React.FC<MonacoEditorProps> = ({
         document.addEventListener('mouseup', onUp);
     }, []);
 
-    const riskHighlightRef = useRef(riskHighlight);
-    riskHighlightRef.current = riskHighlight;
-    const riskHighlightInstanceRef = useRef<{ dispose: () => void; refresh: () => void } | null>(
-        null,
-    );
+    const riskHighlightInstanceRef = useRef<{ dispose: () => void } | null>(null);
     const { byTab, loadBookmarks, toggleLine, nextLine } = useBookmarkStore();
     const bookmarks = byTab[tabId] || [];
     const toggleLineRef = useRef(toggleLine);
@@ -469,10 +468,6 @@ export const MonacoEditorWrapper: React.FC<MonacoEditorProps> = ({
     useEffect(() => {
         previewDecorationsRef.current?.update(previewedSql);
     }, [previewedSql]);
-
-    useEffect(() => {
-        riskHighlightInstanceRef.current?.refresh();
-    }, [riskHighlight]);
 
     // schemaWarnings is already [] whenever !isActive/!currentSchema/no
     // schema tree/empty value (see the useMemo below), so update()'s own
@@ -627,11 +622,7 @@ export const MonacoEditorWrapper: React.FC<MonacoEditorProps> = ({
             );
 
             const statementHighlight = setupStatementHighlight(editor, monacoInstance);
-            riskHighlightInstanceRef.current = setupRiskHighlight(
-                editor,
-                monacoInstance,
-                () => riskHighlightRef.current,
-            );
+            riskHighlightInstanceRef.current = setupRiskHighlight(editor, monacoInstance);
             initStatementCodeLens(monacoInstance);
             const codeLensUri = editor.getModel()?.uri.toString() ?? '';
             if (codeLensUri) {
@@ -936,10 +927,12 @@ export const MonacoEditorWrapper: React.FC<MonacoEditorProps> = ({
         return syncEditorFontMetrics(monacoInstance, editorFontFamily, fontSize);
     }, [editorFontFamily, editorMounted, fontSize]);
 
+    const zoomed = useZoomStore(state => state.zoomLevel !== 1);
     const editorOptions = {
         automaticLayout: true,
         minimap: { enabled: minimap },
         glyphMargin: false,
+        lineNumbers: showLineNumbers ? ('on' as const) : ('off' as const),
         lineNumbersMinChars: ULTRA_COMPACT_GUTTER.lineNumbersMinChars,
         lineDecorationsWidth: ULTRA_COMPACT_GUTTER.lineDecorationsWidth,
         fontSize: fontSize,
@@ -968,7 +961,9 @@ export const MonacoEditorWrapper: React.FC<MonacoEditorProps> = ({
         acceptSuggestionOnCommitCharacter: false,
         editContext: false,
         readOnly: Boolean(readOnly),
-        fixedOverflowWidgets: true,
+        // Fixed widgets are placed from scaled page coordinates plus unscaled editor offsets, so
+        // under the app zoom (a CSS transform) they drift off the text; inside the editor they scale with it.
+        fixedOverflowWidgets: !zoomed,
         scrollbar: {
             verticalScrollbarSize: 8,
             horizontalScrollbarSize: 8,
@@ -1013,16 +1008,22 @@ export const MonacoEditorWrapper: React.FC<MonacoEditorProps> = ({
                         />
                     )}
                     <div className={editorShellClassName}>
-                        <EditorToolbar isActive={isActive} tabId={tabId} readOnly={readOnly} />
+                        {/* Hidden, not unmounted: the toolbar registers the editor focus zone. */}
+                        <div className={hideEditorToolbar ? 'hidden' : 'contents'}>
+                            <EditorToolbar isActive={isActive} tabId={tabId} readOnly={readOnly} />
+                        </div>
                         <div
                             ref={editorContainerRef}
                             className={editorSurfaceClassName}
                             style={editorFocusMode ? { width: editorFocusWidth } : undefined}
                         >
                             <Editor
+                                // The option is read once when the editor is created.
+                                key={zoomed ? 'zoomed' : 'native'}
                                 height='100%'
                                 defaultLanguage='sql'
                                 theme={monacoTheme}
+                                beforeMount={defineAppMonacoThemes}
                                 defaultValue={valueRef.current}
                                 className='overflow-hidden'
                                 onChange={v => {

@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import React from 'react';
+import { DatabaseArrowUp, DatabaseCheck, Sigma, X } from 'lucide-react';
 
+import { getApiGateway } from '../../../platform/apiGatewayRuntime';
 import { useToast } from '../../../components/layout/Toast';
+import { useSettingsStore } from '../../../stores/settingsStore';
 import { Button, ConfirmDialog, Input, Spinner } from '../../../components/ui';
 import type { RowFetchOutcome } from '../resultTable/rowFetchRunner';
 import { useResultRowFetcher } from '../resultTable/useResultRowFetcher';
 import type { PinnedResultConnection } from './types';
 
 /** Above this many rows (or an unknown total), "Fetch all" asks first: everything fetched stays
- *  in memory and is pulled 100 rows per round trip. */
+ *  in memory and is pulled one batch (Rows per fetch) per round trip. */
 export const FETCH_ALL_CONFIRM_THRESHOLD = 50_000;
 const DEFAULT_FETCH_ROWS = 1000;
 
@@ -38,6 +41,7 @@ const ResultRowFetchControlsInner: React.FC<ResultRowFetchControlsProps> = ({
     totalCount,
 }) => {
     const { toast } = useToast();
+    const batchSize = useSettingsStore(state => state.fetchBatchSize);
     const { isRunning, start, cancel } = useResultRowFetcher({
         tabId,
         previewSessionId,
@@ -45,6 +49,7 @@ const ResultRowFetchControlsInner: React.FC<ResultRowFetchControlsProps> = ({
     });
     const [rowsInput, setRowsInput] = React.useState(String(DEFAULT_FETCH_ROWS));
     const [confirmingAll, setConfirmingAll] = React.useState(false);
+    const [isCounting, setIsCounting] = React.useState(false);
     const rowCount = parseFetchRowCount(rowsInput);
 
     const report = React.useCallback(
@@ -71,6 +76,21 @@ const ResultRowFetchControlsInner: React.FC<ResultRowFetchControlsProps> = ({
         void start('all').then(report);
     };
 
+    // The total arrives through the query:count event; this only starts it and reports a failure.
+    const countRows = async () => {
+        setIsCounting(true);
+        try {
+            const result = await getApiGateway().query.countQueryRows(
+                tabId,
+                pinnedConnection?.connectionID ?? '',
+                pinnedConnection?.dbName ?? '',
+            );
+            if (!result.ok) toast.error(`Could not count rows: ${result.error.message}`);
+        } finally {
+            setIsCounting(false);
+        }
+    };
+
     if (!hasMore && !isRunning) return null;
 
     if (isRunning) {
@@ -78,7 +98,7 @@ const ResultRowFetchControlsInner: React.FC<ResultRowFetchControlsProps> = ({
             <span className='flex items-center gap-1.5'>
                 <Spinner size={11} tone='primary' />
                 <span>Fetching rows...</span>
-                <Button size='micro' variant='outline' onClick={cancel}>
+                <Button size='micro' variant='ghost' onClick={cancel}>
                     Cancel
                 </Button>
             </span>
@@ -90,8 +110,8 @@ const ResultRowFetchControlsInner: React.FC<ResultRowFetchControlsProps> = ({
             <Input
                 size='micro'
                 inputMode='numeric'
-                aria-label='Rows to fetch'
-                title='Rows to fetch (fetched in batches of 100)'
+                aria-label='Rows to load'
+                title={`How many more rows to load, on top of those already loaded (fetched in batches of ${batchSize.toLocaleString()})`}
                 className='w-16 text-right'
                 value={rowsInput}
                 state={rowCount === null ? 'error' : 'default'}
@@ -102,21 +122,53 @@ const ResultRowFetchControlsInner: React.FC<ResultRowFetchControlsProps> = ({
             />
             <Button
                 size='micro'
-                variant='outline'
+                variant='ghost'
                 disabled={rowCount === null}
+                aria-label='Fetch more rows'
                 onClick={fetchRows}
-                title='Fetch more rows'
+                title={
+                    rowCount === null
+                        ? 'Enter how many more rows to load'
+                        : `Load ${rowCount.toLocaleString()} more rows`
+                }
             >
-                Fetch
+                <DatabaseArrowUp size={13} aria-hidden />
             </Button>
             <Button
                 size='micro'
-                variant='outline'
+                variant='ghost'
+                aria-label='Fetch all rows'
                 onClick={fetchAll}
                 title='Fetch every remaining row'
             >
-                Fetch all
+                <DatabaseCheck size={13} aria-hidden />
             </Button>
+            {totalCount === undefined ? (
+                <Button
+                    size='micro'
+                    variant='ghost'
+                    aria-label={isCounting ? 'Cancel counting rows' : 'Count total rows'}
+                    onClick={() =>
+                        isCounting
+                            ? void getApiGateway().query.cancelCountRows(tabId)
+                            : void countRows()
+                    }
+                    title={
+                        isCounting
+                            ? 'Counting rows... click to cancel'
+                            : 'Count the total rows (runs COUNT(*), which can be slow on large tables)'
+                    }
+                >
+                    {isCounting ? (
+                        <>
+                            <Spinner size={11} tone='primary' />
+                            <X size={13} aria-hidden />
+                        </>
+                    ) : (
+                        <Sigma size={13} aria-hidden />
+                    )}
+                </Button>
+            ) : null}
             <ConfirmDialog
                 open={confirmingAll}
                 title='Fetch all rows?'
@@ -125,7 +177,7 @@ const ResultRowFetchControlsInner: React.FC<ResultRowFetchControlsProps> = ({
                         ? 'The total row count is not known yet, so this could be very large.'
                         : `This will load about ${totalCount.toLocaleString()} rows.`
                 }
-                helperText='Every row is kept in memory and loaded 100 at a time. You can cancel while it runs.'
+                helperText={`Every row is kept in memory and loaded ${batchSize.toLocaleString()} at a time. You can cancel while it runs.`}
                 confirmLabel='Fetch all'
                 onCancel={() => setConfirmingAll(false)}
                 onConfirm={() => {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import React from 'react';
-import { Square } from 'lucide-react';
+import { ArrowUp, Square } from 'lucide-react';
 import type { AIUsage } from '../../lib/aiAssistant';
 import { formatTokenCount } from '../../lib/aiTokens';
 import {
@@ -144,17 +144,32 @@ export function AssistantComposer({
                 )}
                 <span className='flex-1' />
                 {pending ? (
-                    <Button type='button' variant='outline' onClick={onStop}>
-                        <Square className='size-2.5 fill-current' aria-hidden />
-                        Stop
+                    <Button
+                        type='button'
+                        variant='ghost'
+                        tone='destructive'
+                        size='icon'
+                        aria-label='Stop'
+                        title='Stop'
+                        onClick={onStop}
+                    >
+                        <Square className='fill-current' aria-hidden />
                     </Button>
                 ) : waiting ? (
-                    <Button type='button' variant='outline' disabled={busy} onClick={onCancel}>
+                    <Button type='button' variant='ghost' disabled={busy} onClick={onCancel}>
                         Cancel
                     </Button>
                 ) : (
-                    <Button type='button' disabled={sendDisabled || busy} onClick={onSend}>
-                        Send
+                    <Button
+                        variant='default'
+                        type='button'
+                        size='icon'
+                        aria-label='Send'
+                        title='Send'
+                        disabled={sendDisabled || busy}
+                        onClick={onSend}
+                    >
+                        <ArrowUp aria-hidden />
                     </Button>
                 )}
             </div>

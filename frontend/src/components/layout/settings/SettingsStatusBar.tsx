@@ -15,8 +15,6 @@ interface Props {
     onShowLatencyChange: (val: boolean) => void;
     showNetwork: boolean;
     onShowNetworkChange: (val: boolean) => void;
-    showResources: boolean;
-    onShowResourcesChange: (val: boolean) => void;
     intervalMs: StatsIntervalMs;
     onIntervalMsChange: (val: StatsIntervalMs) => void;
 }
@@ -28,8 +26,6 @@ export const SettingsStatusBar: React.FC<Props> = ({
     onShowLatencyChange,
     showNetwork,
     onShowNetworkChange,
-    showResources,
-    onShowResourcesChange,
     intervalMs,
     onIntervalMsChange,
 }) => (
@@ -42,7 +38,7 @@ export const SettingsStatusBar: React.FC<Props> = ({
         <div className={SettingsClasses.sectionContent}>
             <SettingToggle
                 title='Show live stats'
-                description='Sample database latency, traffic and resource use. Turning this off stops the sampler entirely.'
+                description='Sample database latency and traffic. Turning this off stops the sampler entirely.'
                 checked={enabled}
                 onCheckedChange={onEnabledChange}
             />
@@ -60,13 +56,6 @@ export const SettingsStatusBar: React.FC<Props> = ({
                 onCheckedChange={onShowNetworkChange}
                 disabled={!enabled}
             />
-            <SettingToggle
-                title='CPU and memory'
-                description='What Zentro uses of this machine, including the UI renderer processes on Windows.'
-                checked={showResources}
-                onCheckedChange={onShowResourcesChange}
-                disabled={!enabled}
-            />
             <SettingField
                 label='Refresh interval'
                 helperText='How often the numbers update. Longer is lighter on the database and the machine.'
@@ -76,7 +65,7 @@ export const SettingsStatusBar: React.FC<Props> = ({
                         <Button
                             key={option}
                             type='button'
-                            size='sm'
+                            size='default'
                             variant={intervalMs === option ? 'default' : 'outline'}
                             aria-pressed={intervalMs === option}
                             disabled={!enabled}

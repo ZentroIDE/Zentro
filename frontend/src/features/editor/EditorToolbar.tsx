@@ -117,8 +117,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({ isActive, tabId, r
     return (
         // This strip is glued to the editor's edge, so it must sit on the exact
         // surface Monaco paints (editor.background ≈ --surface-app) in every
-        // preset. bg-card/bg-background diverge from it in dark presets and
-        // pick up the env-tint wash Monaco never sees.
+        // preset. bg-card/bg-background diverge from it in dark presets.
         <div
             data-zone='editorToolbar'
             className='flex flex-col w-9 h-full shrink-0 select-none items-center gap-2 overflow-y-auto bg-(--surface-app) p-1 rounded-l-md'

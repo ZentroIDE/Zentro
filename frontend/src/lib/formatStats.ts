@@ -26,13 +26,6 @@ export function formatLatency(ms: number): string {
     return `${trim(ms / 1000)} s`;
 }
 
-/** "3%" — below 1% shows "<1%" so an idle app does not read as exactly zero. */
-export function formatPercent(percent: number): string {
-    if (!Number.isFinite(percent) || percent <= 0) return '0%';
-    if (percent < 1) return '<1%';
-    return `${Math.round(percent)}%`;
-}
-
 // One decimal, dropping a trailing ".0".
 function trim(value: number): string {
     return value.toFixed(1).replace(/\.0$/, '');

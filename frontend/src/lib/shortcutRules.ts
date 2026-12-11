@@ -58,19 +58,51 @@ export function sortRules<T extends Pick<ShortcutRule, 'order'>>(rules: T[]): T[
 }
 
 export function buildSystemRules(): ShortcutRule[] {
-    return getCommandRegistry().map((command, index) => ({
-        id: `system:${command.id}`,
-        commandId: command.id,
-        binding: normalizeRuleBinding(command.defaultBinding),
-        when: normalizeRuleWhen(command.defaultWhen),
-        source: 'system' as const,
-        order: index,
-    }));
+    const out: ShortcutRule[] = [];
+    getCommandRegistry().forEach(command => {
+        out.push({
+            id: `system:${command.id}`,
+            commandId: command.id,
+            binding: normalizeRuleBinding(command.defaultBinding),
+            when: normalizeRuleWhen(command.defaultWhen),
+            source: 'system' as const,
+            order: out.length,
+        });
+        // A second (or third...) default binding for the same command, e.g.
+        // TABS mode's "h" alongside "ArrowLeft" for tabs.focusPrev. Each gets
+        // its own rule row so it shows up and is rebindable independently in
+        // the Shortcuts view; buildEffectiveRules replaces all of a
+        // command's system rules at once when the user overrides it.
+        command.extraDefaultBindings?.forEach((extra, extraIndex) => {
+            out.push({
+                id: `system:${command.id}#${extraIndex}`,
+                commandId: command.id,
+                binding: normalizeRuleBinding(extra.binding),
+                when: normalizeRuleWhen(extra.when),
+                source: 'system' as const,
+                order: out.length,
+            });
+        });
+    });
+    return out;
 }
 
 export function buildCommandLookup() {
     return new Map(getCommandRegistry().map(command => [command.id, command]));
 }
+
+// Ctrl+Tab / Ctrl+Shift+Tab are hardwired to the MRU tab switcher
+// (useTabCycling) and consumed in the capture phase ahead of any command
+// rule, so no command may ever bind here — including a stale value carried
+// over from before editor.nextTab/prevTab's defaults moved off these keys
+// (see migrateLegacyBindingsToUserRules), which would otherwise look like an
+// explicit user override forever and silently turn the switcher back into
+// plain left-to-right cycling.
+// Already in normalizeRuleBinding's canonical (lowercase, modifiers-sorted)
+// form — computed with a literal set, not normalizeRuleBinding(), since this
+// runs at module scope and shortcutRegistry.ts is still initializing its own
+// module-level tables at that point in some import orders.
+const MRU_RESERVED_BINDINGS = new Set(['ctrl+tab', 'ctrl+shift+tab']);
 
 export function sanitizeUserRules(rawRules: ShortcutRuleDraft[] | undefined): ShortcutRule[] {
     const commandLookup = buildCommandLookup();
@@ -82,7 +114,7 @@ export function sanitizeUserRules(rawRules: ShortcutRuleDraft[] | undefined): Sh
         const item = rawRules[i];
         if (!item || !commandLookup.has(item.commandId)) continue;
         const binding = normalizeRuleBinding(item.binding || '');
-        if (!binding) continue;
+        if (!binding || MRU_RESERVED_BINDINGS.has(binding)) continue;
         const rule: ShortcutRule = {
             id: item.id || createRuleId(),
             commandId: item.commandId,
@@ -114,6 +146,7 @@ export function migrateLegacyBindingsToUserRules(
         const normalizedDefault = normalizeRuleBinding(command.defaultBinding);
         // Only keep explicit overrides; default-value mirrors from legacy map should not become user rules.
         if (normalizedLegacy === normalizedDefault) continue;
+        if (MRU_RESERVED_BINDINGS.has(normalizedLegacy)) continue;
         if (!commandLookup.has(command.id)) continue;
         out.push({
             id: createRuleId(),
@@ -145,10 +178,17 @@ export function buildEffectiveRules(userRules: ShortcutRule[]): ShortcutRule[] {
 
     const systemRules = buildSystemRules();
     const out: ShortcutRule[] = [];
+    const userCommandsPushed = new Set<CommandId>();
     systemRules.forEach(systemRule => {
         const userForCommand = usersByCommand.get(systemRule.commandId);
         if (userForCommand && userForCommand.length > 0) {
-            out.push(...userForCommand);
+            // A command can now emit several system rules (its primary
+            // binding plus any extraDefaultBindings) — push the user's
+            // override rules once per command, not once per system rule.
+            if (!userCommandsPushed.has(systemRule.commandId)) {
+                out.push(...userForCommand);
+                userCommandsPushed.add(systemRule.commandId);
+            }
             return;
         }
         out.push(systemRule);

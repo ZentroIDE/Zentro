@@ -106,6 +106,16 @@ function toMonacoKeybinding(binding: string, m: MonacoInstance): number | undefi
     return parts.length === 1 ? parseChord(parts[0], m) : undefined;
 }
 
+// A bare printable key (h, l, x, Shift+$, "g 0", ...) is a typed character in the
+// editor, not a command. Those bindings only make sense through the global
+// handler's `when` gating (focus zone + Vim mode); registered here they would
+// swallow the keystroke whenever the editor has focus.
+function isPlainTypingBinding(binding: string): boolean {
+    const first = binding.trim().split(/\s+/)[0].toLowerCase().split('+');
+    const key = first[first.length - 1];
+    return key.length === 1 && !first.includes('ctrl') && !first.includes('alt');
+}
+
 export function registerAppCommandsInMonaco(
     editor: MonacoEditorLike,
     monacoInstance: MonacoInstance,
@@ -113,9 +123,10 @@ export function registerAppCommandsInMonaco(
     const disposables = buildCommands()
         .filter(entry => !MONACO_BLOCKLISTED_COMMAND_IDS.has(entry.id))
         .map(entry => {
-            const kb = entry.keybinding
-                ? toMonacoKeybinding(entry.keybinding, monacoInstance)
-                : undefined;
+            const kb =
+                entry.keybinding && !isPlainTypingBinding(entry.keybinding)
+                    ? toMonacoKeybinding(entry.keybinding, monacoInstance)
+                    : undefined;
             return editor.addAction({
                 id: `zentro.${entry.id}`,
                 label: entry.label,

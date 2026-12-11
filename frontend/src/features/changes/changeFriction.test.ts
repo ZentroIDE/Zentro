@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import { describe, expect, it } from 'vitest';
-import { approveEnabled, changeFriction } from './changeFriction';
+import { approvalHelp, approveEnabled, changeFriction } from './changeFriction';
 
 describe('changeFriction', () => {
     it('lets free plans approve with one click even on production', () => {
@@ -57,5 +57,32 @@ describe('changeFriction', () => {
         expect(
             approveEnabled({ friction, confirmation: '', env: 'dev', cooldownRemainingMs: 0 }),
         ).toBe(true);
+    });
+});
+
+describe('approvalHelp', () => {
+    const friction = { requireTypedConfirm: true, cooldownSeconds: 3 };
+    it('lists what still blocks Approve', () => {
+        const lines = approvalHelp({
+            env: 'pro',
+            friction,
+            confirmation: '',
+            cooldownRemainingMs: 2100,
+            impactUnavailable: true,
+        });
+        expect(lines).toHaveLength(3);
+        expect(lines[0]).toContain('Type pro');
+        expect(lines[1]).toContain('3s');
+    });
+    it('is empty when nothing is left to do', () => {
+        expect(
+            approvalHelp({
+                env: 'dev',
+                friction: { requireTypedConfirm: false, cooldownSeconds: 0 },
+                confirmation: '',
+                cooldownRemainingMs: 0,
+                impactUnavailable: false,
+            }),
+        ).toEqual([]);
     });
 });

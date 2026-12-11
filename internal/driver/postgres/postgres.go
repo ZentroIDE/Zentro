@@ -11,7 +11,6 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -25,7 +24,8 @@ import (
 
 // PostgresDriver is the Adapter for PostgreSQL.
 type PostgresDriver struct {
-	dial driver.DialProvider
+	dial      driver.DialProvider
+	onConnect driver.ConnectObserver
 }
 
 // New returns a new PostgresDriver.
@@ -37,6 +37,13 @@ func New() *PostgresDriver {
 // provider hands out (SSH tunnel, traffic metering); nil keeps direct dialing.
 func (d *PostgresDriver) WithDialProvider(dp driver.DialProvider) *PostgresDriver {
 	d.dial = dp
+	return d
+}
+
+// WithConnectObserver reports every new server session this driver opens
+// (status bar "Connecting" while a handshake runs); nil watches nothing.
+func (d *PostgresDriver) WithConnectObserver(obs driver.ConnectObserver) *PostgresDriver {
+	d.onConnect = obs
 	return d
 }
 
@@ -87,11 +94,7 @@ func (d *PostgresDriver) Open(p *models.ConnectionProfile) (*sql.DB, error) {
 			return []string{host}, nil
 		}
 	}
-	db := stdlib.OpenDB(*cfg)
-	db.SetMaxOpenConns(2)
-	db.SetMaxIdleConns(1)
-	db.SetConnMaxLifetime(5 * time.Minute)
-	db.SetConnMaxIdleTime(2 * time.Minute)
+	db := sql.OpenDB(d.onConnect.Watch(stdlib.GetConnector(*cfg), p))
 	return db, nil
 }
 

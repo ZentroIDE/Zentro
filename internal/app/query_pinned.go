@@ -67,7 +67,11 @@ func (s *QueryService) ExecutePinnedQuery(tabID, query, profileName, dbName stri
 		var resultErr error
 		defer func() { s.endQuerySession(tabID, session, cancel, jobHandle, resultErr) }()
 
-		statement := queryStatement{SourceTabID: tabID, TabID: tabID, Text: query, Index: 0, Count: 1}
+		// SkipEditableMeta: the table tab already knows its table and PKs
+		// from its column fetch. Looking PKs up here ran a second query on a
+		// 2-connection pool while this one held its rows open — on a remote
+		// DB that meant dialing a fresh connection before the first row.
+		statement := queryStatement{SourceTabID: tabID, TabID: tabID, Text: query, Index: 0, Count: 1, SkipEditableMeta: true}
 		EmitVersionedEvent(s.emitter, s.ctx, constant.EventQueryStarted, constant.EventQueryStartedV2, QueryStartedEvent{
 			TabID:          tabID,
 			SourceTabID:    tabID,
@@ -110,7 +114,7 @@ func (s *QueryService) FetchPinnedMoreRows(tabID string, offset int, profileName
 	}
 
 	prefs := s.getPrefs()
-	limit := preferredResultFetchBatchSize
+	limit := prefs.FetchBatchRows()
 	checkLimit := limit + 1
 	paginatedQuery := dbpkg.InjectPageClause(driver, query, checkLimit, offset)
 

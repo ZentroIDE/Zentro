@@ -4,12 +4,13 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ListChecks } from 'lucide-react';
 import { Badge, Button, Input, Label, ScrollArea, Textarea } from '../../components/ui';
 import { getApiGateway } from '../../platform/apiGatewayRuntime';
+import { kernelErrorMessage } from '../../shared/kernel/result';
 import { EVENT } from '../../lib/events';
 import { wailsEventBus } from '../../lib/eventBus';
 import { FEATURE } from '../../lib/license/entitlementMatrix';
 import { useFeatureGate } from '../../lib/license/useFeatureGate';
 import type { AIChangeProposal } from '../../lib/aiAssistant';
-import { approveEnabled, changeFriction } from './changeFriction';
+import { approvalHelp, approveEnabled, changeFriction } from './changeFriction';
 import { ProposalReview } from './ProposalReview';
 
 export function ChangesPanel() {
@@ -27,7 +28,7 @@ export function ChangesPanel() {
     const load = useCallback(async () => {
         const result = await getApiGateway().ai.listChanges();
         if (!result.ok) {
-            setError(result.error.message);
+            setError(kernelErrorMessage(result.error));
             return;
         }
         const pending = (result.data ?? []).filter(item => item.state === 'pending');
@@ -77,6 +78,16 @@ export function ChangesPanel() {
           })
         : false;
 
+    const help = selected
+        ? approvalHelp({
+              env: selected.env,
+              friction,
+              confirmation,
+              cooldownRemainingMs: remaining,
+              impactUnavailable: selected.analysis?.impact === 'unavailable',
+          })
+        : [];
+
     const approve = async () => {
         if (!selected) return;
         setBusy(true);
@@ -87,7 +98,7 @@ export function ChangesPanel() {
         });
         setBusy(false);
         if (!result.ok) {
-            setError(result.error.message);
+            setError(kernelErrorMessage(result.error));
             return;
         }
         setConfirmation('');
@@ -100,7 +111,7 @@ export function ChangesPanel() {
         const result = await getApiGateway().ai.rejectChange(selected.id, note);
         setBusy(false);
         if (!result.ok) {
-            setError(result.error.message);
+            setError(kernelErrorMessage(result.error));
             return;
         }
         setNote('');
@@ -138,6 +149,11 @@ export function ChangesPanel() {
                 {selected ? (
                     <div className='mt-3 flex flex-col gap-2'>
                         <p className='text-small font-semibold'>{selected.title}</p>
+                        {selected.source ? (
+                            <p className='text-small text-muted-foreground'>
+                                Proposed by {selected.source}
+                            </p>
+                        ) : null}
                         {selected.rationale ? (
                             <p className='text-small text-muted-foreground'>{selected.rationale}</p>
                         ) : null}
@@ -156,7 +172,7 @@ export function ChangesPanel() {
                         </ul>
                         {selected.analysis?.impact === 'unavailable' ? (
                             <p className='text-small text-destructive'>
-                                chưa đếm được số dòng ảnh hưởng
+                                Affected rows could not be counted
                                 {selected.analysis.reason ? ` (${selected.analysis.reason})` : ''}
                             </p>
                         ) : null}
@@ -183,8 +199,22 @@ export function ChangesPanel() {
                                 onChange={event => setNote(event.target.value)}
                             />
                         </div>
+                        {help.length > 0 ? (
+                            <ul className='flex flex-col gap-1'>
+                                {help.map(line => (
+                                    <li key={line} className='flex items-start gap-2 text-small'>
+                                        <Badge variant='muted'>Help</Badge>
+                                        <span>{line}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        ) : null}
                         <div className='flex gap-2'>
-                            <Button onClick={() => void approve()} disabled={!canApprove || busy}>
+                            <Button
+                                variant='secondary'
+                                onClick={() => void approve()}
+                                disabled={!canApprove || busy}
+                            >
                                 {remaining > 0
                                     ? `Approve (${Math.ceil(remaining / 1000)}s)`
                                     : 'Approve'}

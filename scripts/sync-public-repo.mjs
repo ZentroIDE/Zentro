@@ -66,7 +66,9 @@ const config = JSON.parse(readFileSync(join(ROOT, 'public-export.json'), 'utf8')
 const isDenied = matcher(config.deny);
 
 const sha = git(ROOT, 'rev-parse', '--short', 'HEAD').trim();
-const tracked = git(ROOT, 'ls-files', '-z', '--cached', '--others', '--exclude-standard')
+// Tracked files only: untracked scratch must never reach the public clone.
+// Contents are copied from the working tree, so sync from a clean checkout.
+const tracked = git(ROOT, 'ls-files', '-z', '--cached')
     .split('\0')
     .filter(Boolean);
 

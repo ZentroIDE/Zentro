@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react';
 import { getApiGateway } from '../../../platform/apiGatewayRuntime';
 import type { PinnedConnection } from '../../../stores/editor/types';
-import { logClientEvent } from '../../../lib/clientEventLog';
 
 export type PinStatus = 'idle' | 'pinning' | 'ready' | 'error';
 
@@ -13,11 +12,7 @@ export type PinStatus = 'idle' | 'pinning' | 'ready' | 'error';
 // changes — it never does, since Tab.connection is set once at tab-open
 // time and immutable), unpins on unmount. The backend pool ref-counts, so
 // multiple tabs pinning the same connectionID/dbName share one connection.
-// tabId is used only to tag the click-to-data-loaded diagnostic log below.
-export function useTableTabConnectionPin(
-    tabId: string,
-    connection: PinnedConnection | undefined,
-): PinStatus {
+export function useTableTabConnectionPin(connection: PinnedConnection | undefined): PinStatus {
     const [status, setStatus] = useState<PinStatus>('idle');
     const connectionID = connection?.connectionID;
     const dbName = connection?.dbName;
@@ -30,28 +25,14 @@ export function useTableTabConnectionPin(
 
         let cancelled = false;
         setStatus('pinning');
-        logClientEvent('table-tab.pin.start', { tabId, connectionID, dbName });
 
         const pinCall = getApiGateway().connection.pinTab(connectionID, dbName);
         pinCall
             .then(result => {
-                if (cancelled) return;
-                setStatus(result.ok ? 'ready' : 'error');
-                logClientEvent('table-tab.pin.done', {
-                    tabId,
-                    connectionID,
-                    dbName,
-                    status: result.ok ? 'ready' : 'error',
-                });
+                if (!cancelled) setStatus(result.ok ? 'ready' : 'error');
             })
             .catch(() => {
                 if (!cancelled) setStatus('error');
-                logClientEvent('table-tab.pin.done', {
-                    tabId,
-                    connectionID,
-                    dbName,
-                    status: 'error',
-                });
             });
 
         return () => {
@@ -70,7 +51,7 @@ export function useTableTabConnectionPin(
                 void getApiGateway().connection.unpinTab(connectionID, dbName);
             });
         };
-    }, [connectionID, dbName, tabId]);
+    }, [connectionID, dbName]);
 
     return status;
 }

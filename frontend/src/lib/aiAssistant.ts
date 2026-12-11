@@ -45,6 +45,9 @@ export interface ProjectAISettings {
     allowAudit: boolean;
     // Lets the changes group propose a write for production.
     allowProduction: boolean;
+    allowProductionData: boolean;
+    // Keeps this project's model key apart from the one shared by all projects.
+    ownKey: boolean;
 }
 
 export interface AIChangeStatement {
@@ -82,6 +85,7 @@ export interface AIChangeProposal {
     state: string;
     title: string;
     rationale: string;
+    source?: string;
     env: string;
     sql: string;
     sqlNormalized: string;
@@ -252,6 +256,8 @@ export interface AISession {
     createdAt: string;
     updatedAt: string;
     turns: AISessionTurn[];
+    // The environment the chat was started in; set once it has a question.
+    environmentKey?: string;
 }
 
 export interface AISessionSummary {
@@ -328,6 +334,8 @@ export function toProjectSettings(view: AISettingsView): ProjectAISettings {
         allowChanges: Boolean(view.allowChanges),
         allowAudit: Boolean(view.allowAudit),
         allowProduction: Boolean(view.allowProduction),
+        allowProductionData: Boolean(view.allowProductionData),
+        ownKey: Boolean(view.ownKey),
     };
 }
 

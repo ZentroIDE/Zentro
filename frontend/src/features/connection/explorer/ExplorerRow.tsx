@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import React, { useCallback } from 'react';
-import { ChevronDown, ChevronRight, Plus } from 'lucide-react';
+import { ChevronDown, ChevronRight, Lock, Plus } from 'lucide-react';
 import { cn } from '../../../lib/cn';
 import { Button, ContextMenu, ContextMenuTrigger } from '../../../components/ui';
 import { interactiveSelectable, interactiveSelected } from '../../../components/ui/contract';
@@ -100,11 +100,14 @@ const ExplorerSchemaRowComponent: React.FC<ExplorerSchemaRowProps> = ({
         onFocus={onFocus}
         onKeyDown={onRowKeyDown}
         className={cn(
-            'group h-7 flex items-center gap-1 rounded-md! px-1.5 text-body! text-foreground transition-colors duration-fast cursor-pointer hover:bg-muted! ui-focus-ring',
+            'group h-7 flex items-center gap-1 rounded-md! px-1.5 text-body! text-foreground transition-colors duration-fast cursor-pointer ui-focus-ring',
             interactiveSelectable,
-            // Pinned while this schema's objects scroll underneath it. Opaque:
-            // object rows render behind it as they pass.
-            expanded && 'sticky top-0 z-sticky bg-card border-b border-border/30',
+            // Opaque, hover included: object rows pass behind this header while it is
+            // pinned, and --muted (the collapsed row's hover) is translucent, so they
+            // would show through. --secondary is solid. The pinning itself lives on the
+            // wrapper in ExplorerList (position: sticky cannot work inside a row's
+            // absolutely positioned wrapper).
+            expanded ? 'bg-card border-b border-border/30 hover:bg-secondary!' : 'hover:bg-muted!',
         )}
         onClick={event => {
             event.stopPropagation();
@@ -244,11 +247,25 @@ const ExplorerObjectRowComponent: React.FC<ExplorerObjectRowProps> = ({
                         category.canOpenDefinition && 'cursor-pointer',
                     )}
                     onClick={handleClick}
-                    title={item.name}
+                    title={item.noAccess ? `${item.name} (no SELECT permission)` : item.name}
                 >
                     <span className='w-[13px] mr-2 shrink-0 inline-block' />
                     {renderIcon(category.itemIcon, 12)}
-                    <span className='flex-1 truncate leading-5'>{item.name}</span>
+                    <span
+                        className={cn(
+                            'flex-1 truncate leading-5',
+                            item.noAccess && 'text-muted-foreground',
+                        )}
+                    >
+                        {item.name}
+                    </span>
+                    {item.noAccess && (
+                        <Lock
+                            size={11}
+                            className='shrink-0 text-muted-foreground'
+                            aria-label='No SELECT permission'
+                        />
+                    )}
                 </div>
             </ContextMenuTrigger>
             {canOpenContextMenu && (

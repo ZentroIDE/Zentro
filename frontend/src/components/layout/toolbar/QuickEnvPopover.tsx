@@ -239,14 +239,14 @@ export const QuickEnvPopover: React.FC = () => {
                                     <span className='flex min-w-0 flex-1 flex-col leading-tight'>
                                         <span className='truncate text-small font-semibold text-foreground'>
                                             {details?.name || 'No connection'}
-                                            <span className='mx-1 font-normal text-muted-foreground/60'>
+                                            <span className='mx-1 font-normal text-text-muted'>
                                                 /
                                             </span>
                                             <span className='font-normal text-muted-foreground'>
                                                 {details?.database || 'No DB'}
                                             </span>
                                         </span>
-                                        <span className='truncate text-label text-muted-foreground/70'>
+                                        <span className='truncate text-label text-muted-foreground'>
                                             {details?.host || 'No host'}
                                             {details?.port ? `:${details.port}` : ''}
                                         </span>

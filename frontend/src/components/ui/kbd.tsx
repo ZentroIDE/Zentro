@@ -55,9 +55,7 @@ export const KeyBinding = React.forwardRef<HTMLSpanElement, KeyBindingProps>(
                             .map((token, index) => (
                                 <React.Fragment key={index}>
                                     {index > 0 && !isMac && (
-                                        <span className='text-label text-muted-foreground/50'>
-                                            +
-                                        </span>
+                                        <span className='text-label text-text-muted'>+</span>
                                     )}
                                     <Kbd>{formatShortcutToken(token, platform)}</Kbd>
                                 </React.Fragment>

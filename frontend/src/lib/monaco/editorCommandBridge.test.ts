@@ -127,6 +127,16 @@ describe('registerAppCommandsInMonaco', () => {
         expect(closeTab?.keybindings).toBeUndefined();
     });
 
+    it('never binds a bare typing key (h/l/r/g 0) so the editor can type it', () => {
+        const editor = makeEditor();
+        registerAppCommandsInMonaco(editor, makeMonaco());
+
+        for (const id of ['tabs.focusNext', 'tabs.focusPrev', 'editor.renameActiveTab']) {
+            const action = editor._actions.find(a => a.id === `zentro.${id}`);
+            expect(action?.keybindings, id).toBeUndefined();
+        }
+    });
+
     it('dispose() cleans up all registered actions', () => {
         const editor = makeEditor();
         const { dispose } = registerAppCommandsInMonaco(editor, makeMonaco());

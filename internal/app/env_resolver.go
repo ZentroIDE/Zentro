@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"zentro/internal/core"
+	dbpkg "zentro/internal/db"
 	"zentro/internal/models"
 	"zentro/internal/utils"
 )
@@ -102,8 +103,7 @@ func (s *AIService) resolveEnv(ctx context.Context, envKey string) (*resolvedEnv
 		return nil, failTool(aiCodeNotConnected, fmt.Sprintf("the connection bound to %s no longer exists", key), "")
 	}
 
-	drv, ok := core.Get(profile.Driver)
-	if !ok {
+	if _, ok := core.Get(profile.Driver); !ok {
 		return nil, failTool(aiCodeUnsupportedDriver, fmt.Sprintf("the %s driver is not available", profile.Driver), "")
 	}
 
@@ -116,7 +116,7 @@ func (s *AIService) resolveEnv(ctx context.Context, envKey string) (*resolvedEnv
 
 	openCtx, cancel := context.WithTimeout(ctx, envOpenTimeout)
 	defer cancel()
-	conn, err := drv.Open(&target)
+	conn, err := dbpkg.OpenConnection(&target)
 	if err == nil {
 		err = conn.PingContext(openCtx)
 	}

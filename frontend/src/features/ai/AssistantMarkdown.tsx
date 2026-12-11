@@ -7,6 +7,7 @@ import { Button } from '../../components/ui';
 import { highlightCode } from './highlightCode';
 import { useMonacoTheme } from '../../lib/theme';
 import { useSettingsStore } from '../../stores/settingsStore';
+import { RunLockContext } from './assistantRunLock';
 
 interface AssistantMarkdownProps {
     text: string;
@@ -62,6 +63,7 @@ function HighlightedCode({ code, lang }: { code: string; lang: string }) {
 }
 
 function AssistantMarkdownView({ text, onOpenSql, runLabel }: AssistantMarkdownProps) {
+    const runLock = React.useContext(RunLockContext);
     return (
         <div className='min-w-0 max-w-full text-small leading-relaxed wrap-break-word'>
             <ReactMarkdown
@@ -134,6 +136,8 @@ function AssistantMarkdownView({ text, onOpenSql, runLabel }: AssistantMarkdownP
                                                 type='button'
                                                 size='micro'
                                                 variant='ghost'
+                                                disabled={runLock !== null}
+                                                title={runLock ?? undefined}
                                                 onClick={() => onOpenSql(textValue, true)}
                                             >
                                                 {runLabel}

@@ -34,8 +34,8 @@ export const SettingToggle: React.FC<SettingToggleProps> = ({
     disabled,
     ariaLabel,
 }) => (
-    <div className='flex items-center justify-between rounded-md py-2.5'>
-        <div className='flex flex-col gap-0.5'>
+    <div className='flex items-center justify-between gap-3 rounded-md py-2.5'>
+        <div className='flex min-w-0 flex-col gap-0.5'>
             <span className='text-small font-semibold text-foreground'>{title}</span>
             <span className='text-label text-muted-foreground'>{description}</span>
         </div>
@@ -70,14 +70,15 @@ interface SettingActionProps {
     children: React.ReactNode;
 }
 
-// SettingAction is a row with buttons on the right. It has the same shape as
-// SettingToggle, so a row of actions lines up with a row of switches.
+// SettingAction is a row whose controls sit under its title and description, so a
+// reader finishes the text and then acts (VS Code style). Controls wrap instead of
+// squeezing the text into a narrow column.
 export const SettingAction: React.FC<SettingActionProps> = ({ title, description, children }) => (
-    <div className='flex items-center justify-between gap-3 py-2.5'>
+    <div className='flex flex-col gap-2 py-2.5'>
         <div className='flex min-w-0 flex-col gap-0.5'>
             <span className='text-small font-semibold text-foreground'>{title}</span>
-            {description && <span className='text-label text-muted-foreground'>{description}</span>}
+            {description && <div className='text-label text-muted-foreground'>{description}</div>}
         </div>
-        <div className='flex shrink-0 items-center gap-1.5'>{children}</div>
+        <div className='flex flex-wrap items-center gap-1.5'>{children}</div>
     </div>
 );

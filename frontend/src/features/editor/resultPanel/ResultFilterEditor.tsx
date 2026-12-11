@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Editor, { type OnMount } from '@monaco-editor/react';
+import { defineAppMonacoThemes } from '../../../app/useThemeManager';
 
 interface ResultFilterEditorProps {
     modelPath: string;
@@ -25,6 +26,7 @@ export const ResultFilterEditor: React.FC<ResultFilterEditorProps> = React.memo(
             // (Escape-to-clear, a pasted multi-line value) are instead pushed
             // in explicitly by useFilterMonacoSetup's applyExternalValue.
             defaultValue={value}
+            beforeMount={defineAppMonacoThemes}
             onMount={onMount}
             onChange={next => onChange(next ?? '')}
             options={{

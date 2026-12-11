@@ -11,7 +11,11 @@ import type { ThemePreset } from '../themePresetTypes';
 // Tone map (Solarized "Dark" column of the spec's usage table):
 //   background            -> base03
 //   background highlights -> base02   (panels, elevated, overlay, selection)
-//   comments / secondary  -> base01
+//   comments / secondary  -> #8e9c9c, NOT the spec's base01 (#586e75).
+//     base01 is 2.4-2.8:1 on base03/base02; the product targets WCAG 2.2 AA
+//     (PRODUCT.md), so secondary and muted text use the darkest value that
+//     still reaches 4.5:1 on base02. This is the one deliberate departure
+//     from the spec's tone map. Borders keep base01.
 //   body text / primary   -> base0
 //   emphasized content    -> base1
 // Syntax follows the canonical Solarized vim colorscheme: every Constant
@@ -29,8 +33,8 @@ export const solarizedDark: ThemePreset = {
         '--surface-overlay-card': '#073642',
         '--content-primary': '#93a1a1',
         '--content-emphasized': '#93a1a1',
-        '--content-secondary': '#586e75',
-        '--content-muted': '#586e75',
+        '--content-secondary': '#8e9c9c',
+        '--content-muted': '#8e9c9c',
         '--border-default': '#586e75',
         '--user-accent': '#00495c',
         '--interactive-text': '#2aa198',
@@ -150,7 +154,7 @@ export const solarizedDark: ThemePreset = {
         '--btn-destructive-bg-hover': 'color-mix(in srgb, var(--btn-destructive-bg) 85%, #000)',
         '--btn-destructive-bg-active': 'color-mix(in srgb, var(--btn-destructive-bg) 72%, #000)',
         '--btn-destructive-fg': 'var(--state-destructive-solid-text)',
-        '--btn-focus-ring': 'color-mix(in srgb, var(--interactive-text) 45%, transparent)',
+        '--btn-focus-ring': 'var(--interactive-text)',
         '--btn-radius': 'var(--radius-scale-sm)',
     },
     monaco: { id: 'zentro-sql-solarized-dark' },

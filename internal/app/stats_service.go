@@ -3,15 +3,13 @@
 package app
 
 // StatsService samples the live numbers shown in the status bar: round-trip
-// latency to the connected database, Zentro's own database traffic, and its CPU
-// and memory use. Pattern: Observer - each sample is pushed to the frontend as
+// latency to the connected database and Zentro's own database traffic. Pattern: Observer - each sample is pushed to the frontend as
 // a stats:sample event. It owns no goroutine until Start is called, so a user
 // who turns the stats off pays nothing.
 
 import (
 	"context"
 	"database/sql"
-	goruntime "runtime"
 	"sync"
 	"time"
 
@@ -44,9 +42,6 @@ type StatsSample struct {
 	// RxBytesPerSec / TxBytesPerSec are Zentro's database traffic only.
 	RxBytesPerSec float64 `json:"rx_bytes_per_sec"`
 	TxBytesPerSec float64 `json:"tx_bytes_per_sec"`
-	// CPUPercent is the share of the whole machine's CPU capacity (0-100).
-	CPUPercent float64 `json:"cpu_percent"`
-	MemBytes   uint64  `json:"mem_bytes"`
 }
 
 // byteCounter is what StatsService needs from a traffic meter.
@@ -142,19 +137,15 @@ func (s *StatsService) Shutdown() { s.Stop() }
 
 // reading is the cumulative state one sample is differenced against.
 type reading struct {
-	at    time.Time
-	rx    uint64
-	tx    uint64
-	usage processUsage
+	at time.Time
+	rx uint64
+	tx uint64
 }
 
 func (s *StatsService) read() reading {
 	r := reading{at: s.now()}
 	if s.meter != nil {
 		r.rx, r.tx = s.meter.Totals()
-	}
-	if u, err := readProcessUsage(); err == nil {
-		r.usage = u
 	}
 	return r
 }
@@ -189,7 +180,6 @@ func buildSample(prev, cur reading) StatsSample {
 	sample := StatsSample{
 		At:           cur.at.UnixMilli(),
 		LatencyState: LatencyNone,
-		MemBytes:     cur.usage.MemBytes,
 	}
 	dt := cur.at.Sub(prev.at).Seconds()
 	if dt <= 0 {
@@ -197,13 +187,6 @@ func buildSample(prev, cur reading) StatsSample {
 	}
 	sample.RxBytesPerSec = rate(prev.rx, cur.rx, dt)
 	sample.TxBytesPerSec = rate(prev.tx, cur.tx, dt)
-	if cpu := cur.usage.CPUTime - prev.usage.CPUTime; cpu > 0 {
-		percent := cpu.Seconds() / dt / float64(goruntime.NumCPU()) * 100
-		if percent > 100 {
-			percent = 100
-		}
-		sample.CPUPercent = percent
-	}
 	return sample
 }
 

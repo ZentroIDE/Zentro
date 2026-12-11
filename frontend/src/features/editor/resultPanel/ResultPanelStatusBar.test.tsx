@@ -46,4 +46,19 @@ describe('ResultPanelStatusBar', () => {
         expect(screen.queryByLabelText(/Executed/)).toBeNull();
         expect(screen.queryByLabelText(/Added rows/)).toBeNull();
     });
+
+    it('reads "N+ rows" until the total is counted', () => {
+        render(
+            <ResultPanelStatusBar {...baseProps} visibleRowCount={17500} totalCount={undefined} />,
+        );
+
+        expect(screen.getByText('17,500').nextSibling?.textContent).toBe('+');
+        expect(screen.queryByText(/ of /)).toBeNull();
+    });
+
+    it('shows the total once it is counted', () => {
+        render(<ResultPanelStatusBar {...baseProps} totalCount={2151} />);
+
+        expect(screen.getByText('2,151')).toBeTruthy();
+    });
 });

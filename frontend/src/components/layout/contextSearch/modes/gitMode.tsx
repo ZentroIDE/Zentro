@@ -5,7 +5,7 @@ import { GitBranch, Plus } from 'lucide-react';
 
 import { useGitBranchStore } from '../../../../stores/gitBranchStore';
 import { useProjectStore } from '../../../../stores/projectStore';
-import { CommandEmpty, CommandGroup, CommandItem } from '../../../ui';
+import { CommandEmpty, CommandGroup, PaletteItem, PaletteItemBadge } from '../../../ui';
 import { useToast } from '../../Toast';
 import type { SearchModeDescriptor, SearchModeResultsProps } from './types';
 
@@ -93,51 +93,59 @@ const GitBranchResults: React.FC<SearchModeResultsProps> = ({ query, onClose }) 
         <>
             <CommandEmpty>No branch matches your search.</CommandEmpty>
             <CommandGroup>
-                <CommandItem
+                <PaletteItem
                     value='action:create'
                     disabled={busy || queryValue.length === 0}
+                    disabledReason={
+                        busy ? 'A git operation is in progress' : 'Type a branch name first'
+                    }
                     onSelect={() => void handleCreateBranch()}
-                >
-                    <Plus size={12} className='shrink-0 text-muted-foreground' />
-                    <span className='truncate'>Create new branch...</span>
-                </CommandItem>
-                <CommandItem
+                    icon={<Plus size={12} />}
+                    label='Create new branch...'
+                />
+                <PaletteItem
                     value='action:create-from'
                     disabled={busy || queryValue.length === 0 || !firstCandidateBranch}
+                    disabledReason={
+                        busy
+                            ? 'A git operation is in progress'
+                            : queryValue.length === 0
+                              ? 'Type a branch name first'
+                              : 'No branch to create from'
+                    }
                     onSelect={() => void handleCreateBranchFrom()}
-                >
-                    <Plus size={12} className='shrink-0 text-muted-foreground' />
-                    <span className='truncate'>
-                        Create new branch from...
-                        {firstCandidateBranch ? ` (${firstCandidateBranch})` : ''}
-                    </span>
-                </CommandItem>
-                <CommandItem
+                    icon={<Plus size={12} />}
+                    label={`Create new branch from...${firstCandidateBranch ? ` (${firstCandidateBranch})` : ''}`}
+                />
+                <PaletteItem
                     value='action:detached'
                     disabled={busy || (queryValue.length === 0 && !firstCandidateBranch)}
+                    disabledReason={
+                        busy
+                            ? 'A git operation is in progress'
+                            : 'Type a branch name or pick one below'
+                    }
                     onSelect={() => void handleCheckoutDetached()}
-                >
-                    <GitBranch size={12} className='shrink-0 text-muted-foreground' />
-                    <span className='truncate'>Checkout detached...</span>
-                </CommandItem>
+                    icon={<GitBranch size={12} />}
+                    label='Checkout detached...'
+                />
             </CommandGroup>
             {filtered.length > 0 ? (
                 <CommandGroup heading={`Branches (${filtered.length})`}>
                     {filtered.map(name => (
-                        <CommandItem
+                        <PaletteItem
                             key={name}
                             value={`branch:${name}`}
                             disabled={busy}
                             onSelect={() => void handleCheckout(name)}
-                        >
-                            <GitBranch size={12} className='shrink-0 text-muted-foreground' />
-                            <span className='truncate'>{name}</span>
-                            {name === branch ? (
-                                <span className='ml-auto text-label font-semibold text-[--interactive-primary]'>
-                                    current
-                                </span>
-                            ) : null}
-                        </CommandItem>
+                            icon={<GitBranch size={12} />}
+                            label={name}
+                            meta={
+                                name === branch ? (
+                                    <PaletteItemBadge>current</PaletteItemBadge>
+                                ) : undefined
+                            }
+                        />
                     ))}
                 </CommandGroup>
             ) : null}

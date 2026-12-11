@@ -52,6 +52,8 @@ export class WailsApiGateway implements ApiGateway {
         executeUpdateSync: wailsGateway.ExecuteUpdateSync,
         fetchMoreRows: wailsGateway.FetchMoreRows,
         fetchRowRange: wailsGateway.FetchRowRange,
+        countQueryRows: wailsGateway.CountQueryRows,
+        cancelCountRows: wailsGateway.CancelCountRows,
         executePinnedQuery: wailsGateway.ExecutePinnedQuery,
         fetchPinnedMoreRows: wailsGateway.FetchPinnedMoreRows,
         fetchPinnedRowRange: wailsGateway.FetchPinnedRowRange,
@@ -88,6 +90,7 @@ export class WailsApiGateway implements ApiGateway {
         fetchDatabaseSchema: wailsGateway.FetchDatabaseSchema,
         buildQualifiedTableSelect: wailsGateway.BuildQualifiedTableSelect,
         fetchTableColumns: wailsGateway.FetchTableColumns,
+        fetchSchemaColumns: wailsGateway.FetchSchemaColumns,
         fetchTableRelationships: wailsGateway.FetchTableRelationships,
         countReferencingRows: wailsGateway.CountReferencingRows,
         createTable: wailsGateway.CreateTable,
@@ -201,6 +204,7 @@ export class WailsApiGateway implements ApiGateway {
         exportProfilePackage: wailsGateway.ExportProfilePackage,
         shouldPromptForFeedback: wailsGateway.ShouldPromptForFeedback,
         markFeedbackPrompted: wailsGateway.MarkFeedbackPrompted,
+        snoozeFeedbackPrompt: wailsGateway.SnoozeFeedbackPrompt,
         submitFeedback: wailsGateway.SubmitFeedback,
     });
 

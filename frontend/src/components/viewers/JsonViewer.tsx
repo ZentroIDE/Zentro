@@ -7,6 +7,7 @@ import { useSettingsStore } from '../../stores/settingsStore';
 import { setClipboardText } from '../../services/clipboardService';
 import { Button } from '../ui';
 import { useMonacoTheme } from '../../lib/theme';
+import { defineAppMonacoThemes } from '../../app/useThemeManager';
 
 interface JsonViewerProps {
     value: string;
@@ -133,6 +134,7 @@ export const JsonViewer: React.FC<JsonViewerProps> = ({
                     language='json'
                     value={formattedValue}
                     theme={monacoTheme}
+                    beforeMount={defineAppMonacoThemes}
                     options={{
                         readOnly: true,
                         minimap: { enabled: false },

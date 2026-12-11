@@ -10,6 +10,7 @@ import { useSettingsStore } from '../../../stores/settingsStore';
 import { cn } from '../../../lib/cn';
 import { Button } from '../../ui';
 import { useMonacoTheme } from '../../../lib/theme';
+import { defineAppMonacoThemes } from '../../../app/useThemeManager';
 
 const KIND_LABEL: Record<RealtimeLogEvent['kind'], string> = {
     'connection.changed': 'CONNECTION ',
@@ -177,7 +178,7 @@ export const RealtimeOutputView: React.FC = () => {
                 size='icon'
                 onClick={() => setShowTimestamp(v => !v)}
                 title={showTimestamp ? 'Hide timestamp' : 'Show timestamp'}
-                className={cn(!showTimestamp && 'text-muted-foreground/40')}
+                className={cn(!showTimestamp && 'text-text-muted')}
             >
                 <Clock size={11} />
             </Button>
@@ -225,7 +226,10 @@ export const RealtimeOutputView: React.FC = () => {
                     language='rtlog'
                     defaultValue=''
                     theme={monacoTheme}
-                    beforeMount={registerLogLanguages}
+                    beforeMount={monaco => {
+                        defineAppMonacoThemes(monaco);
+                        registerLogLanguages(monaco);
+                    }}
                     onMount={handleMount}
                     options={{
                         readOnly: true,

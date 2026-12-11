@@ -103,6 +103,31 @@ describe('useDataTableVirtualization', () => {
         ...overrides,
     });
 
+    it('measures the row in CSS px, not in zoomed pixels', () => {
+        const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => {
+            callback(0);
+            return 1;
+        });
+        // At 150% app zoom the row is 20 CSS px tall but getBoundingClientRect reports 30.
+        const zoomedRow = {
+            offsetHeight: RT_ROW_HEIGHT,
+            getBoundingClientRect: () => ({ height: RT_ROW_HEIGHT * 1.5 }),
+        };
+        const args = buildArgs({ tableRowsLength: 0 });
+        const { result, rerender } = renderHook(props => useDataTableVirtualization(props), {
+            initialProps: args,
+        });
+        (result.current.parentRef as React.MutableRefObject<HTMLDivElement | null>).current =
+            createScrollElement({
+                querySelector: () => zoomedRow,
+            } as Partial<HTMLDivElement>);
+
+        rerender({ ...args, tableRowsLength: 100 });
+
+        expect(result.current.rowHeight).toBe(RT_ROW_HEIGHT);
+        raf.mockRestore();
+    });
+
     it('triggers onNearBottom when viewport reaches the load-more zone', () => {
         mockRowVirtualItems = [rowItem(99)];
         const args = buildArgs();

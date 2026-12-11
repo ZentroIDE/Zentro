@@ -17,25 +17,15 @@ type fakeCounter struct{ rx, tx uint64 }
 
 func (f fakeCounter) Totals() (uint64, uint64) { return f.rx, f.tx }
 
-func TestBuildSampleComputesRatesAndCPUShare(t *testing.T) {
+func TestBuildSampleComputesRates(t *testing.T) {
 	t0 := time.Unix(1000, 0)
-	prev := reading{at: t0, rx: 1000, tx: 500, usage: processUsage{CPUTime: time.Second}}
-	cur := reading{
-		at: t0.Add(2 * time.Second), rx: 5000, tx: 1500,
-		usage: processUsage{CPUTime: 2 * time.Second, MemBytes: 64 << 20},
-	}
+	prev := reading{at: t0, rx: 1000, tx: 500}
+	cur := reading{at: t0.Add(2 * time.Second), rx: 5000, tx: 1500}
 
 	s := buildSample(prev, cur)
 
 	if s.RxBytesPerSec != 2000 || s.TxBytesPerSec != 500 {
 		t.Errorf("rates = %v/%v, want 2000/500 bytes per second", s.RxBytesPerSec, s.TxBytesPerSec)
-	}
-	if s.MemBytes != 64<<20 {
-		t.Errorf("MemBytes = %d", s.MemBytes)
-	}
-	// 1s of CPU over 2s wall = 50% of one core, divided across all cores.
-	if s.CPUPercent <= 0 || s.CPUPercent > 50 {
-		t.Errorf("CPUPercent = %v, want a share of the whole machine in (0, 50]", s.CPUPercent)
 	}
 	if s.LatencyState != LatencyNone || s.LatencyMs != nil {
 		t.Errorf("latency is filled in separately; got %q / %v", s.LatencyState, s.LatencyMs)
@@ -44,11 +34,11 @@ func TestBuildSampleComputesRatesAndCPUShare(t *testing.T) {
 
 func TestBuildSampleIgnoresCountersThatWentBackwards(t *testing.T) {
 	t0 := time.Unix(1000, 0)
-	prev := reading{at: t0, rx: 9000, tx: 9000, usage: processUsage{CPUTime: 5 * time.Second}}
-	cur := reading{at: t0.Add(time.Second), rx: 10, tx: 10, usage: processUsage{CPUTime: time.Second}}
+	prev := reading{at: t0, rx: 9000, tx: 9000}
+	cur := reading{at: t0.Add(time.Second), rx: 10, tx: 10}
 
 	s := buildSample(prev, cur)
-	if s.RxBytesPerSec != 0 || s.TxBytesPerSec != 0 || s.CPUPercent != 0 {
+	if s.RxBytesPerSec != 0 || s.TxBytesPerSec != 0 {
 		t.Fatalf("backwards counters must read as zero, got %+v", s)
 	}
 }
@@ -187,14 +177,4 @@ func TestStopWhenIdleIsHarmless(t *testing.T) {
 	svc := NewStatsService(noopEventEmitter{}, func() *sql.DB { return nil }, func() *models.ConnectionProfile { return nil }, nil)
 	svc.Stop()
 	svc.Shutdown()
-}
-
-func TestReadProcessUsageReturnsSomethingOnThisPlatform(t *testing.T) {
-	u, err := readProcessUsage()
-	if err != nil {
-		t.Fatalf("readProcessUsage: %v", err)
-	}
-	if u.MemBytes == 0 {
-		t.Error("expected a non-zero memory figure for the running test process")
-	}
 }

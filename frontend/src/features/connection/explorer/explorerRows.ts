@@ -98,3 +98,42 @@ export function buildExplorerRowIndex(rows: ExplorerRow[]): Map<string, number> 
     });
     return index;
 }
+
+/** Positions of every schema header in the flat list, ascending. */
+export function schemaRowIndexes(rows: ExplorerRow[]): number[] {
+    const indexes: number[] = [];
+    rows.forEach((row, position) => {
+        if (row.kind === 'schema') indexes.push(position);
+    });
+    return indexes;
+}
+
+/**
+ * The header to keep pinned for a viewport whose first row is `startIndex`: the
+ * last schema header at or above it, but only while that schema is expanded. A
+ * collapsed schema has no objects to scroll under a header, and once a later
+ * header takes over, the earlier one must not linger. Returns -1 for none.
+ * `schemaIndexes` comes from {@link schemaRowIndexes}.
+ */
+export function activeStickyIndex(
+    rows: ExplorerRow[],
+    schemaIndexes: number[],
+    startIndex: number,
+): number {
+    let low = 0;
+    let high = schemaIndexes.length - 1;
+    let found = -1;
+    while (low <= high) {
+        const mid = (low + high) >> 1;
+        if (schemaIndexes[mid]! <= startIndex) {
+            found = mid;
+            low = mid + 1;
+        } else {
+            high = mid - 1;
+        }
+    }
+    if (found < 0) return -1;
+    const index = schemaIndexes[found]!;
+    const row = rows[index];
+    return row?.kind === 'schema' && row.expanded ? index : -1;
+}

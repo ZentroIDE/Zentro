@@ -62,7 +62,7 @@ export const ProjectRowContent: React.FC<ProjectRowContentProps> = ({
                             size={10}
                             className={cn(
                                 'shrink-0',
-                                isActive ? 'text-primary' : 'text-muted-foreground/70',
+                                isActive ? 'text-primary' : 'text-muted-foreground',
                             )}
                         />
                     )}
@@ -71,7 +71,7 @@ export const ProjectRowContent: React.FC<ProjectRowContentProps> = ({
                 <div
                     className={cn(
                         'truncate text-label',
-                        description ? 'text-muted-foreground' : 'text-muted-foreground/55',
+                        description ? 'text-muted-foreground' : 'text-text-muted',
                     )}
                 >
                     {description || 'No description'}
@@ -85,7 +85,7 @@ export const ProjectRowContent: React.FC<ProjectRowContentProps> = ({
                                 key={envKey}
                                 label={getEnvironmentShortLabel(envKey)}
                                 title={getEnvironmentMeta(envKey).label}
-                                className='h-5 px-1.5 text-[10px] font-medium normal-case tracking-normal'
+                                className='h-5 px-1.5 text-label font-medium normal-case tracking-normal'
                             />
                         ))
                     ) : (

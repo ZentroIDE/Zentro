@@ -37,6 +37,8 @@ import (
 //   - A result is capped in size and scanned for sensitive shapes; a match is
 //     withheld, never sent.
 const (
+	// aiToolTimeout bounds one tool call, database work included.
+	aiToolTimeout      = 60 * time.Second
 	aiToolResultLimit  = 8000
 	aiSearchLimit      = 50
 	aiSearchMaxLimit   = 200
@@ -255,6 +257,10 @@ func (s *AIService) runTool(ctx context.Context, name, arguments string, include
 	if strings.TrimSpace(arguments) == "" {
 		args = json.RawMessage(`{}`)
 	}
+	// A tool that waits on a slow or dropped database would hold its caller (and
+	// an MCP client's request) open until the caller gives up.
+	ctx, cancel := context.WithTimeout(ctx, aiToolTimeout)
+	defer cancel()
 	ctx = withIncludeBodies(ctx, includeBodies)
 	outcome := aiToolOutcome{Name: name, Label: tool.label(args)}
 	if !json.Valid(args) {

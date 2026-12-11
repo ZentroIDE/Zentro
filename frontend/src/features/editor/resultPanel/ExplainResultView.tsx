@@ -88,7 +88,7 @@ function Badge({
 
     return (
         <span
-            className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${toneClass}`}
+            className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-label font-semibold uppercase tracking-wide ${toneClass}`}
         >
             {children}
         </span>

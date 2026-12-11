@@ -82,6 +82,8 @@ type aiMCPServer struct {
 	token    string
 	calls    int
 	lastCall time.Time
+	// sessions maps an Mcp-Session-Id to the name the client gave in initialize.
+	sessions map[string]string
 	// limiter throttles tools/call. Created lazily by mcpLimiter in
 	// ai_ratelimit.go, so it exists whether or not StartMCPServer ran.
 	limiter *aiRateLimiter
@@ -110,13 +112,14 @@ func (s *AIService) StartMCPServer() (AIMCPStatus, error) {
 	if err != nil {
 		return AIMCPStatus{}, err
 	}
-	listener, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", aiMCPDefaultPort))
+	addr := fmt.Sprintf("127.0.0.1:%d", aiMCPDefaultPort)
+	if s.mcpListenAddr != "" {
+		addr = s.mcpListenAddr
+	}
+	listener, err := net.Listen("tcp", addr)
 	if err != nil {
-		// The usual port is taken. Any free port works; the status shows which.
-		listener, err = net.Listen("tcp", "127.0.0.1:0")
-		if err != nil {
-			return AIMCPStatus{}, fmt.Errorf("the MCP server could not open a port on this computer")
-		}
+		// The port stays fixed so saved agent configs never go stale.
+		return AIMCPStatus{}, fmt.Errorf("%s is already in use, maybe by another Zentro window. Close it and turn the MCP server on again", addr)
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc(aiMCPPath, s.handleMCP)
@@ -249,10 +252,12 @@ func (s *AIService) toolBlocked(tool aiTool, targetEnvs ...string) (reason, hint
 		if !environmentIsProduction(targetEnv) {
 			continue
 		}
-		// ADR 0017: production follows the same rules as any environment for
-		// reads, since blocking it only moves the user to staging, where the
-		// same schema lives. Rows read in production always ask the user in the
-		// chat. Proposing a change there still needs AllowProduction.
+		// Schema reads in production follow the same rules as any environment
+		// (ADR 0017). Reading data there needs AllowProductionData, and rows still
+		// ask the user in the chat. Proposing a change needs AllowProduction.
+		if (tool.group == aiGroupReadData || tool.group == aiGroupDataRows) && !settings.AllowProductionData {
+			return "reading Production data is off for this project", "Turn on Production data in Settings > Assistant."
+		}
 		if tool.group != aiGroupChanges || settings.AllowProduction {
 			continue
 		}
@@ -407,20 +412,54 @@ func (s *AIService) handleMCP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusAccepted)
 		return
 	}
-	result, rpcErr := s.dispatchMCP(r.Context(), req.Method, req.Params, mcpActor(r))
+	if req.Method == "initialize" {
+		w.Header().Set("Mcp-Session-Id", s.startMCPSession(req.Params))
+	}
+	result, rpcErr := s.dispatchMCP(r.Context(), req.Method, req.Params, "mcp:"+s.mcpAgent(r))
 	writeMCP(w, req.ID, result, rpcErr)
 }
 
-// mcpActor names who is calling, for the audit trail. Each request is its
-// own HTTP call with no session kept between them, so the client's own
-// clientInfo (sent once, in initialize) is not available later; the
-// User-Agent header is, and is what the spec falls back to.
-func mcpActor(r *http.Request) string {
-	ua := strings.TrimSpace(r.Header.Get("User-Agent"))
-	if ua == "" {
-		return "mcp:unknown"
+const aiMCPMaxSessions = 64
+
+// startMCPSession remembers the clientInfo a client sends in initialize and
+// returns the session id the client echoes on later calls. A bridge such as
+// mcp-remote sends its own User-Agent, so clientInfo is what names the agent.
+func (s *AIService) startMCPSession(params json.RawMessage) string {
+	var in struct {
+		ClientInfo struct {
+			Name    string `json:"name"`
+			Version string `json:"version"`
+		} `json:"clientInfo"`
 	}
-	return "mcp:" + ua
+	_ = json.Unmarshal(params, &in)
+	name := strings.TrimSpace(in.ClientInfo.Name + " " + in.ClientInfo.Version)
+	buf := make([]byte, 16)
+	_, _ = rand.Read(buf)
+	id := hex.EncodeToString(buf)
+	s.mcp.mu.Lock()
+	defer s.mcp.mu.Unlock()
+	if s.mcp.sessions == nil || len(s.mcp.sessions) >= aiMCPMaxSessions {
+		s.mcp.sessions = map[string]string{}
+	}
+	if name != "" {
+		s.mcp.sessions[id] = name
+	}
+	return id
+}
+
+// mcpAgent names who is calling, for the audit trail and the review screen:
+// the clientInfo of the caller's session, else its User-Agent header.
+func (s *AIService) mcpAgent(r *http.Request) string {
+	s.mcp.mu.Lock()
+	name := s.mcp.sessions[r.Header.Get("Mcp-Session-Id")]
+	s.mcp.mu.Unlock()
+	if name != "" {
+		return name
+	}
+	if ua := strings.TrimSpace(r.Header.Get("User-Agent")); ua != "" {
+		return ua
+	}
+	return "unknown"
 }
 
 func (s *AIService) dispatchMCP(ctx context.Context, method string, params json.RawMessage, actor string) (any, *mcpError) {
@@ -440,7 +479,7 @@ func (s *AIService) dispatchMCP(ctx context.Context, method string, params json.
 			ProtocolVersion: version,
 			Capabilities:    mcpCapabilities{Tools: mcpToolsCapability{ListChanged: false}},
 			ServerInfo:      mcpServerInfo{Name: "zentro", Version: "1"},
-			Instructions:    "Schema and app context, plus row counts when the user allowed them: estimate_impact and preview_cascade count a write without running it, and dry_run runs a write on development or staging and always rolls it back. Row values are never returned over MCP, and nothing is committed through it. Call get_app_context first, and search before naming an object.",
+			Instructions:    "protectedNote and readOnlyNote on an environment are the user's own notes and block nothing; safetyFloorLocked only means the safety level cannot be lowered. Write every text you pass to a tool (title, rationale, explanation) in the language the user is speaking to you. Schema and app context, plus row counts when the user allowed them: estimate_impact and preview_cascade count a write without running it, and dry_run runs a write on development or staging and always rolls it back. Row values are never returned over MCP, and nothing is committed through it. Call get_app_context first, and search before naming an object.",
 		}, nil
 	case "ping":
 		return mcpEmpty{}, nil
@@ -514,7 +553,7 @@ func (s *AIService) callMCPTool(ctx context.Context, name string, arguments json
 		s.writeMCPAudit(actor, name, arguments, "error", "could not read settings")
 		return text(errorEnvelope(aiCodeInternal, "Zentro could not read its settings.", ""), true)
 	}
-	outcome := s.runTool(withExternalAgent(ctx), name, string(arguments), settings.IncludeBodies)
+	outcome := s.runTool(withAgentName(withExternalAgent(ctx), strings.TrimPrefix(actor, "mcp:")), name, string(arguments), settings.IncludeBodies)
 	s.logToolUse("mcp", outcome)
 	s.writeMCPAudit(actor, name, arguments, outcomeStatus(outcome), "")
 	return text(outcome.Content, outcome.Failed)

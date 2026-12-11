@@ -6,9 +6,10 @@ const colorize = vi.fn(
     async (code: string, language: string) => `<span data-lang="${language}">${code}</span>`,
 );
 const setTheme = vi.fn();
+const defineTheme = vi.fn();
 const setMonarchTokensProvider = vi.fn();
 const init = vi.fn(async () => ({
-    editor: { colorize, setTheme },
+    editor: { colorize, setTheme, defineTheme },
     languages: { setMonarchTokensProvider },
 }));
 
@@ -36,6 +37,8 @@ describe('highlightCode', () => {
 
         expect(html).toBe('<span data-lang="sql">SELECT 1</span>');
         expect(setMonarchTokensProvider).toHaveBeenCalledWith('sql', expect.anything());
+        // The app no longer loads Monaco at startup, so the first user defines the themes.
+        expect(defineTheme).toHaveBeenCalled();
         expect(setTheme).toHaveBeenCalledWith('zentro-dark-2026');
         expect(colorize).toHaveBeenCalledWith('SELECT 1', 'sql', { tabSize: 4 });
     });

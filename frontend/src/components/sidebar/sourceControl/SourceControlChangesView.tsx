@@ -25,6 +25,63 @@ function FileStatusBadge({ status }: { status: string }) {
     );
 }
 
+// One changed file: the name opens the diff (double-click opens the file's
+// query); the stage / unstage action is a sibling button, not nested in a
+// clickable row. The action shows on hover or when focus is inside the row.
+function ChangeRow({
+    file,
+    selected,
+    onOpen,
+    onOpenQuery,
+    actionLabel,
+    actionIcon,
+    onAction,
+    getDisplayFileName,
+}: {
+    file: SCFileStatus;
+    selected: boolean;
+    onOpen: () => void;
+    onOpenQuery: () => void;
+    actionLabel: string;
+    actionIcon: React.ReactNode;
+    onAction: () => void;
+    getDisplayFileName: (path: string) => string;
+}) {
+    return (
+        <div
+            className={cn(
+                'group flex h-7 w-full items-center gap-1.5 rounded-md bg-transparent px-1.5 text-small! text-foreground transition-colors duration-fast hover:bg-(--state-hover-bg)',
+                selected && interactiveSelected,
+            )}
+        >
+            <Button
+                type='button'
+                variant='ghost'
+                className='h-7 min-w-0 flex-1 justify-start gap-1.5 px-0 text-left'
+                title={file.path}
+                onClick={onOpen}
+                onDoubleClick={onOpenQuery}
+            >
+                <FileStatusBadge status={file.status} />
+                <span className='flex-1 truncate text-label text-foreground'>
+                    {getDisplayFileName(file.path)}
+                </span>
+            </Button>
+            <Button
+                type='button'
+                variant='ghost'
+                size='icon'
+                title={actionLabel}
+                aria-label={actionLabel}
+                className='h-7 w-7 p-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 text-muted-foreground ui-interactive-surface'
+                onClick={onAction}
+            >
+                {actionIcon}
+            </Button>
+        </div>
+    );
+}
+
 interface SourceControlChangesViewProps {
     loading: boolean;
     staged: SCFileStatus[];
@@ -68,7 +125,7 @@ export const SourceControlChangesView: React.FC<SourceControlChangesViewProps> =
                     <Button
                         type='button'
                         variant='ghost'
-                        size='sm'
+                        size='default'
                         className='text-label text-muted-foreground ui-interactive-surface flex items-center gap-0.5'
                         title='Stage all'
                         onClick={() => onStageAll()}
@@ -81,42 +138,17 @@ export const SourceControlChangesView: React.FC<SourceControlChangesViewProps> =
                 <div className='px-3 py-1 text-label text-muted-foreground'>No staged changes.</div>
             ) : (
                 staged.map(f => (
-                    <div
+                    <ChangeRow
                         key={f.path}
-                        className={cn(
-                            'group flex h-7 w-full items-center gap-1.5 rounded-md bg-transparent px-1.5 text-small! text-foreground transition-colors duration-fast hover:bg-(--state-hover-bg)',
-                            selectedFileKey === `wip:staged:${f.path}` && interactiveSelected,
-                        )}
-                        role='button'
-                        tabIndex={0}
-                        title={f.path}
-                        onClick={() => onOpenWorkingDiff(f, true)}
-                        onDoubleClick={() => onOpenFileQuery(f, true)}
-                        onKeyDown={event => {
-                            if (event.key === 'Enter' || event.key === ' ') {
-                                event.preventDefault();
-                                onOpenWorkingDiff(f, true);
-                            }
-                        }}
-                    >
-                        <FileStatusBadge status={f.status} />
-                        <span className='flex-1 truncate text-label text-foreground' title={f.path}>
-                            {getDisplayFileName(f.path)}
-                        </span>
-                        <Button
-                            type='button'
-                            variant='ghost'
-                            size='icon'
-                            title={`Unstage ${f.path}`}
-                            className='h-7 w-7 p-0.5 opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground ui-interactive-surface'
-                            onClick={event => {
-                                event.stopPropagation();
-                                onUnstage(f.path);
-                            }}
-                        >
-                            <Minus size={11} />
-                        </Button>
-                    </div>
+                        file={f}
+                        selected={selectedFileKey === `wip:staged:${f.path}`}
+                        onOpen={() => onOpenWorkingDiff(f, true)}
+                        onOpenQuery={() => onOpenFileQuery(f, true)}
+                        actionLabel={`Unstage ${f.path}`}
+                        actionIcon={<Minus size={11} />}
+                        onAction={() => onUnstage(f.path)}
+                        getDisplayFileName={getDisplayFileName}
+                    />
                 ))
             )}
 
@@ -133,42 +165,17 @@ export const SourceControlChangesView: React.FC<SourceControlChangesViewProps> =
                 </div>
             ) : (
                 unstaged.map(f => (
-                    <div
+                    <ChangeRow
                         key={f.path}
-                        className={cn(
-                            'group flex h-7 w-full items-center gap-1.5 rounded-md bg-transparent px-1.5 text-small! text-foreground transition-colors duration-fast hover:bg-(--state-hover-bg)',
-                            selectedFileKey === `wip:unstaged:${f.path}` && interactiveSelected,
-                        )}
-                        role='button'
-                        tabIndex={0}
-                        title={f.path}
-                        onClick={() => onOpenWorkingDiff(f, false)}
-                        onDoubleClick={() => onOpenFileQuery(f, false)}
-                        onKeyDown={event => {
-                            if (event.key === 'Enter' || event.key === ' ') {
-                                event.preventDefault();
-                                onOpenWorkingDiff(f, false);
-                            }
-                        }}
-                    >
-                        <FileStatusBadge status={f.status} />
-                        <span className='flex-1 truncate text-label text-foreground' title={f.path}>
-                            {getDisplayFileName(f.path)}
-                        </span>
-                        <Button
-                            type='button'
-                            variant='ghost'
-                            size='icon'
-                            title={`Stage ${f.path}`}
-                            className='h-7 w-7 p-0.5 opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground ui-interactive-surface'
-                            onClick={event => {
-                                event.stopPropagation();
-                                onStage(f.path);
-                            }}
-                        >
-                            <Plus size={11} />
-                        </Button>
-                    </div>
+                        file={f}
+                        selected={selectedFileKey === `wip:unstaged:${f.path}`}
+                        onOpen={() => onOpenWorkingDiff(f, false)}
+                        onOpenQuery={() => onOpenFileQuery(f, false)}
+                        actionLabel={`Stage ${f.path}`}
+                        actionIcon={<Plus size={11} />}
+                        onAction={() => onStage(f.path)}
+                        getDisplayFileName={getDisplayFileName}
+                    />
                 ))
             )}
 

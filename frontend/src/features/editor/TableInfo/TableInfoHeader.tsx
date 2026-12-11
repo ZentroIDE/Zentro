@@ -130,7 +130,7 @@ export const TableInfoHeader: React.FC<TableInfoHeaderProps> = ({
                         }}
                         size='sm'
                         variant='ghost'
-                        className='w-full border-border/30 pl-8 pr-3 placeholder:text-muted-foreground/40'
+                        className='w-full border-border/30 pl-8 pr-3 placeholder:text-text-muted'
                     />
                 </div>
             )}

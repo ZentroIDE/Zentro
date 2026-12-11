@@ -373,6 +373,12 @@ export function useResultPanelToolbar({
         environmentKey,
     ]);
 
+    // The signature skips pushes whose look did not change, so the parent can hold an
+    // action whose handler closes over an old selection (e.g. Duplicate seeing 1 row of 4).
+    // Pushed onClicks therefore dispatch to the latest action by id.
+    const latestActionsRef = React.useRef(panelActions);
+    latestActionsRef.current = panelActions;
+
     React.useEffect(() => {
         if (!onActionsChange) return;
         const signature = panelActions
@@ -383,7 +389,19 @@ export function useResultPanelToolbar({
             .join('|');
         if (actionsSignatureRef.current === signature) return;
         actionsSignatureRef.current = signature;
-        onActionsChange(panelActions);
+        onActionsChange(
+            panelActions.map(action =>
+                action.onClick
+                    ? {
+                          ...action,
+                          onClick: () =>
+                              latestActionsRef.current
+                                  .find(latest => latest.id === action.id)
+                                  ?.onClick?.(),
+                      }
+                    : action,
+            ),
+        );
     }, [onActionsChange, panelActions]);
 
     return {

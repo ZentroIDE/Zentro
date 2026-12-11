@@ -441,8 +441,14 @@ export function useResultEditing({ tabId, result }: UseResultEditingOptions) {
             const script = generatePendingScript();
             if (!script) return false;
 
+            // Same toast id for the "saving" and the outcome: the second call
+            // replaces the first instead of stacking, so the user sees one
+            // message turn from "Saving…" into the result rather than nothing
+            // happening between the confirm dialog closing and the result toast.
+            const saveToastId = `result-save:${tabId}`;
             try {
                 setIsSavingDraftRows(true);
+                toast.info('Saving changes…', saveToastId);
                 const affected = await ExecuteUpdateSync(script);
                 if (editedCells.size > 0 || deletedRows.size > 0)
                     applyEdits(tabId, editedCells, deletedRows);
@@ -454,10 +460,11 @@ export function useResultEditing({ tabId, result }: UseResultEditingOptions) {
                 resetEditState();
                 toast.success(
                     `Saved successfully (${affected} row${affected !== 1 ? 's' : ''} affected).`,
+                    saveToastId,
                 );
                 return true;
             } catch (error: unknown) {
-                toast.error(`Save failed: ${error}`);
+                toast.error(`Save failed: ${error}`, saveToastId);
                 return false;
             } finally {
                 setIsSavingDraftRows(false);

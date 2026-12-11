@@ -15,7 +15,7 @@ func newClaudeDesktopClient() jsonFileMCPClient {
 	return jsonFileMCPClient{
 		id:            MCPClientClaudeDesktop,
 		removable:     true,
-		createMissing: false,
+		createMissing: true,
 		notFound:      "Claude Desktop was not found on this computer. Open it once, then try again",
 		removed:       "Removed from Claude Desktop.",
 		added: func() string {
@@ -57,6 +57,11 @@ func locateClaudeDesktop() jsonMCPLocate {
 	var found []string
 	for _, path := range candidates {
 		if info, err := os.Stat(path); err == nil && !info.IsDir() {
+			found = append(found, path)
+			continue
+		}
+		// A fresh install has the folder but no config file until a server is added.
+		if info, err := os.Stat(filepath.Dir(path)); err == nil && info.IsDir() {
 			found = append(found, path)
 		}
 	}

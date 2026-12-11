@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import React, { useCallback, useMemo, useState } from 'react';
-import { Button, Spinner } from '../../../components/ui';
-import { CLICKABLE_FOCUS_CLASS } from '../../../components/ui/contract';
+import { Button, Spinner, Tabs, TabsList, TabsTrigger } from '../../../components/ui';
+import { cn } from '../../../lib/cn';
 import { IndexInfoView } from './IndexInfoView';
 import { PrimaryKeyView } from './PrimaryKeyView';
 import { CheckConstraintsView } from './CheckConstraintsView';
@@ -142,44 +142,39 @@ export const KeysView: React.FC<KeysViewProps> = ({
 
     return (
         <div className='flex flex-1 min-h-0 overflow-hidden'>
-            <div
-                role='tablist'
-                aria-orientation='vertical'
-                className='flex w-40 shrink-0 flex-col gap-0.5 overflow-y-auto bg-background/20 p-1.5'
+            <Tabs
+                value={activeTab}
+                onValueChange={value => onActiveTabChange?.(value as KeysPanelId)}
+                orientation='vertical'
+                className='w-40 shrink-0'
             >
-                {TAB_DEFS.map(tab => {
-                    const isTabActive = activeTab === tab.id;
-                    const isDirty = dirtyByTab[tab.id] > 0;
-                    return (
-                        <div
-                            key={tab.id}
-                            role='tab'
-                            aria-selected={isTabActive}
-                            tabIndex={0}
-                            onClick={() => onActiveTabChange?.(tab.id)}
-                            onKeyDown={event => {
-                                if (event.key === 'Enter' || event.key === ' ') {
-                                    event.preventDefault();
-                                    onActiveTabChange?.(tab.id);
-                                }
-                            }}
-                            className={`flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-label font-normal ${CLICKABLE_FOCUS_CLASS} ${
-                                isTabActive
-                                    ? 'ui-interactive-selected font-medium'
-                                    : 'ui-interactive-selectable text-muted-foreground'
-                            }`}
-                        >
-                            <span className='flex-1 truncate text-left'>{tab.label}</span>
-                            {isDirty && (
-                                <span
-                                    className='h-1.5 w-1.5 shrink-0 rounded-full bg-warning'
-                                    title='Unsaved changes'
-                                />
-                            )}
-                        </div>
-                    );
-                })}
-            </div>
+                <TabsList className='flex h-auto w-40 shrink-0 flex-col items-stretch justify-start gap-0.5 overflow-y-auto bg-background/20 p-1.5'>
+                    {TAB_DEFS.map(tab => {
+                        const isTabActive = activeTab === tab.id;
+                        const isDirty = dirtyByTab[tab.id] > 0;
+                        return (
+                            <TabsTrigger
+                                key={tab.id}
+                                value={tab.id}
+                                className={cn(
+                                    'h-auto justify-start gap-2 rounded-md px-2 py-1.5 text-label font-normal',
+                                    isTabActive
+                                        ? 'ui-interactive-selected font-medium'
+                                        : 'ui-interactive-selectable text-muted-foreground',
+                                )}
+                            >
+                                <span className='flex-1 truncate text-left'>{tab.label}</span>
+                                {isDirty && (
+                                    <span
+                                        className='h-1.5 w-1.5 shrink-0 rounded-full bg-warning'
+                                        title='Unsaved changes'
+                                    />
+                                )}
+                            </TabsTrigger>
+                        );
+                    })}
+                </TabsList>
+            </Tabs>
 
             <div className='flex min-w-0 flex-1 flex-col overflow-hidden'>
                 <div className='flex h-9 shrink-0 items-center justify-between px-3'>

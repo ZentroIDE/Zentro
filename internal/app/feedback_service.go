@@ -27,8 +27,12 @@ func feedbackAPIBaseURL() string {
 }
 
 // feedbackPromptAfterLaunches gates the one-time in-app feedback ask behind
-// a handful of sessions, so it never greets a first-time user.
-const feedbackPromptAfterLaunches = 5
+// the second launch: late enough not to greet a first-time user, early enough
+// to reach people who try Zentro once or twice and leave.
+const feedbackPromptAfterLaunches = 2
+
+// feedbackSnoozeLaunches is how many launches "Not now" postpones the prompt.
+const feedbackSnoozeLaunches = 5
 
 // feedbackSubmitPayload is the JSON body posted to POST /api/v1/app/feedback.
 type feedbackSubmitPayload struct {
@@ -75,18 +79,33 @@ func (s *FeedbackService) RecordLaunch() {
 	_ = s.setPrefs(prefs)
 }
 
-// ShouldPrompt reports whether the one-time feedback toast should show this
-// session: enough launches have happened and it has never been shown.
+// ShouldPrompt reports whether the feedback toast should show this session:
+// enough launches have happened, any snooze has run out, and it is not
+// already marked as shown.
 func (s *FeedbackService) ShouldPrompt() bool {
 	prefs := s.getPrefs()
-	return prefs.FeedbackPromptedAt == "" && prefs.LaunchCount >= feedbackPromptAfterLaunches
+	return prefs.FeedbackPromptedAt == "" &&
+		prefs.LaunchCount >= feedbackPromptAfterLaunches &&
+		prefs.LaunchCount >= prefs.FeedbackSnoozedUntilLaunch
 }
 
-// MarkPrompted records that the toast was shown, so ShouldPrompt never
-// returns true again regardless of whether the user submits or dismisses it.
+// MarkPrompted records that the toast was shown, so ShouldPrompt stays false
+// unless the user snoozes it.
 func (s *FeedbackService) MarkPrompted() error {
 	prefs := s.getPrefs()
 	prefs.FeedbackPromptedAt = time.Now().UTC().Format(time.RFC3339)
+	return s.setPrefs(prefs)
+}
+
+// Snooze handles "Not now": the first time it lets the prompt come back after
+// feedbackSnoozeLaunches more launches; a second "Not now" is final.
+func (s *FeedbackService) Snooze() error {
+	prefs := s.getPrefs()
+	if prefs.FeedbackSnoozedUntilLaunch != 0 {
+		return nil
+	}
+	prefs.FeedbackPromptedAt = ""
+	prefs.FeedbackSnoozedUntilLaunch = prefs.LaunchCount + feedbackSnoozeLaunches
 	return s.setPrefs(prefs)
 }
 

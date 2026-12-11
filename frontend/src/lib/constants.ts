@@ -21,8 +21,11 @@ export const STORAGE_KEY = {
     TELEMETRY_EVENTS: 'zentro:telemetry-events',
     TELEMETRY_ANALYTICS_OUTBOX: 'zentro:telemetry-analytics-outbox',
     APP_ZOOM: 'zentro:app-zoom',
+    FOCUS_MODE_OPTIONS: 'zentro:focus-mode-options',
     STATUS_BAR_STATS: 'zentro:status-bar-stats',
     TERMINAL_SETTINGS: 'zentro:terminal-settings',
+    VIM_MODE: 'zentro:vim-mode',
+    ENVIRONMENT_INDICATOR: 'zentro:environment-indicator',
 } as const;
 
 export const DOM_EVENT = {
@@ -48,6 +51,7 @@ export const DOM_EVENT = {
     REFRESH_DATABASE_EXPLORER: 'refresh-database-explorer',
     REFRESH_SOURCE_CONTROL: 'refresh-source-control',
     JUMP_TO_LINE_ACTION: 'jump-to-line-action',
+    TABLE_APPLY_FILTER: 'table-apply-filter',
     SAVE_TAB_ACTION: 'zentro:save-script',
     RENAME_TAB: 'zentro:rename-tab',
     FOCUS_ACTIVE_EDITOR: 'focus-active-editor',
@@ -154,3 +158,9 @@ export const ASSET_TYPE = {
     RESULT_SNAPSHOT: 'result_snapshot',
 } as const;
 export type AssetType = (typeof ASSET_TYPE)[keyof typeof ASSET_TYPE];
+
+/** Rows per fetch request: mirrors the backend's bounds (utils.FetchBatchRows). */
+export const FETCH_BATCH_SIZE = { default: 500, min: 50, max: 2000 } as const;
+
+/** Minutes before an unused connection is closed: mirrors utils.ConnIdleTimeout. */
+export const CONN_IDLE_TIMEOUT_MIN = { default: 30, min: 5, max: 1440 } as const;

@@ -1,9 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import React from 'react';
-import { getCoreRowModel, getSortedRowModel, useReactTable } from '@tanstack/react-table';
+import {
+    getCoreRowModel,
+    getSortedRowModel,
+    useReactTable,
+    type Table,
+} from '@tanstack/react-table';
 
-import { DataTableMeta } from '../types';
+import { DisplayRow } from '../../../lib/dataEditing';
+import { DataColumnMeta, DataTableMeta, VisibleLayout } from '../types';
 
 import { DataTableColumnState, useDataTableColumnState } from './useDataTableColumnState';
 import { useDataTableColumns } from './useDataTableColumns';
@@ -19,7 +25,10 @@ interface UseDataTableBuilderArgs {
     ) => Parameters<typeof useDataTableColumnState>[0];
     buildInteractionsArgs: (
         dataModel: DataTableDataModel,
-    ) => Omit<Parameters<typeof useDataTableInteractions>[0], 'columnOrder' | 'dataColumnById'>;
+    ) => Omit<
+        Parameters<typeof useDataTableInteractions>[0],
+        'columnOrder' | 'dataColumnById' | 'getVisibleLayout'
+    >;
     buildTableColumnsArgs: (
         dataModel: DataTableDataModel,
         interactions: DataTableInteractions,
@@ -34,7 +43,7 @@ interface UseDataTableCompositeArgs {
     dataModelArgs: Parameters<typeof useDataTableDataModel>[0];
     interactionsArgs: Omit<
         Parameters<typeof useDataTableInteractions>[0],
-        'displayRows' | 'displayRowsByKey' | 'rowOrder' | 'columnOrder' | 'dataColumnById'
+        'displayRows' | 'displayRowsByKey' | 'columnOrder' | 'dataColumnById' | 'getVisibleLayout'
     >;
     virtualizationArgs: Omit<Parameters<typeof useDataTableVirtualization>[0], 'tableRowsLength'>;
     tableColumnsArgs: Omit<
@@ -76,6 +85,43 @@ export function useDataTable(args: UseDataTableArgs) {
                   dataTypeByColumn: args.columnStateArgs.dataTypeByColumn,
               },
     );
+    // Interactions are built before `table` exists (the table needs their meta), so they read the
+    // on-screen layout lazily, from event handlers only. Cached per row-model / column identity so
+    // a drag doesn't rebuild an N-row index on every mouseenter.
+    const tableRef = React.useRef<Table<DisplayRow> | null>(null);
+    const layoutCacheRef = React.useRef<{
+        rows: unknown;
+        leafColumns: unknown;
+        columnById: Map<string, DataColumnMeta>;
+        layout: VisibleLayout;
+    } | null>(null);
+    const { dataColumnById } = dataModel;
+    const getVisibleLayout = React.useCallback((): VisibleLayout => {
+        const liveTable = tableRef.current;
+        if (!liveTable) return { rowKeys: [], rowIndexByKey: new Map(), columns: [] };
+        const rows = liveTable.getRowModel().rows;
+        const leafColumns = liveTable.getVisibleLeafColumns();
+        const cached = layoutCacheRef.current;
+        if (
+            cached &&
+            cached.rows === rows &&
+            cached.leafColumns === leafColumns &&
+            cached.columnById === dataColumnById
+        ) {
+            return cached.layout;
+        }
+        const rowKeys = rows.map(row => row.original.key);
+        const layout: VisibleLayout = {
+            rowKeys,
+            rowIndexByKey: new Map(rowKeys.map((key, index) => [key, index])),
+            columns: leafColumns
+                .map(column => dataColumnById.get(column.id))
+                .filter((column): column is DataColumnMeta => column !== undefined),
+        };
+        layoutCacheRef.current = { rows, leafColumns, columnById: dataColumnById, layout };
+        return layout;
+    }, [dataColumnById]);
+
     const interactions = useDataTableInteractions({
         ...(isBuilderArgs(args)
             ? args.buildInteractionsArgs(dataModel)
@@ -83,11 +129,11 @@ export function useDataTable(args: UseDataTableArgs) {
                   ...args.interactionsArgs,
                   displayRows: dataModel.displayRows,
                   displayRowsByKey: dataModel.displayRowsByKey,
-                  rowOrder: dataModel.rowOrder,
               }),
         blurredColumnIndexes,
         columnOrder: columnState.columnOrder,
         dataColumnById: dataModel.dataColumnById,
+        getVisibleLayout,
     });
     const tableColumns = useDataTableColumns(
         isBuilderArgs(args)
@@ -133,6 +179,8 @@ export function useDataTable(args: UseDataTableArgs) {
         enableColumnResizing: true,
         columnResizeMode: 'onChange',
     });
+
+    tableRef.current = table;
 
     // Real widths for the column virtualizer. Sizes only move when the table's
     // own column state moves, so this stays stable across scroll frames.

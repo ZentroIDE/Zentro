@@ -130,7 +130,7 @@ export const ErdEdge: React.FC<EdgeProps> = ({
                         transform: `translate(-50%, -50%) translate(${labelX}px,${labelY}px)`,
                     }}
                     className={cn(
-                        'nodrag nopan absolute z-sticky pointer-events-auto rounded-full border bg-card px-2 py-0.5 text-[10px] shadow-sm',
+                        'nodrag nopan absolute z-sticky pointer-events-auto rounded-full border bg-card px-2 py-0.5 text-label shadow-sm',
                         selected
                             ? 'border-(--interactive-primary) text-foreground'
                             : 'border-(--border-panel) text-muted-foreground',

@@ -54,15 +54,20 @@ func main() {
 	// (tunnel or direct), so the status bar counts real wire traffic.
 	meter := &netmeter.Meter{}
 	dial := meter.Wrap(tunnels.DialProvider())
-	core.Register(pgdriver.New().WithDialProvider(dial))
-	core.Register(msdriver.New().WithDialProvider(dial))
-	core.Register(mydriver.New().WithDialProvider(dial))
+	// Observer — drivers report each new server session so the status bar
+	// shows a handshake while it runs, not "connected".
+	handshakes := zentroapp.NewHandshakeWatcher()
+	onConnect := handshakes.Observer()
+	core.Register(pgdriver.New().WithDialProvider(dial).WithConnectObserver(onConnect))
+	core.Register(msdriver.New().WithDialProvider(dial).WithConnectObserver(onConnect))
+	core.Register(mydriver.New().WithDialProvider(dial).WithConnectObserver(onConnect))
 	core.Register(sqdriver.New())
 
 	// Pattern: Singleton — one App instance for the lifetime of the process.
 	app := zentroapp.NewApp(
 		zentroapp.WithTrafficMeter(meter),
 		zentroapp.WithSSHTunnels(tunnels),
+		zentroapp.WithHandshakeWatcher(handshakes),
 	)
 	if projectID := parseLaunchProjectFlag(os.Args[1:]); projectID != "" {
 		app.SetLaunchProjectID(projectID)

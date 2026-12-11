@@ -6,7 +6,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useBeforeCloseGuard } from './useBeforeCloseGuard';
 import { useEditorStore } from '../../stores/editorStore';
 import { useActivityStore } from '../../stores/activityStore';
+import { useResultStore } from '../../stores/resultStore';
 import type { Job } from '../../platform/app-api/contracts/job';
+import type { TabResult } from '../../stores/result/types';
 
 // Captured 'app:before-close' callback so tests can fire the event manually.
 let capturedHandler: ((...args: unknown[]) => void) | null = null;
@@ -60,6 +62,7 @@ describe('useBeforeCloseGuard', () => {
         mockOff.mockClear();
         mockForceQuit.mockClear();
         useActivityStore.getState().reset();
+        useResultStore.setState({ results: {}, projectResults: {} } as any);
     });
 
     it('registers a listener for app:before-close on mount', () => {
@@ -86,7 +89,7 @@ describe('useBeforeCloseGuard', () => {
 
         capturedHandler?.();
 
-        expect(onConfirm).toHaveBeenCalledTimes(1);
+        expect(onConfirm).toHaveBeenCalledWith({ jobsRunning: true, unsavedEdits: false });
         expect(mockForceQuit).not.toHaveBeenCalled();
     });
 
@@ -98,7 +101,41 @@ describe('useBeforeCloseGuard', () => {
 
         capturedHandler?.();
 
-        expect(onConfirm).toHaveBeenCalledTimes(1);
+        expect(onConfirm).toHaveBeenCalledWith({ jobsRunning: true, unsavedEdits: false });
+        expect(mockForceQuit).not.toHaveBeenCalled();
+    });
+
+    it('calls onRequireConfirm and skips force-quit when a tab has unsaved data edits', () => {
+        seedTabs([{ id: 't1' }]);
+        useResultStore.setState({
+            results: {},
+            projectResults: {
+                __default__: { r1: { pendingDraftRows: [{}] } as unknown as TabResult },
+            },
+        } as any);
+        const onConfirm = vi.fn();
+        renderHook(() => useBeforeCloseGuard(onConfirm));
+
+        capturedHandler?.();
+
+        expect(onConfirm).toHaveBeenCalledWith({ jobsRunning: false, unsavedEdits: true });
+        expect(mockForceQuit).not.toHaveBeenCalled();
+    });
+
+    it('catches unsaved edits left behind in a project that is no longer active', () => {
+        seedTabs([{ id: 't1' }]);
+        useResultStore.setState({
+            results: {},
+            projectResults: {
+                'some-other-project': { r1: { pendingDeletions: new Set([0]) } as TabResult },
+            },
+        } as any);
+        const onConfirm = vi.fn();
+        renderHook(() => useBeforeCloseGuard(onConfirm));
+
+        capturedHandler?.();
+
+        expect(onConfirm).toHaveBeenCalledWith({ jobsRunning: false, unsavedEdits: true });
         expect(mockForceQuit).not.toHaveBeenCalled();
     });
 

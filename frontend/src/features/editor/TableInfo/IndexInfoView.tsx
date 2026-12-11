@@ -614,7 +614,7 @@ export const IndexInfoView: React.FC<IndexInfoViewProps> = ({
                                                 >
                                                     <span className='truncate'>
                                                         {row.current.Name || (
-                                                            <span className='italic text-muted-foreground/50'>
+                                                            <span className='italic text-text-muted'>
                                                                 untitled
                                                             </span>
                                                         )}
@@ -662,7 +662,7 @@ export const IndexInfoView: React.FC<IndexInfoViewProps> = ({
                                                     {row.current.Columns.length > 0 ? (
                                                         row.current.Columns.join(', ')
                                                     ) : (
-                                                        <span className='italic text-muted-foreground/40'>
+                                                        <span className='italic text-text-muted'>
                                                             no columns
                                                         </span>
                                                     )}

@@ -27,6 +27,13 @@ import {
     type ReferencingViewContext,
 } from './resultPanel/useResultPanelDeleteRelationships';
 import { useResultPanelSaveFlow } from './resultPanel/useResultPanelSaveFlow';
+import {
+    ForeignKeyLinksContext,
+    useForeignKeyNavigation,
+    type ForeignKeyLinks,
+} from '../../components/data-table';
+import { describeForeignKey } from '../../lib/relationships/fkNavigation';
+import { useResultPanelCalculationSync } from './resultPanel/useResultPanelCalculationSync';
 import { useResultPanelRowDetailSync } from './resultPanel/useResultPanelRowDetailSync';
 import { useResultPanelEnvironment } from './resultPanel/useResultPanelEnvironment';
 import { useResultPanelToolbarState } from './resultPanel/useResultPanelToolbarState';
@@ -340,6 +347,57 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
         setDraftRows,
     });
 
+    // Only a single-table result: in a join the column names no longer say which table owns them.
+    const { foreignKeys, openReferencedRow } = useForeignKeyNavigation(
+        result?.tableName ? qualifiedTableName : undefined,
+    );
+    const foreignKeyJumpRef = React.useRef({
+        result,
+        displayRowsByKey,
+        getPersistedRowValues,
+        columnDefsByName,
+        openReferencedRow,
+    });
+    foreignKeyJumpRef.current = {
+        result,
+        displayRowsByKey,
+        getPersistedRowValues,
+        columnDefsByName,
+        openReferencedRow,
+    };
+    // Rebuilt only when the keys change, so the cells keep a stable context while rows stream in.
+    const foreignKeyLinks = React.useMemo<ForeignKeyLinks>(
+        () => ({
+            labels: new Map(
+                Array.from(foreignKeys, ([column, key]) => [column, describeForeignKey(key) ?? '']),
+            ),
+            navigate: (rowKey, column) => {
+                const jump = foreignKeyJumpRef.current;
+                const row = jump.displayRowsByKey.get(rowKey);
+                if (!jump.result || !row) return;
+                jump.openReferencedRow(column, {
+                    columns: jump.result.columns,
+                    row:
+                        row.kind === 'persisted'
+                            ? jump.getPersistedRowValues(row.persistedIndex as number)
+                            : row.values,
+                    columnDefs: jump.result.columns.map(name => jump.columnDefsByName.get(name)),
+                });
+            },
+        }),
+        [foreignKeys],
+    );
+
+    useResultPanelCalculationSync({
+        result,
+        showRightSidebar,
+        selectedCells,
+        selectedRowKeys,
+        displayRowsByKey,
+        getPersistedRowValues,
+        columnDefsByName,
+    });
+
     useResultPanelCommands({
         tabId,
         result,
@@ -590,5 +648,9 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
         pinnedConnection,
     });
 
-    return <ResultPanelContent {...contentProps} />;
+    return (
+        <ForeignKeyLinksContext.Provider value={foreignKeyLinks}>
+            <ResultPanelContent {...contentProps} />
+        </ForeignKeyLinksContext.Provider>
+    );
 };

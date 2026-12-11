@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Plus, RotateCcw, Server, SquareTerminal, X } from 'lucide-react';
+import { Plus, RotateCcw, Server, SquareTerminal } from 'lucide-react';
 import '@xterm/xterm/css/xterm.css';
 import {
     Button,
@@ -11,12 +11,10 @@ import {
     DropdownMenuLabel,
     DropdownMenuSeparator,
     DropdownMenuTrigger,
+    TabStrip,
+    TabStripItem,
+    TabStripItems,
 } from '../../components/ui';
-import {
-    TAB_STRIP_BAR_CLASS,
-    TAB_STRIP_ITEM_ACTIVE_CLASS,
-    TAB_STRIP_ITEM_CLASS,
-} from '../../components/ui/contract';
 import { useSmoothWheelScroll } from '../../hooks/useSmoothWheelScroll';
 import { cn } from '../../lib/cn';
 import { getErrorMessage } from '../../lib/errors';
@@ -109,38 +107,26 @@ export const TerminalPanel: React.FC = () => {
 
     return (
         <div className='flex h-full min-h-0 flex-col bg-background'>
-            <div className={TAB_STRIP_BAR_CLASS}>
-                <div
+            <TabStrip>
+                <TabStripItems
                     ref={tabsScrollRef}
-                    role='tablist'
                     aria-label='Terminal sessions'
-                    className='flex h-full min-w-0 flex-1 items-stretch gap-1 overflow-x-auto ui-scrollbar-hover transition-opacity p-1'
+                    className='min-w-0'
                 >
                     {tabs.map(tab => (
-                        <div
+                        <TabStripItem
                             key={tab.id}
-                            role='tab'
-                            tabIndex={0}
-                            aria-selected={tab.id === activeId}
-                            onClick={() => setActive(tab.id)}
-                            onKeyDown={event => {
-                                if (event.target !== event.currentTarget) return;
-                                if (event.key === 'Enter' || event.key === ' ') {
-                                    event.preventDefault();
-                                    setActive(tab.id);
-                                }
-                            }}
-                            className={cn(
-                                TAB_STRIP_ITEM_CLASS,
-                                'rounded-md h-7',
-                                tab.id === activeId && TAB_STRIP_ITEM_ACTIVE_CLASS,
-                            )}
+                            tabId={tab.id}
+                            active={tab.id === activeId}
+                            onActivate={() => setActive(tab.id)}
+                            onClose={() => closeTerminal(tab.id)}
+                            closeLabel={`Close ${tab.title}`}
                             title={tab.exited ? `${tab.title} (exited)` : tab.title}
                         >
                             <span
                                 className={cn(
                                     'flex h-full max-w-40 items-center gap-1 truncate',
-                                    tab.exited && 'opacity-60',
+                                    tab.exited && 'text-muted-foreground',
                                 )}
                             >
                                 {tab.kind === 'ssh' ? (
@@ -151,23 +137,9 @@ export const TerminalPanel: React.FC = () => {
                                 {tab.kind === 'ssh' && <span className='sr-only'>SSH · </span>}
                                 {tab.title}
                             </span>
-                            <Button
-                                type='button'
-                                variant='ghost'
-                                size='micro'
-                                className='h-5 w-5 p-0 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100'
-                                aria-label={`Close ${tab.title}`}
-                                title='Close terminal'
-                                onClick={event => {
-                                    event.stopPropagation();
-                                    closeTerminal(tab.id);
-                                }}
-                            >
-                                <X size={10} />
-                            </Button>
-                        </div>
+                        </TabStripItem>
                     ))}
-                </div>
+                </TabStripItems>
                 <div className='flex h-full shrink-0 gap-1 py-1 pr-1'>
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
@@ -205,7 +177,7 @@ export const TerminalPanel: React.FC = () => {
                         </DropdownMenuContent>
                     </DropdownMenu>
                 </div>
-            </div>
+            </TabStrip>
 
             {error && (
                 <div

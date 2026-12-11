@@ -66,7 +66,7 @@ func dataModeChat(t *testing.T, env string, decision bool) (*AIService, *approva
 	server := rowReadingModel(t, env, bodies)
 	t.Cleanup(server.Close)
 	svc := readDataFixture(t)
-	if _, err := svc.SetSettings(ProjectAISettings{Enabled: true, BaseURL: server.URL + "/v1", Model: "local", AllowReadData: true, DataMode: true}); err != nil {
+	if _, err := svc.SetSettings(ProjectAISettings{Enabled: true, BaseURL: server.URL + "/v1", Model: "local", AllowReadData: true, DataMode: true, AllowProductionData: true}); err != nil {
 		t.Fatal(err)
 	}
 	emitter := &approvalEmitter{svc: svc, decision: decision}

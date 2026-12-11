@@ -12,6 +12,7 @@ import (
 
 	"zentro/internal/constant"
 	"zentro/internal/core"
+	dbpkg "zentro/internal/db"
 	"zentro/internal/driver"
 	"zentro/internal/models"
 	"zentro/internal/utils"
@@ -96,7 +97,7 @@ func fetchSchemaSnapshot(conn *models.ConnectionProfile, profileName, dbName, sc
 		return models.SchemaSnapshot{}, fmt.Errorf("driver %q not found", conn.Driver)
 	}
 
-	db, err := drv.Open(conn)
+	db, err := dbpkg.OpenConnection(conn)
 	if err != nil {
 		return models.SchemaSnapshot{}, fmt.Errorf("open connection: %w", err)
 	}

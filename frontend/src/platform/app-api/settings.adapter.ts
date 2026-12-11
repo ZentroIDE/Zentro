@@ -15,6 +15,7 @@ import {
     ExportProfilePackage,
     ShouldPromptForFeedback,
     MarkFeedbackPrompted,
+    SnoozeFeedbackPrompt,
     SubmitFeedback,
 } from '../../../wailsjs/go/app/App';
 
@@ -33,5 +34,6 @@ export const settingsAdapter = {
     ExportProfilePackage,
     ShouldPromptForFeedback,
     MarkFeedbackPrompted,
+    SnoozeFeedbackPrompt,
     SubmitFeedback,
 };

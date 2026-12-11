@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-import { ENVIRONMENT_STRICTNESS, SAFETY_LEVEL } from '../lib/constants';
+import {
+    CONN_IDLE_TIMEOUT_MIN,
+    ENVIRONMENT_STRICTNESS,
+    FETCH_BATCH_SIZE,
+    SAFETY_LEVEL,
+} from '../lib/constants';
 import { create } from 'zustand';
 import { getApiGateway } from '../platform/apiGatewayRuntime';
 import { unwrapOrThrow } from '../shared/kernel';
@@ -196,11 +201,15 @@ interface SettingsState {
     toastPlacement: ToastPlacement;
     connectTimeout: number;
     queryTimeout: number;
+    /** Rows the backend loads per request, on the first page and on every further fetch. */
+    fetchBatchSize: number;
+    /** Minutes an open connection may go unused before it is closed. */
+    connIdleTimeoutMin: number;
     viewMode: boolean;
-    riskHighlight: boolean;
     minimap: boolean;
     /** Show diagnostics as text at the end of the affected line. */
     errorLens: boolean;
+    /** Run a COUNT(*) after a result's first page to show its total. */
     /** Options the backend SQL formatter reads on every Format Query. */
     sqlFormat: SqlFormatSettings;
     /** Per-appearance SQL token colour overrides; empty means "follow the theme". */
@@ -239,8 +248,9 @@ export const useSettingsStore = create<SettingsState>(set => ({
     toastPlacement: 'bottom-left',
     connectTimeout: 10,
     queryTimeout: 60,
+    fetchBatchSize: FETCH_BATCH_SIZE.default,
+    connIdleTimeoutMin: CONN_IDLE_TIMEOUT_MIN.default,
     viewMode: false,
-    riskHighlight: true,
     minimap: false,
     errorLens: true,
     sqlFormat: DEFAULT_SQL_FORMAT,
@@ -284,8 +294,19 @@ export const useSettingsStore = create<SettingsState>(set => ({
                 toastPlacement: normalizeToastPlacement(prefs.toast_placement),
                 connectTimeout: clampNumber(prefs.connect_timeout, 10, 5, 300),
                 queryTimeout: clampNumber(prefs.query_timeout, 60, 5, 100000),
+                fetchBatchSize: clampNumber(
+                    prefs.fetch_batch_size,
+                    FETCH_BATCH_SIZE.default,
+                    FETCH_BATCH_SIZE.min,
+                    FETCH_BATCH_SIZE.max,
+                ),
+                connIdleTimeoutMin: clampNumber(
+                    prefs.conn_idle_timeout_min,
+                    CONN_IDLE_TIMEOUT_MIN.default,
+                    CONN_IDLE_TIMEOUT_MIN.min,
+                    CONN_IDLE_TIMEOUT_MIN.max,
+                ),
                 viewMode: prefs.view_mode === true,
-                riskHighlight: prefs.risk_highlight !== false,
                 minimap: prefs.minimap === true,
                 // Unset (older config) means on.
                 errorLens: prefs.error_lens !== false,
@@ -341,6 +362,20 @@ export const useSettingsStore = create<SettingsState>(set => ({
                     5,
                     100000,
                 ),
+                fetch_batch_size: clampNumber(
+                    prefs.fetch_batch_size ?? current.fetch_batch_size ?? state.fetchBatchSize,
+                    state.fetchBatchSize,
+                    FETCH_BATCH_SIZE.min,
+                    FETCH_BATCH_SIZE.max,
+                ),
+                conn_idle_timeout_min: clampNumber(
+                    prefs.conn_idle_timeout_min ??
+                        current.conn_idle_timeout_min ??
+                        state.connIdleTimeoutMin,
+                    state.connIdleTimeoutMin,
+                    CONN_IDLE_TIMEOUT_MIN.min,
+                    CONN_IDLE_TIMEOUT_MIN.max,
+                ),
                 connect_timeout: clampNumber(
                     prefs.connect_timeout ?? current.connect_timeout ?? state.connectTimeout,
                     state.connectTimeout,
@@ -349,12 +384,6 @@ export const useSettingsStore = create<SettingsState>(set => ({
                 ),
                 schema_timeout: prefs.schema_timeout ?? current.schema_timeout,
                 view_mode: prefs.view_mode ?? current.view_mode ?? state.viewMode,
-                risk_highlight:
-                    prefs.risk_highlight !== undefined
-                        ? prefs.risk_highlight
-                        : current.risk_highlight !== undefined
-                          ? current.risk_highlight
-                          : state.riskHighlight,
                 minimap:
                     prefs.minimap !== undefined
                         ? prefs.minimap
@@ -434,8 +463,9 @@ export const useSettingsStore = create<SettingsState>(set => ({
                 toastPlacement: merged.toast_placement as ToastPlacement,
                 connectTimeout: merged.connect_timeout,
                 queryTimeout: merged.query_timeout,
+                fetchBatchSize: merged.fetch_batch_size,
+                connIdleTimeoutMin: merged.conn_idle_timeout_min ?? state.connIdleTimeoutMin,
                 viewMode: merged.view_mode === true,
-                riskHighlight: merged.risk_highlight !== false,
                 minimap: merged.minimap === true,
                 errorLens: merged.error_lens !== false,
                 sqlFormat: normalizeSqlFormat(merged.sql_format),

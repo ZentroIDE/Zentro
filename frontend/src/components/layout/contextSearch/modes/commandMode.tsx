@@ -4,12 +4,7 @@ import React from 'react';
 
 import { buildCommands, type CommandCategory, type CommandItem } from '../../../../lib/commands';
 import { useEditorStore } from '../../../../stores/editorStore';
-import {
-    CommandEmpty,
-    CommandGroup,
-    CommandItem as CommandItemRow,
-    CommandShortcut,
-} from '../../../ui';
+import { CommandEmpty, CommandGroup, CommandShortcut, PaletteItem } from '../../../ui';
 import type { SearchModeDescriptor, SearchModeResultsProps } from './types';
 
 const CATEGORY_ORDER: CommandCategory[] = ['Editor', 'View', 'Layout', 'Connection', 'App'];
@@ -100,29 +95,29 @@ const CommandResults: React.FC<SearchModeResultsProps> = ({ query, onClose }) =>
             {openTabMatches.length > 0 && (
                 <CommandGroup heading='Open Tabs'>
                     {openTabMatches.map(({ group, tab }) => (
-                        <CommandItemRow
+                        <PaletteItem
                             key={`tab:${tab.id}`}
                             value={`open tab ${tab.name}`}
                             onSelect={() => handleOpenTab(group.id, tab.id)}
-                        >
-                            <span>{tab.name}</span>
-                        </CommandItemRow>
+                            label={tab.name}
+                        />
                     ))}
                 </CommandGroup>
             )}
             {commandGroups.map(group => (
-                <CommandGroup key={group.category} heading={group.category}>
+                <CommandGroup className='text-center' key={group.category} heading={group.category}>
                     {group.commands.map(command => (
-                        <CommandItemRow
+                        <PaletteItem
                             key={command.id}
                             value={`${command.label} ${command.category} ${command.keybinding || ''}`}
                             onSelect={() => handleSelect(command.action)}
-                        >
-                            <span>{command.label}</span>
-                            {command.keybinding ? (
-                                <CommandShortcut>{command.keybinding}</CommandShortcut>
-                            ) : null}
-                        </CommandItemRow>
+                            label={command.label}
+                            meta={
+                                command.keybinding ? (
+                                    <CommandShortcut>{command.keybinding}</CommandShortcut>
+                                ) : undefined
+                            }
+                        />
                     ))}
                 </CommandGroup>
             ))}

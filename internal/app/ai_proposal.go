@@ -57,10 +57,12 @@ type AIProposalAnalysis struct {
 // AIChangeProposal is one pending or decided write. It is stored as one JSON
 // file per id, mode 0600, next to the chat sessions of the project.
 type AIChangeProposal struct {
-	ID                   string                `json:"id"`
-	State                string                `json:"state"`
-	Title                string                `json:"title"`
-	Rationale            string                `json:"rationale"`
+	ID        string `json:"id"`
+	State     string `json:"state"`
+	Title     string `json:"title"`
+	Rationale string `json:"rationale"`
+	// Source names the agent that proposed it ("claude-code 2.1"); empty for the in-app chat.
+	Source               string                `json:"source,omitempty"`
 	Env                  string                `json:"env"`
 	SQL                  string                `json:"sql"`
 	SQLNormalized        string                `json:"sqlNormalized"`
@@ -201,7 +203,7 @@ func (p *aiProposalStore) expireIfNeededLocked(projectID string, prop AIChangePr
 	}
 	if now.After(exp) {
 		prop.State = aiProposalExpired
-		prop.DecidedAt = now.UTC().Format(time.RFC3339)
+		prop.DecidedAt = exp.UTC().Format(time.RFC3339)
 		_ = p.saveLocked(projectID, prop)
 	}
 	return prop, nil

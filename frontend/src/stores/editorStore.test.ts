@@ -49,6 +49,47 @@ describe('editorStore', () => {
         expect(state.groups[0].activeTabId).toBe('tab-1');
     });
 
+    describe('pinned environment identity', () => {
+        const pin = (environmentKey: string) => ({
+            connectionID: 'conn-1',
+            dbName: 'app',
+            driver: 'postgres',
+            environmentKey,
+        });
+        const tableTab = (environmentKey: string) => ({
+            type: TAB_TYPE.TABLE,
+            content: 'public.users',
+            connection: pin(environmentKey),
+        });
+
+        it('reuses a table tab pinned to the same environment', () => {
+            const first = useEditorStore.getState().addTab(tableTab('sta'));
+            const second = useEditorStore.getState().addTab(tableTab('sta'));
+            expect(second).toBe(first);
+            expect(useEditorStore.getState().groups[0].tabs).toHaveLength(1);
+        });
+
+        it('opens a new table tab when the same table is pinned to another environment', () => {
+            const staging = useEditorStore.getState().addTab(tableTab('sta'));
+            const production = useEditorStore.getState().addTab(tableTab('pro'));
+            const tabs = useEditorStore.getState().groups[0].tabs;
+            expect(production).not.toBe(staging);
+            expect(tabs.map(tab => tab.connection?.environmentKey)).toEqual(['sta', 'pro']);
+        });
+
+        it('opens a new catalog tab when the same object is pinned to another environment', () => {
+            const catalogTab = (environmentKey: string) => ({
+                type: TAB_TYPE.CATALOG,
+                catalog: { catalogPath: 'public.v_users', objectKind: 'view' },
+                connection: pin(environmentKey),
+            });
+            const staging = useEditorStore.getState().addTab(catalogTab('sta') as any);
+            const production = useEditorStore.getState().addTab(catalogTab('pro') as any);
+            expect(production).not.toBe(staging);
+            expect(useEditorStore.getState().groups[0].tabs).toHaveLength(2);
+        });
+    });
+
     describe('without a project', () => {
         beforeEach(() => {
             useProjectStore.setState({ activeProject: null, hasBootstrapped: true } as any);

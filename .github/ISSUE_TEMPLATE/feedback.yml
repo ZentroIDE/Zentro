@@ -1,0 +1,59 @@
+name: General Feedback
+description: Share a UX pain point, rough edge, or general impression — not a bug or a specific feature ask.
+title: "[Feedback]: "
+labels: ["feedback"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What's on your mind?
+      description: Rough edges, confusing flows, things that felt slow or unclear — anything helps.
+    validations:
+      required: true
+
+  - type: markdown
+    attributes:
+      value: |
+        ---
+        ### Diagnostic info
+        Auto-filled when reported from Zentro's Settings → Feedback screen.
+
+  - type: input
+    id: app-version
+    attributes:
+      label: App Version
+      placeholder: v0.3.0
+    validations:
+      required: false
+
+  - type: input
+    id: build-commit
+    attributes:
+      label: Build Commit
+      placeholder: a1b2c3d
+    validations:
+      required: false
+
+  - type: input
+    id: build-type
+    attributes:
+      label: Build Type
+      placeholder: production / dev
+    validations:
+      required: false
+
+  - type: input
+    id: os-info
+    attributes:
+      label: OS
+      placeholder: windows amd64
+    validations:
+      required: false
+
+  - type: input
+    id: environment
+    attributes:
+      label: Connection Environment
+      placeholder: Local / Staging / Production
+    validations:
+      required: false

@@ -10,7 +10,6 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
-	"time"
 
 	mssql "github.com/microsoft/go-mssqldb"
 	"github.com/microsoft/go-mssqldb/msdsn"
@@ -23,7 +22,8 @@ import (
 
 // MSSQLDriver is the Adapter for Microsoft SQL Server.
 type MSSQLDriver struct {
-	dial driver.DialProvider
+	dial      driver.DialProvider
+	onConnect driver.ConnectObserver
 }
 
 // New returns a new MSSQLDriver as a concrete value.
@@ -35,6 +35,13 @@ func New() *MSSQLDriver {
 // provider hands out (SSH tunnel, traffic metering); nil keeps direct dialing.
 func (d *MSSQLDriver) WithDialProvider(dp driver.DialProvider) *MSSQLDriver {
 	d.dial = dp
+	return d
+}
+
+// WithConnectObserver reports every new server session this driver opens
+// (status bar "Connecting" while a handshake runs); nil watches nothing.
+func (d *MSSQLDriver) WithConnectObserver(obs driver.ConnectObserver) *MSSQLDriver {
+	d.onConnect = obs
 	return d
 }
 
@@ -89,11 +96,7 @@ func (d *MSSQLDriver) Open(p *models.ConnectionProfile) (*sql.DB, error) {
 	if dial := d.dial.DialerFor(p); dial != nil {
 		connector.Dialer = hostDialer{DialFunc: dial, host: p.Host}
 	}
-	db := sql.OpenDB(connector)
-	db.SetMaxOpenConns(2)
-	db.SetMaxIdleConns(1)
-	db.SetConnMaxLifetime(5 * time.Minute)
-	db.SetConnMaxIdleTime(2 * time.Minute)
+	db := sql.OpenDB(d.onConnect.Watch(connector, p))
 	return db, nil
 }
 

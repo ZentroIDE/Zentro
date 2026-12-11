@@ -9,18 +9,17 @@ import { ForceQuitConfirm } from '../components/layout/ForceQuitConfirm';
 import { ProjectHub } from '../components/layout/ProjectHub';
 import { ProjectWelcome } from '../components/layout/project/ProjectWelcome';
 import { useEditorStore } from '../stores/editorStore';
+import { useFocusChrome } from '../stores/focusModeStore';
 import { StatusBar } from '../components/layout/StatusBar';
 import { Toolbar } from '../components/layout/Toolbar';
 import { Sidebar } from '../components/layout/Sidebar';
 import { SecondarySidebar } from '../components/sidebar/SecondarySidebar';
 import { Button } from '../components/ui';
-import {
-    DOM_EVENT,
-    ENVIRONMENT_KEY,
-    type ContextSearchIntent,
-    type ProjectHubLaunchIntent,
-} from '../lib/constants';
+import { DOM_EVENT, type ContextSearchIntent, type ProjectHubLaunchIntent } from '../lib/constants';
 import { emitCommand } from '../lib/commandBus';
+import { EnvironmentIndicator } from '../components/layout/EnvironmentIndicator';
+import type { CloseGuardReason } from '../features/app-runtime/useBeforeCloseGuard';
+import { FeedbackPrompt } from '../features/app-runtime/FeedbackPrompt';
 
 // Sidebar size bounds — mirror MIN/MAX_WIDTH_BY_SIDE in sidebarUiStore so the
 // Allotment sash and the persisted-width clamp agree.
@@ -30,6 +29,7 @@ const SIDEBAR_MAX = { primary: 800, secondary: 1000 } as const;
 interface AppShellProps {
     canUseProductionOverlay: boolean;
     contextSearchIntent: ContextSearchIntent | null;
+    forceQuitReason: CloseGuardReason;
     hasActiveProject: boolean;
     /** Already decided by `useNoConnectionNotice`: the project has finished
      *  loading and the connection state has settled on there being none.
@@ -58,6 +58,7 @@ interface AppShellProps {
 export function AppShell({
     canUseProductionOverlay,
     contextSearchIntent,
+    forceQuitReason,
     hasActiveProject,
     showNoConnectionNotice,
     projectHubLaunchIntent,
@@ -78,15 +79,14 @@ export function AppShell({
     sidebarWidth,
     onConfirmForceQuit,
 }: AppShellProps) {
+    const { hideStatusBar } = useFocusChrome();
     // App-level tabs (settings, shortcuts) can still be open without a project,
     // so Welcome only replaces the editor while there is nothing else to show.
     const hasOpenTabs = useEditorStore(state => state.groups.some(group => group.tabs.length > 0));
     const showWelcome = !hasActiveProject && !hasOpenTabs;
 
     return (
-        <div
-            className={`flex flex-col h-full w-full ${canUseProductionOverlay && resolvedEnvironmentKey === ENVIRONMENT_KEY.PRODUCTION ? 'ring-4 ring-destructive/70 ring-inset p-1' : ''}`}
-        >
+        <div className='relative flex flex-col h-full w-full'>
             <CsvImportDialog />
             {contextSearchIntent && (
                 <ContextSearchDialog
@@ -111,6 +111,7 @@ export function AppShell({
             )}
             <ForceQuitConfirm
                 open={showForceQuitConfirm}
+                reason={forceQuitReason}
                 onCancel={() => setShowForceQuitConfirm(false)}
                 onConfirm={onConfirmForceQuit}
             />
@@ -122,7 +123,7 @@ export function AppShell({
                         <Button
                             type='button'
                             variant='link'
-                            size='sm'
+                            size='default'
                             onClick={() => emitCommand(DOM_EVENT.OPEN_ENVIRONMENT_SWITCHER)}
                             className='border-none! h-auto px-0 py-0 text-accent font-semibold'
                         >
@@ -173,7 +174,14 @@ export function AppShell({
                     </Allotment.Pane>
                 </Allotment>
             </div>
-            <StatusBar />
+            {/* Hidden, not unmounted: the bar keeps collecting notifications and stats. */}
+            <div className={hideStatusBar ? 'hidden' : 'contents'}>
+                <StatusBar />
+            </div>
+            <FeedbackPrompt />
+            {canUseProductionOverlay && (
+                <EnvironmentIndicator environmentKey={resolvedEnvironmentKey} />
+            )}
         </div>
     );
 }

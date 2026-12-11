@@ -53,6 +53,10 @@ export function createQueryRestAdapter(client: RestHttpClient): QueryAdapter {
             client.call<void>('/query/fetch-more-rows', { tabId, offset }),
         fetchRowRange: (tabId: string, offset: number, count: number) =>
             client.call<void>('/query/fetch-row-range', { tabId, offset, count }),
+        countQueryRows: (tabId: string, profileName: string, dbName: string) =>
+            client.call<void>('/query/count-rows', { tabId, profileName, dbName }),
+        cancelCountRows: (tabId: string) =>
+            client.call<void>('/query/cancel-count-rows', { tabId }),
         executePinnedQuery: (tabId: string, query: string, profileName: string, dbName: string) =>
             client.call<void>('/query/execute-pinned', { tabId, query, profileName, dbName }),
         fetchPinnedMoreRows: (tabId: string, offset: number, profileName: string, dbName: string) =>

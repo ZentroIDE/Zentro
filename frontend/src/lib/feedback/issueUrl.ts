@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-export const REPO_ISSUE_URL = 'https://github.com/ZentroIDE/zentro-window-issue-tracker/issues/new';
+export const REPO_ISSUE_URL = 'https://github.com/ZentroIDE/Zentro/issues/new';
 
 export interface IssueUrlParams {
     template: string;

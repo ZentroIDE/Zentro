@@ -21,6 +21,7 @@ import { useLayoutStore } from '../../stores/layoutStore';
 import { useProjectStore } from '../../stores/projectStore';
 import { useEnvironmentStore } from '../../stores/environmentStore';
 import { useShortcutStore } from '../../stores/shortcutStore';
+import { useFocusChrome } from '../../stores/focusModeStore';
 import { useSchemaStore, type SchemaNode } from '../../stores/schemaStore';
 import { WindowMinimise, WindowToggleMaximise, Quit } from '../../../wailsjs/runtime/runtime';
 
@@ -62,12 +63,13 @@ import { FEATURE } from '../../lib/license/entitlementMatrix';
 import { reportFeatureUsage } from '../../lib/license/featureUsage';
 import { useFeatureGate } from '../../lib/license/useFeatureGate';
 import { useSecurityStore } from '../../stores/securityStore';
-import { resolvePreferredSchemaName } from './schemaContext';
+import { resolvePreferredSchemaName } from '../../lib/schemaContext';
 
 const EMPTY_SCHEMA_TREE: SchemaNode[] = [];
 
 export const Toolbar: React.FC = () => {
     const platform = usePlatform();
+    const { hideToolbarLeft, hideToolbarRight } = useFocusChrome();
     const { activeProfile, connectionStatus, isConnected } = useConnectionStore();
     const { toast } = useToast();
     const activeProject = useProjectStore(s => s.activeProject);
@@ -345,92 +347,105 @@ export const Toolbar: React.FC = () => {
                         onOpenTipOfTheDay={() => setTipOfTheDayOpen(true)}
                         onOpenUpdateModal={setUpdateModalOpen}
                     />
-                    {isNightly && (
-                        <Badge variant='warning' title='This is a nightly build'>
-                            Nightly
-                        </Badge>
+                    {!hideToolbarLeft && (
+                        <>
+                            {isNightly && (
+                                <Badge variant='warning' title='This is a nightly build'>
+                                    Nightly
+                                </Badge>
+                            )}
+                            <Button
+                                variant='ghost'
+                                size='icon'
+                                title={
+                                    viewMode
+                                        ? 'View Mode ON (Click to disable)'
+                                        : 'Enable View Mode (Read-only)'
+                                }
+                                aria-pressed={viewMode}
+                                className={cn('relative', viewMode && 'text-warning')}
+                                onClick={() => {
+                                    void handleToggleViewMode();
+                                }}
+                            >
+                                {viewMode ? (
+                                    <Eye size={14} className='glow-warning' />
+                                ) : (
+                                    <Lock size={14} />
+                                )}
+                                {viewMode && (
+                                    <span className='absolute top-1 right-1 h-1.5 w-1.5 rounded-sm bg-warning animate-pulse' />
+                                )}
+                            </Button>
+                            <Button
+                                variant='ghost'
+                                size='icon'
+                                title='Reload Connection'
+                                onClick={() => {
+                                    void handleReconnect();
+                                }}
+                                disabled={!canReconnect}
+                            >
+                                <RefreshCw
+                                    size={14}
+                                    className={cn(isConnecting && 'animate-spin')}
+                                />
+                            </Button>
+                            <Button
+                                variant='ghost'
+                                size='icon'
+                                title='View Scripts'
+                                onClick={() =>
+                                    emitCommand(DOM_EVENT.OPEN_CONTEXT_SEARCH, {
+                                        initialQuery: '# ',
+                                    })
+                                }
+                            >
+                                <BookText size={14} />
+                            </Button>
+                            {canUseAppLock && appLockEnabled && appLockConfigured && (
+                                <Button
+                                    variant='ghost'
+                                    size='icon'
+                                    title={`Lock App (${resolveShortcutBinding(SECURITY_COMMAND.LOCK_APP)})`}
+                                    disabled={appLocked}
+                                    onClick={() => {
+                                        reportFeatureUsage(gate.isTrial, FEATURE.SECURITY_APP_LOCK);
+                                        void lockApp();
+                                    }}
+                                >
+                                    <LockKeyhole size={14} />
+                                </Button>
+                            )}
+                            {hasGitRepo && (
+                                <Button
+                                    variant='ghost'
+                                    size='default'
+                                    className='text-label'
+                                    title='Switch or create branch'
+                                    onClick={() =>
+                                        emitCommand(DOM_EVENT.OPEN_CONTEXT_SEARCH, {
+                                            initialQuery: '@git ',
+                                        })
+                                    }
+                                >
+                                    <GitBranch size={14} />
+                                    <span className='max-w-30 truncate'>
+                                        {gitBranchLoading ? 'loading...' : gitBranch || '-'}
+                                    </span>
+                                </Button>
+                            )}
+                            {isDebugMode && (
+                                <span
+                                    title='Visible only while the app is running in development mode.'
+                                    className='debug-mode-badge inline-flex h-6 shrink-0 items-center justify-center rounded-md px-2 text-label font-semibold tracking-[0.02em] leading-none'
+                                >
+                                    Debug Mode
+                                </span>
+                            )}
+                            <ToolbarSlot slot='toolbar-left' />
+                        </>
                     )}
-                    <Button
-                        variant='ghost'
-                        size='icon'
-                        title={
-                            viewMode
-                                ? 'View Mode ON (Click to disable)'
-                                : 'Enable View Mode (Read-only)'
-                        }
-                        aria-pressed={viewMode}
-                        className={cn('relative', viewMode && 'text-warning')}
-                        onClick={() => {
-                            void handleToggleViewMode();
-                        }}
-                    >
-                        {viewMode ? <Eye size={14} className='glow-warning' /> : <Lock size={14} />}
-                        {viewMode && (
-                            <span className='absolute top-1 right-1 h-1.5 w-1.5 rounded-sm bg-warning animate-pulse' />
-                        )}
-                    </Button>
-                    <Button
-                        variant='ghost'
-                        size='icon'
-                        title='Reload Connection'
-                        onClick={() => {
-                            void handleReconnect();
-                        }}
-                        disabled={!canReconnect}
-                    >
-                        <RefreshCw size={14} className={cn(isConnecting && 'animate-spin')} />
-                    </Button>
-                    <Button
-                        variant='ghost'
-                        size='icon'
-                        title='View Scripts'
-                        onClick={() =>
-                            emitCommand(DOM_EVENT.OPEN_CONTEXT_SEARCH, { initialQuery: '# ' })
-                        }
-                    >
-                        <BookText size={14} />
-                    </Button>
-                    {canUseAppLock && appLockEnabled && appLockConfigured && (
-                        <Button
-                            variant='ghost'
-                            size='icon'
-                            title={`Lock App (${resolveShortcutBinding(SECURITY_COMMAND.LOCK_APP)})`}
-                            disabled={appLocked}
-                            onClick={() => {
-                                reportFeatureUsage(gate.isTrial, FEATURE.SECURITY_APP_LOCK);
-                                void lockApp();
-                            }}
-                        >
-                            <LockKeyhole size={14} />
-                        </Button>
-                    )}
-                    {hasGitRepo && (
-                        <Button
-                            variant='ghost'
-                            size='sm'
-                            className='text-label'
-                            title='Switch or create branch'
-                            onClick={() =>
-                                emitCommand(DOM_EVENT.OPEN_CONTEXT_SEARCH, {
-                                    initialQuery: '@git ',
-                                })
-                            }
-                        >
-                            <GitBranch size={14} />
-                            <span className='max-w-30 truncate'>
-                                {gitBranchLoading ? 'loading...' : gitBranch || '-'}
-                            </span>
-                        </Button>
-                    )}
-                    {isDebugMode && (
-                        <span
-                            title='Visible only while the app is running in development mode.'
-                            className='debug-mode-badge inline-flex h-6 shrink-0 items-center justify-center rounded-md px-2 text-label font-semibold tracking-[0.02em] leading-none'
-                        >
-                            Debug Mode
-                        </span>
-                    )}
-                    <ToolbarSlot slot='toolbar-left' />
                 </div>
             </div>
 
@@ -485,9 +500,7 @@ export const Toolbar: React.FC = () => {
                         <>
                             <span
                                 className={cn(
-                                    projectColorOption
-                                        ? 'text-white/40'
-                                        : 'text-muted-foreground/30',
+                                    projectColorOption ? 'text-white/90' : 'text-text-muted',
                                 )}
                             >
                                 /
@@ -523,8 +536,13 @@ export const Toolbar: React.FC = () => {
                 // Reserve the top-right corner for the absolutely-positioned
                 // WindowControls (3 × 46px) on non-mac here (not on the grid
                 // root) so the center track stays centered on the window; the
-                // justify-end content just ends 138px before the edge.
-                style={isMac ? { cursor: 'default' } : { cursor: 'default', paddingRight: '138px' }}
+                // justify-end content just ends 138px before the edge (the
+                // controls ignore app zoom, so the reservation divides by it).
+                style={
+                    isMac
+                        ? { cursor: 'default' }
+                        : { cursor: 'default', paddingRight: 'calc(138px / var(--app-zoom, 1))' }
+                }
             >
                 <div
                     className='flex items-center gap-1'
@@ -536,80 +554,87 @@ export const Toolbar: React.FC = () => {
                             Record<'--wails-draggable', string>
                     }
                 >
-                    <Button
-                        variant='ghost'
-                        className='hidden xl:inline-flex'
-                        title='Send feedback or report an issue'
-                        onClick={openFeedbackSettings}
-                    >
-                        Feedback
-                    </Button>
-                    <Button
-                        variant='ghost'
-                        title={`${planLabel} plan — click to manage license`}
-                        className={cn(
-                            isPaidPlan ? 'text-success! font-semibold bg-transparent!' : '',
-                        )}
-                        onClick={() => setLicenseOpen(true)}
-                    >
-                        {planLabel}
-                    </Button>
-                    <ToolbarUpdateButton
-                        currentVersion={currentVersion}
-                        updateInfo={updateInfo}
-                        isApplying={isApplying}
-                        isNightly={isNightly}
-                        onOpenDetails={() => setUpdateModalOpen(true)}
-                    />
-                    <Button
-                        variant='ghost'
-                        size='icon'
-                        className={cn(
-                            activeTab?.type === 'settings' && 'ui-interactive-selected',
-                            'border-none! bg-transparent!',
-                        )}
-                        title='Settings'
-                        data-tour='settings-button'
-                        onClick={() => addTab({ type: 'settings', name: 'Settings' })}
-                    >
-                        <Settings size={14} strokeWidth={activeTab?.type === 'settings' ? 3 : 2} />
-                    </Button>
-                    <Button
-                        variant='ghost'
-                        size='icon'
-                        className={cn(
-                            showSidebar && 'ui-interactive-selected',
-                            'border-none! bg-transparent!',
-                        )}
-                        title={`Toggle Sidebar (${resolveShortcutBinding('layout.toggleSidebar')})`}
-                        onClick={toggleSidebar}
-                    >
-                        <PanelLeft size={14} strokeWidth={showSidebar ? 2.5 : 2} />
-                    </Button>
-                    <Button
-                        variant='ghost'
-                        size='icon'
-                        className={cn(
-                            showResultPanel && 'ui-interactive-selected',
-                            'border-none! bg-transparent!',
-                        )}
-                        title={`Toggle Result Panel (${resolveShortcutBinding('layout.toggleResultPanel')})`}
-                        onClick={toggleResultPanel}
-                    >
-                        <PanelBottom size={14} strokeWidth={showResultPanel ? 2.5 : 2} />
-                    </Button>
-                    <Button
-                        variant='ghost'
-                        size='icon'
-                        className={cn(
-                            showRightSidebar && 'ui-interactive-selected',
-                            'border-none! bg-transparent!',
-                        )}
-                        title={`Toggle Right Sidebar (${resolveShortcutBinding('layout.toggleRightSidebar')})`}
-                        onClick={toggleRightSidebar}
-                    >
-                        <PanelRight size={14} strokeWidth={showRightSidebar ? 2.5 : 2} />
-                    </Button>
+                    {!hideToolbarRight && (
+                        <>
+                            <Button
+                                variant='ghost'
+                                className='hidden xl:inline-flex'
+                                title='Send feedback or report an issue'
+                                onClick={openFeedbackSettings}
+                            >
+                                Feedback
+                            </Button>
+                            <Button
+                                variant='ghost'
+                                title={`${planLabel} plan — click to manage license`}
+                                className={cn(
+                                    isPaidPlan ? 'text-success! font-semibold bg-transparent!' : '',
+                                )}
+                                onClick={() => setLicenseOpen(true)}
+                            >
+                                {planLabel}
+                            </Button>
+                            <ToolbarUpdateButton
+                                currentVersion={currentVersion}
+                                updateInfo={updateInfo}
+                                isApplying={isApplying}
+                                isNightly={isNightly}
+                                onOpenDetails={() => setUpdateModalOpen(true)}
+                            />
+                            <Button
+                                variant='ghost'
+                                size='icon'
+                                className={cn(
+                                    activeTab?.type === 'settings' && 'ui-interactive-selected',
+                                    'border-none! bg-transparent!',
+                                )}
+                                title='Settings'
+                                data-tour='settings-button'
+                                onClick={() => addTab({ type: 'settings', name: 'Settings' })}
+                            >
+                                <Settings
+                                    size={14}
+                                    strokeWidth={activeTab?.type === 'settings' ? 3 : 2}
+                                />
+                            </Button>
+                            <Button
+                                variant='ghost'
+                                size='icon'
+                                className={cn(
+                                    showSidebar && 'ui-interactive-selected',
+                                    'border-none! bg-transparent!',
+                                )}
+                                title={`Toggle Sidebar (${resolveShortcutBinding('layout.toggleSidebar')})`}
+                                onClick={toggleSidebar}
+                            >
+                                <PanelLeft size={14} strokeWidth={showSidebar ? 2.5 : 2} />
+                            </Button>
+                            <Button
+                                variant='ghost'
+                                size='icon'
+                                className={cn(
+                                    showResultPanel && 'ui-interactive-selected',
+                                    'border-none! bg-transparent!',
+                                )}
+                                title={`Toggle Result Panel (${resolveShortcutBinding('layout.toggleResultPanel')})`}
+                                onClick={toggleResultPanel}
+                            >
+                                <PanelBottom size={14} strokeWidth={showResultPanel ? 2.5 : 2} />
+                            </Button>
+                            <Button
+                                variant='ghost'
+                                size='icon'
+                                className={cn(
+                                    showRightSidebar && 'ui-interactive-selected',
+                                    'border-none! bg-transparent!',
+                                )}
+                                title={`Toggle Right Sidebar (${resolveShortcutBinding('layout.toggleRightSidebar')})`}
+                                onClick={toggleRightSidebar}
+                            >
+                                <PanelRight size={14} strokeWidth={showRightSidebar ? 2.5 : 2} />
+                            </Button>
+                        </>
+                    )}
                     {!isMac && (
                         <WindowControls
                             onMinimize={WindowMinimise}

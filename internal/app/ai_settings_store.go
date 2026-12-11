@@ -52,11 +52,59 @@ type ProjectAISettings struct {
 	// KnownModels caches the model ids each host returned, keyed by host.
 	// Model ids are not secrets, so they live beside the other settings.
 	KnownModels map[string][]string `json:"knownModels"`
+	// AllowProductionData lets the read_data and data_rows groups act on a
+	// production connection. Off by default: there the assistant sees schema only.
+	AllowProductionData bool `json:"allowProductionData"`
+	// OwnKey keeps this project's model key apart from the one shared by every
+	// project on this computer (ai_keys.go). Off by default.
+	OwnKey bool `json:"ownKey"`
+}
+
+// aiSharedDefaults is the provider choice every project starts from, so a
+// project opened for the first time does not need it set up again. Safety
+// switches (data, changes, review, connections) are never shared.
+type aiSharedDefaults struct {
+	AllowCloud   bool                `json:"allowCloud"`
+	BaseURL      string              `json:"baseURL"`
+	Model        string              `json:"model"`
+	AllowedHosts []string            `json:"allowedHosts"`
+	KnownModels  map[string][]string `json:"knownModels"`
 }
 
 type aiSettingsFile struct {
 	Projects map[string]ProjectAISettings `json:"projects"`
+	Defaults aiSharedDefaults             `json:"defaults"`
 	MCP      aiMCPSettings                `json:"mcp"`
+}
+
+// effective is the project's settings, with the shared provider choice filled
+// in while the project has none of its own.
+func (f aiSettingsFile) effective(projectID string) ProjectAISettings {
+	settings := f.Projects[projectID]
+	if settings.BaseURL == "" {
+		settings.AllowCloud = f.Defaults.AllowCloud
+		settings.BaseURL = f.Defaults.BaseURL
+		settings.Model = f.Defaults.Model
+		settings.AllowedHosts = f.Defaults.AllowedHosts
+		settings.KnownModels = f.Defaults.KnownModels
+	}
+	return settings
+}
+
+// setProject stores one project's settings and keeps its provider choice as
+// the default for projects that have none yet.
+func (f *aiSettingsFile) setProject(projectID string, settings ProjectAISettings) {
+	f.Projects[projectID] = settings
+	if settings.BaseURL == "" {
+		return
+	}
+	f.Defaults = aiSharedDefaults{
+		AllowCloud:   settings.AllowCloud,
+		BaseURL:      settings.BaseURL,
+		Model:        settings.Model,
+		AllowedHosts: settings.AllowedHosts,
+		KnownModels:  settings.KnownModels,
+	}
 }
 
 func defaultAISettingsPath() (string, error) {

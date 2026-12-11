@@ -8,6 +8,8 @@ export const NATIVE_CONTROL_ALLOWLIST = [
   'components/ui/input.tsx',
   'components/ui/Input.tsx',
   'components/ui/textarea.tsx',
+  'components/ui/chip.tsx',
+  'components/ui/segmented-control.tsx',
   'components/layout/OverlayDialog.test.tsx',
 ];
 
@@ -23,6 +25,7 @@ export const MIGRATION_DEADLINES = {
   // just found ~90 pre-existing hits across the codebase. Given a deadline
   // far enough out to stay a warning until a real cleanup pass happens.
   'click-without-keyboard-activation': '2027-06-30',
+  'no-role-button-outside-ui': '2027-03-31',
 };
 const STRICT_SCOPE_PATHS = [
   /^components\/layout\/SettingsView\.tsx$/,
@@ -293,6 +296,34 @@ export function analyzeFeGuardrails({ repoRoot, sourceRoot, files = [], scoped =
           content,
           /from\s+['"][^'"]*wailsjs\/go\/app\/App['"]/,
           'no-direct-wails-import-outside-platform',
+        ),
+      );
+    }
+
+    // Emphasis is lowered with a text tier, never with an alpha modifier: alpha
+    // on a text colour lands under 4.5:1 (WCAG 1.4.3). text-foreground/70 and up pass.
+    if (prodFile) {
+      critical.push(
+        ...collectLineViolations(
+          file,
+          content,
+          /text-muted-foreground\/\d|text-foreground\/[0-6]\d(?!\d)/,
+          'no-alpha-dimmed-text',
+        ),
+      );
+    }
+
+    // role="button" on a non-button element has no Enter/Space activation and
+    // nests interactive content; use the Button primitive from components/ui.
+    // Migration: existing hits are warnings until the deadline.
+    if (prodFile && !rel.startsWith('components/ui/')) {
+      migration.push(
+        ...collectLineViolations(
+          file,
+          content,
+          /(?<!\[)role=['"]button['"]/,
+          'no-role-button-outside-ui',
+          'migration',
         ),
       );
     }

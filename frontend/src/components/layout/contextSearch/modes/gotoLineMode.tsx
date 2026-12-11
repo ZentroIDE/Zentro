@@ -6,7 +6,7 @@ import { CornerDownRight } from 'lucide-react';
 import { useEditorStore } from '../../../../stores/editorStore';
 import { DOM_EVENT, TAB_TYPE } from '../../../../lib/constants';
 import { emitCommand } from '../../../../lib/commandBus';
-import { CommandEmpty, CommandItem } from '../../../ui';
+import { CommandEmpty, PaletteItem } from '../../../ui';
 import type { SearchModeDescriptor, SearchModeResultsProps } from './types';
 
 const GotoLineResults: React.FC<SearchModeResultsProps> = ({ query, onClose }) => {
@@ -27,7 +27,7 @@ const GotoLineResults: React.FC<SearchModeResultsProps> = ({ query, onClose }) =
     }
 
     return (
-        <CommandItem
+        <PaletteItem
             value={`goto:${lineNumber}`}
             onSelect={() => {
                 emitCommand(DOM_EVENT.JUMP_TO_LINE_ACTION, {
@@ -36,12 +36,9 @@ const GotoLineResults: React.FC<SearchModeResultsProps> = ({ query, onClose }) =
                 });
                 onClose();
             }}
-        >
-            <CornerDownRight size={12} className='shrink-0 text-muted-foreground' />
-            <span>
-                Go to line {lineNumber} in {targetTab.name}
-            </span>
-        </CommandItem>
+            icon={<CornerDownRight size={12} />}
+            label={`Go to line ${lineNumber} in ${targetTab.name}`}
+        />
     );
 };
 

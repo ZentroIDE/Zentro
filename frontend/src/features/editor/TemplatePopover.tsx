@@ -220,7 +220,7 @@ export const TemplatePopover: React.FC<TemplatePopoverProps> = ({
         <div
             ref={containerRef}
             style={popoverStyle}
-            className='z-popover flex flex-col overflow-hidden rounded-md border border-border/50 bg-card shadow-2xl animate-in fade-in zoom-in-95 duration-150'
+            className='z-popover flex flex-col overflow-hidden rounded-md border border-border/50 bg-card shadow-2xl duration-150'
         >
             {/* Header / filter bar */}
             <div className='flex items-center justify-between gap-2 border-b border-border px-3 py-2'>
@@ -251,7 +251,7 @@ export const TemplatePopover: React.FC<TemplatePopoverProps> = ({
                                 border: '1px solid color-mix(in srgb, var(--status-success) 30%, transparent)',
                                 background:
                                     'color-mix(in srgb, var(--status-success) 10%, transparent)',
-                                color: 'var(--status-success)',
+                                color: 'var(--status-success-text)',
                             }}
                         >
                             {selectedIds.size}

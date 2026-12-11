@@ -56,6 +56,8 @@ export type { FocusCellRequest, ResultCellContextMenuPayload } from './resultTab
 export const ResultTable: React.FC<ResultTableProps> = ({
     tabId,
     previewSessionId,
+    tableName,
+    primaryKeys,
     columns,
     rows,
     isDone,
@@ -97,16 +99,18 @@ export const ResultTable: React.FC<ResultTableProps> = ({
     } = useResultStore();
     const { toast } = useToast();
     const resultState = results[tabId] as TabResult | undefined;
+    const editableTableName = tableName ?? resultState?.tableName;
+    const editablePrimaryKeys = primaryKeys ?? resultState?.primaryKeys;
     const hasMore = Boolean(resultState?.hasMore);
     const hasServerOrder = Boolean((resultState?.orderByExpr || '').trim());
     const windowStartOffset = resultState?.windowStartOffset ?? 0;
 
     const isEditable = useMemo(() => {
         if (readOnlyMode) return false;
-        if (!resultState?.tableName || !resultState?.primaryKeys?.length) return false;
+        if (!editableTableName || !editablePrimaryKeys?.length) return false;
         if (!columns.length) return false;
-        return resultState.primaryKeys.every(pk => columns.includes(pk));
-    }, [columns, readOnlyMode, resultState?.primaryKeys, resultState?.tableName]);
+        return editablePrimaryKeys.every(pk => columns.includes(pk));
+    }, [columns, editablePrimaryKeys, editableTableName, readOnlyMode]);
 
     const dataTypeByColumn = useMemo(() => {
         const map = new Map<string, string>();
@@ -223,7 +227,7 @@ export const ResultTable: React.FC<ResultTableProps> = ({
             dataTypeByColumn,
             isEditable,
             readOnly: readOnlyMode,
-            tableName: resultState?.tableName,
+            tableName: editableTableName,
             rowNumberOffset: windowStartOffset,
             onRemoveDraftRows,
         },
@@ -345,7 +349,7 @@ export const ResultTable: React.FC<ResultTableProps> = ({
             windowStartOffset={windowStartOffset}
             dataSchema={dataSchema}
             dataConnectionKey={dataConnectionKey}
-            dataTableName={resultState?.tableName}
+            dataTableName={editableTableName}
             onGridKeyDown={handleGridKeyDown}
         />
     );

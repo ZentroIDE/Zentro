@@ -66,9 +66,24 @@ export function useResultPanelCommands({
         }
     }, [containerRef, keepFilterFocusRef, resetEditState, result]);
 
-    useTabScopedCommand(DOM_EVENT.SAVE_TAB_ACTION, tabId, () => {
+    const saveNow = () => {
         if (viewMode || !hasPendingChanges || isSavingDraftRows) return;
         void onSaveRequest();
+    };
+    const saveNowRef = React.useRef(saveNow);
+    saveNowRef.current = saveNow;
+
+    useTabScopedCommand(DOM_EVENT.SAVE_TAB_ACTION, tabId, () => {
+        // The global Ctrl+S handler runs before the cell editor's own, so a cell still
+        // being edited is not yet a pending change. Blurring commits it; save once that
+        // state has rendered.
+        const active = document.activeElement;
+        if (active instanceof HTMLElement && active.closest('.rt-floating-editor-anchor')) {
+            active.blur();
+            window.setTimeout(() => saveNowRef.current(), 0);
+            return;
+        }
+        saveNow();
     });
 
     // Lets a host (e.g. a table tab's F5 / header Reload) trigger the panel's own

@@ -44,12 +44,12 @@ export function InlineConfirm({
                 className,
             )}
         >
-            <span className='text-destructive mr-1 select-none text-[13px] whitespace-nowrap'>
+            <span className='text-destructive mr-1 select-none text-small whitespace-nowrap'>
                 {label}
             </span>
             <Button
                 variant='ghost'
-                size='sm'
+                size='default'
                 tone='destructive'
                 disabled={confirming}
                 onClick={onConfirm}
@@ -60,7 +60,7 @@ export function InlineConfirm({
             </Button>
             <Button
                 variant='ghost'
-                size='sm'
+                size='default'
                 disabled={confirming}
                 onClick={onCancel}
                 className='h-6 w-6 p-0 text-muted-foreground ui-interactive-surface'

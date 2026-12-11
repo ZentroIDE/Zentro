@@ -363,6 +363,8 @@ export const ResultPanelContent: React.FC<ResultPanelContentProps> = ({
                               <ResultTable
                                   tabId={tabId}
                                   previewSessionId={previewSessionId}
+                                  tableName={result.tableName}
+                                  primaryKeys={result.primaryKeys}
                                   columns={result.columns}
                                   rows={result.rows}
                                   isDone={result.isDone}

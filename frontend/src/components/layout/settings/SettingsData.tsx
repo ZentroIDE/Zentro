@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-import { SAFETY_LEVEL } from '../../../lib/constants';
+import { CONN_IDLE_TIMEOUT_MIN, FETCH_BATCH_SIZE, SAFETY_LEVEL } from '../../../lib/constants';
 import React from 'react';
 import { Database, Lock } from 'lucide-react';
 import { SettingsClasses } from './SettingsStyles';
 import { SettingsSectionHeader } from './SettingsSectionHeader';
-import { SettingField, SettingToggle } from './SettingItem';
+import { SettingField } from './SettingItem';
 import {
     Input,
     Select,
@@ -24,12 +24,14 @@ interface Props {
     onConnectTimeoutChange: (val: number) => void;
     queryTimeout: number;
     onQueryTimeoutChange: (val: number) => void;
+    fetchBatchSize: number;
+    onFetchBatchSizeChange: (val: number) => void;
+    connIdleTimeoutMin: number;
+    onConnIdleTimeoutMinChange: (val: number) => void;
     activeSafetyEnvironment: EnvironmentKey;
     safetyLevel: SafetyLevel;
     safetyLevelLocked: boolean;
     onSafetyLevelChange: (val: SafetyLevel) => void;
-    riskHighlight: boolean;
-    onRiskHighlightChange: (val: boolean) => void;
 }
 
 const SAFETY_LEVEL_EXPLANATIONS: Record<SafetyLevel, { title: string; description: string }> = {
@@ -54,12 +56,14 @@ export const SettingsData: React.FC<Props> = ({
     onConnectTimeoutChange,
     queryTimeout,
     onQueryTimeoutChange,
+    fetchBatchSize,
+    onFetchBatchSizeChange,
+    connIdleTimeoutMin,
+    onConnIdleTimeoutMinChange,
     activeSafetyEnvironment,
     safetyLevel,
     safetyLevelLocked,
     onSafetyLevelChange,
-    riskHighlight,
-    onRiskHighlightChange,
 }) => {
     const [hoveredSafetyLevel, setHoveredSafetyLevel] = React.useState<SafetyLevel>(safetyLevel);
     const activeSafetyEnvironmentLabel = getEnvironmentMeta(activeSafetyEnvironment).label;
@@ -97,6 +101,40 @@ export const SettingsData: React.FC<Props> = ({
                         max={100000}
                         value={queryTimeout}
                         onChange={e => onQueryTimeoutChange(parseInt(e.target.value) || 60)}
+                    />
+                </SettingField>
+
+                <SettingField
+                    label='Rows per fetch'
+                    helperText='Rows loaded per request, for the first page and each further fetch. Raise it on slow or remote connections to make fewer round trips; it uses more memory per request.'
+                >
+                    <Input
+                        type='number'
+                        min={FETCH_BATCH_SIZE.min}
+                        max={FETCH_BATCH_SIZE.max}
+                        value={fetchBatchSize}
+                        onChange={e =>
+                            onFetchBatchSizeChange(
+                                parseInt(e.target.value) || FETCH_BATCH_SIZE.default,
+                            )
+                        }
+                    />
+                </SettingField>
+
+                <SettingField
+                    label='Idle disconnect'
+                    helperText='Minutes without use before an open connection is closed. Until then it is kept alive in the background, so the next query does not wait to reconnect.'
+                >
+                    <Input
+                        type='number'
+                        min={CONN_IDLE_TIMEOUT_MIN.min}
+                        max={CONN_IDLE_TIMEOUT_MIN.max}
+                        value={connIdleTimeoutMin}
+                        onChange={e =>
+                            onConnIdleTimeoutMinChange(
+                                parseInt(e.target.value) || CONN_IDLE_TIMEOUT_MIN.default,
+                            )
+                        }
                     />
                 </SettingField>
 
@@ -152,13 +190,6 @@ export const SettingsData: React.FC<Props> = ({
                         </p>
                     )}
                 </SettingField>
-
-                <SettingToggle
-                    title='Risk Highlight in Editor'
-                    description='Tint destructive and write statements in the SQL editor.'
-                    checked={riskHighlight}
-                    onCheckedChange={onRiskHighlightChange}
-                />
             </div>
         </div>
     );

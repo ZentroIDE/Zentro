@@ -18,6 +18,19 @@ const (
 	DriverMySQL     = "mysql"
 	DriverSQLite    = "sqlite"
 
+	// Catalog categories — the object kinds of a schema tree. Paired with
+	// CATEGORY_KEY in the frontend (databaseExplorerTypes.ts).
+	CatalogTables             = "tables"
+	CatalogForeignTables      = "foreign_tables"
+	CatalogViews              = "views"
+	CatalogMaterializedViews  = "materialized_views"
+	CatalogIndexes            = "indexes"
+	CatalogFunctions          = "functions"
+	CatalogProcedures         = "procedures"
+	CatalogSequences          = "sequences"
+	CatalogDataTypes          = "data_types"
+	CatalogAggregateFunctions = "aggregate_functions"
+
 	// Connection Statuses
 	StatusConnected    = "connected"
 	StatusDisconnected = "disconnected"

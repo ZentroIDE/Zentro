@@ -6,7 +6,7 @@ import { Server } from 'lucide-react';
 import { useEnvironmentSwitch } from '../../../../hooks/useEnvironmentSwitch';
 import { useConnectionStore } from '../../../../stores/connectionStore';
 import { buildSchemaDiffEnvironmentChoices } from '../../../../lib/schemaDiffSourceOptions';
-import { CommandEmpty, CommandGroup, CommandItem } from '../../../ui';
+import { CommandEmpty, CommandGroup, PaletteItem, PaletteItemBadge } from '../../../ui';
 import type { EnvironmentKey } from '../../../../types/project';
 import type { SearchModeDescriptor, SearchModeResultsProps } from './types';
 
@@ -44,7 +44,7 @@ const EnvironmentResults: React.FC<SearchModeResultsProps> = ({ query, onClose }
             {filtered.length > 0 ? (
                 <CommandGroup heading='Environments'>
                     {filtered.map(option => (
-                        <CommandItem
+                        <PaletteItem
                             key={option.environmentKey}
                             value={`env:${option.environmentKey}`}
                             onSelect={() => {
@@ -52,19 +52,15 @@ const EnvironmentResults: React.FC<SearchModeResultsProps> = ({ query, onClose }
                                     option.environmentKey as EnvironmentKey,
                                 ).then(() => onClose());
                             }}
-                        >
-                            <Server size={12} className='shrink-0 text-muted-foreground' />
-                            <span className='truncate'>{option.environmentLabel}</span>
-                            <span className='truncate text-label text-muted-foreground'>
-                                {option.profileName || 'No connection'} ·{' '}
-                                {option.databaseName || 'No DB'}
-                            </span>
-                            {option.environmentKey === activeKey ? (
-                                <span className='ml-auto text-label font-semibold text-[--interactive-primary]'>
-                                    active
-                                </span>
-                            ) : null}
-                        </CommandItem>
+                            icon={<Server size={12} />}
+                            label={option.environmentLabel}
+                            description={`${option.profileName || 'No connection'} · ${option.databaseName || 'No DB'}`}
+                            meta={
+                                option.environmentKey === activeKey ? (
+                                    <PaletteItemBadge>active</PaletteItemBadge>
+                                ) : undefined
+                            }
+                        />
                     ))}
                 </CommandGroup>
             ) : null}

@@ -518,7 +518,9 @@ export function CsvImportDialog() {
                         </Button>
                     )}
                     {step < 4 && (
+                        // ui-patterns-allow ui-single-primary-per-group: mutually exclusive with step===4's Button below
                         <Button
+                            variant='default'
                             onClick={() => setStep(prev => (prev + 1) as WizardStep)}
                             disabled={
                                 (step === 1 && !canGoToTarget) || (step === 2 && !canGoToMapping)
@@ -528,7 +530,8 @@ export function CsvImportDialog() {
                         </Button>
                     )}
                     {step === 4 && (
-                        <Button onClick={handleStart} disabled={!canStart}>
+                        // ui-patterns-allow ui-single-primary-per-group: mutually exclusive with step<4's Button above
+                        <Button variant='default' onClick={handleStart} disabled={!canStart}>
                             {starting ? 'Starting…' : 'Start import'}
                         </Button>
                     )}

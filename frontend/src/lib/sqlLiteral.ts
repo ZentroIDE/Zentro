@@ -167,7 +167,12 @@ export function formatSqlLiteral(
         return quoteSqlString(value, driver);
     }
 
-    if (value.trim() === '' && column.isNullable) {
+    // Blank means NULL for typed columns only; spaces typed into a text column are the value.
+    const isTyped =
+        isBooleanLikeType(column.dataType) ||
+        isNumericLikeType(column.dataType) ||
+        isTemporalLikeType(column.dataType);
+    if (column.isNullable && (value === '' || (isTyped && value.trim() === ''))) {
         return 'NULL';
     }
 

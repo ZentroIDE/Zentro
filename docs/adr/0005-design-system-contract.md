@@ -25,6 +25,15 @@ Enforcement:
 1. [scripts/check-fe-guardrails.mjs](../../scripts/check-fe-guardrails.mjs) statically forbids `<button>`, `<input>`, `<textarea>` in feature code, with an explicit allowlist for the few legitimate exceptions (e.g. the design-system primitives themselves).
 2. A runtime contract spec ([frontend/src/components/ui/designSystemContract.test.tsx](../../frontend/src/components/ui/designSystemContract.test.tsx)) asserts each primitive's public API (props, exported names) so accidental breakage of the contract fails CI.
 
+### Token ownership: one definition, many consumers
+
+Design tokens (colors, sizes, shadows) are **defined once**, in [frontend/src/styles/tokens.css](../../frontend/src/styles/tokens.css), and consumed everywhere else by `var(--token)` or Tailwind's `(--token)` syntax.
+
+- A raw color literal (`#rrggbb`, `rgb()`) outside `tokens.css` and the theme presets in `frontend/src/lib/theme/builtIn/` is a bug. If a value is needed in two places, it needs a token, not a copy.
+- Derived values (rings, tints, washes, hover states) are built with `color-mix()` from a base token. They never re-state the base hex.
+- Colors that must **not** follow the active theme (environment identity: dev/staging/production) are still tokens: a fixed `--env-color-*` defined once in `tokens.css`. "Fixed" means the value ignores theme presets, not that it may be duplicated.
+- Before adding a token, search `tokens.css` for an existing one with the same meaning.
+
 ## Alternatives considered
 
 - **Convention only** — fails over time. Once two features have native `<input>`, the third feels free to copy.

@@ -14,7 +14,8 @@ import { APP_ZOOM_ENABLED } from '../../../stores/zoomStore';
 
 import { APP_URL as WEBSITE_URL } from '../../../lib/appUrls';
 import { startOnboardingTour } from '../../../features/onboarding/useOnboardingTour';
-const ISSUE_TRACKER_URL = 'https://github.com/ZentroIDE/zentro-window-issue-tracker/issues';
+import { DISCORD_FEEDBACK_URL } from '../../../lib/feedback/discordChannels';
+const ISSUE_TRACKER_URL = 'https://github.com/ZentroIDE/Zentro/issues';
 
 export interface AppMenuItem {
     id: string;
@@ -304,6 +305,15 @@ export function buildAppMenuSections({
                     label: 'Report Issue',
                     action: () => BrowserOpenURL(ISSUE_TRACKER_URL),
                 },
+                ...(DISCORD_FEEDBACK_URL
+                    ? [
+                          {
+                              id: 'help.discordFeedback',
+                              label: 'Discord Feedback',
+                              action: () => BrowserOpenURL(DISCORD_FEEDBACK_URL),
+                          },
+                      ]
+                    : []),
             ],
         },
     ];

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { Plus, X, SplitSquareHorizontal, Table2, Columns2, Hash } from 'lucide-react';
+import { Plus, SplitSquareHorizontal, Table2, Columns2, Hash } from 'lucide-react';
 import { Tab } from '../../stores/editorStore';
 import { DOM_EVENT } from '../../lib/constants';
-import { onCommand } from '../../lib/commandBus';
+import { emitCommand, onCommand } from '../../lib/commandBus';
 import { useFocusZone } from '../../lib/focusZoneRegistry';
 import { useSmoothWheelScroll } from '../../hooks/useSmoothWheelScroll';
 import { SortableContext, horizontalListSortingStrategy, useSortable } from '@dnd-kit/sortable';
@@ -20,9 +20,9 @@ import {
     ContextMenuSeparator,
     ContextMenuTrigger,
     Input,
-    TAB_STRIP_BAR_CLASS,
-    TAB_STRIP_ITEM_CLASS,
-    TAB_STRIP_ITEM_ACTIVE_CLASS,
+    TabStrip,
+    TabStripItem,
+    TabStripItems,
 } from '../../components/ui';
 import { PinnedEnvironmentBadge } from '../../components/shared/PinnedEnvironmentBadge';
 import { useTableInfoUnsavedChanges } from './TableInfo/tableInfoCloseRegistry';
@@ -95,45 +95,30 @@ const SortableTabItem: React.FC<SortableTabItemProps> = ({
     };
 
     return (
-        <div
+        <TabStripItem
             ref={node => {
                 setNodeRef(node);
                 if (isActive && activeTabRef) {
                     (activeTabRef as React.MutableRefObject<HTMLDivElement | null>).current = node;
                 }
             }}
-            data-tab-id={tab.id}
+            tabId={tab.id}
             style={style}
             {...attributes}
             {...listeners}
-            tabIndex={isActive ? 0 : -1}
-            role='tab'
-            aria-selected={isActive}
+            active={isActive}
+            onActivate={onActivate}
+            onClose={onClose}
+            closeLabel='Close tab'
             className={cn(
-                TAB_STRIP_ITEM_CLASS,
-                'rounded-md ui-focus-ring',
-                isActive && TAB_STRIP_ITEM_ACTIVE_CLASS,
+                'ui-focus-ring',
                 // The DragOverlay clone is the moving element the user tracks
                 // (see QueryTabs.tsx) — leaving this source slot fully opaque
                 // reads as a stuck duplicate tab, so it becomes a dashed
                 // placeholder outline instead while the drag is in flight.
                 isDragging && 'opacity-40! bg-transparent! border border-dashed border-border',
             )}
-            onClick={onActivate}
             onDoubleClick={onDoubleClick}
-            onKeyDown={event => {
-                // dnd-kit's KeyboardSensor (see useQueryTabsDnD.ts) also
-                // listens on this element via `listeners.onKeyDown` — Space
-                // is reserved for picking the tab up to reorder it, so only
-                // Enter activates the tab (not Space, to avoid fighting
-                // over the same key).
-                listeners?.onKeyDown?.(event);
-                if (renamingId === tab.id || event.defaultPrevented) return;
-                if (event.key === 'Enter') {
-                    event.preventDefault();
-                    onActivate();
-                }
-            }}
         >
             {hasUnsavedChanges && (
                 <span
@@ -170,25 +155,12 @@ const SortableTabItem: React.FC<SortableTabItemProps> = ({
             {tab.isRunning && (
                 <span
                     className='w-1.5 h-1.5 rounded-full bg-success shrink-0 animate-pulse'
+                    role='status'
+                    aria-label='Running'
                     title='Running'
                 />
             )}
-            <Button
-                type='button'
-                variant='ghost'
-                size='icon'
-                className='h-5 w-5 p-0.5 text-muted-foreground opacity-0 transition-opacity duration-100 shrink-0 group-hover:opacity-100 ui-interactive-surface'
-                onClick={e => {
-                    e.stopPropagation();
-                    onClose();
-                }}
-                onPointerDown={e => e.stopPropagation()} // Prevent drag start when clicking close
-                tabIndex={-1}
-                title='Close tab'
-            >
-                <X size={12} />
-            </Button>
-        </div>
+        </TabStripItem>
     );
 };
 
@@ -211,6 +183,37 @@ export const TabBar: React.FC<TabBarProps> = ({
     const newTabHint = useShortcutHint('editor.newTab');
     const activeTabRef = useRef<HTMLDivElement | null>(null);
     useFocusZone('tabStrip', activeTabRef);
+
+    // TABS mode announcements (see shortcutRegistry.ts) for screen-reader
+    // users: distinguish "focus moved to another tab" from "this tab was
+    // reordered" purely from the prop diff, so keyboard and mouse users get
+    // the same feedback with no extra wiring from the command layer.
+    const [announcement, setAnnouncement] = useState('');
+    const prevTabOrderRef = useRef<{ activeTabId: string | null; order: string[] }>({
+        activeTabId: null,
+        order: [],
+    });
+    useEffect(() => {
+        const order = tabs.map(t => t.id);
+        const prev = prevTabOrderRef.current;
+        const activeIndex = activeTabId ? order.indexOf(activeTabId) : -1;
+        const activeTab = activeIndex === -1 ? undefined : tabs[activeIndex];
+
+        if (activeTab && activeTabId) {
+            if (prev.activeTabId === activeTabId) {
+                const prevIndex = prev.order.indexOf(activeTabId);
+                if (prevIndex !== -1 && prevIndex !== activeIndex) {
+                    setAnnouncement(
+                        `Moved ${activeTab.name} to position ${activeIndex + 1} of ${order.length}`,
+                    );
+                }
+            } else {
+                setAnnouncement(`${activeTab.name}, tab ${activeIndex + 1} of ${order.length}`);
+            }
+        }
+
+        prevTabOrderRef.current = { activeTabId, order };
+    }, [tabs, activeTabId]);
 
     // Make the empty space droppable for cross-group drags to an empty pane
     const { setNodeRef: setDroppableRef } = useDroppable({
@@ -306,9 +309,12 @@ export const TabBar: React.FC<TabBarProps> = ({
     };
 
     return (
-        <div className={TAB_STRIP_BAR_CLASS} data-tour='query-tabs' data-zone='tabStrip'>
-            <div
-                className='flex h-full items-stretch flex-1 gap-1 overflow-x-auto ui-scrollbar-hover transition-opacity p-1'
+        <TabStrip data-tour='query-tabs' data-zone='tabStrip'>
+            <span role='status' aria-live='polite' className='sr-only'>
+                {announcement}
+            </span>
+            <TabStripItems
+                className='transition-opacity'
                 ref={el => {
                     setDroppableRef(el);
                     (tabsScrollRef as React.MutableRefObject<HTMLDivElement | null>).current = el;
@@ -329,7 +335,18 @@ export const TabBar: React.FC<TabBarProps> = ({
                                         renamingId={renamingId}
                                         renameValue={renameValue}
                                         renameInputRef={renameInputRef}
-                                        onActivate={() => onActivate(tab.id)}
+                                        onActivate={() => {
+                                            onActivate(tab.id);
+                                            // A clicked tab keeps DOM focus, so with TABS-mode "h"/"l"
+                                            // bound to the strip, typing a query would switch tabs.
+                                            // Hand focus back to the editor (no-op for non-query tabs).
+                                            // Next frame: until the new tab renders, the old tab's
+                                            // editor still counts as active, takes the focus, and its
+                                            // onFocus re-activates the old tab.
+                                            requestAnimationFrame(() =>
+                                                emitCommand(DOM_EVENT.FOCUS_ACTIVE_EDITOR),
+                                            );
+                                        }}
                                         onDoubleClick={() => startRename(tab)}
                                         activeTabRef={activeTabRef}
                                         onRenameChange={setRenameValue}
@@ -366,7 +383,7 @@ export const TabBar: React.FC<TabBarProps> = ({
                         </ContextMenu>
                     ))}
                 </SortableContext>
-            </div>
+            </TabStripItems>
 
             <Button
                 type='button'
@@ -378,6 +395,6 @@ export const TabBar: React.FC<TabBarProps> = ({
             >
                 <Plus size={14} />
             </Button>
-        </div>
+        </TabStrip>
     );
 };

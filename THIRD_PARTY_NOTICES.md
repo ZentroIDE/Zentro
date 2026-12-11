@@ -65,7 +65,7 @@ Zentro incorporates the third-party software components listed below, each distr
 | golang.org/x/text | v0.39.0 | BSD-3-Clause | [link](https://cs.opensource.google/go/x/text/+/v0.39.0:LICENSE) |
 | gopkg.in/warnings.v0 | v0.1.2 | BSD-2-Clause | [link](https://github.com/go-warnings/warnings/blob/v0.1.2/LICENSE) |
 | modernc.org/libc | v1.67.6 | MIT | [link](https://gitlab.com/cznic/libc/blob/v1.67.6/LICENSE-3RD-PARTY.md) |
-| modernc.org/mathutil | v1.7.1 | BSD-3-Clause | See license text below |
+| modernc.org/mathutil | v1.7.1 | BSD-3-Clause | [link](https://pkg.go.dev/modernc.org/mathutil@v1.7.1?tab=licenses) |
 | modernc.org/memory | v1.11.0 | BSD-3-Clause | [link](https://gitlab.com/cznic/memory/blob/v1.11.0/LICENSE-GO) |
 | modernc.org/sqlite | v1.46.1 | BSD-3-Clause | [link](https://gitlab.com/cznic/sqlite/blob/v1.46.1/LICENSE) |
 
@@ -216,7 +216,7 @@ Zentro incorporates the third-party software components listed below, each distr
 | lodash.debounce | 4.0.8 | MIT | [link](https://github.com/lodash/lodash) |
 | longest-streak | 3.1.0 | MIT | [link](https://github.com/wooorm/longest-streak) |
 | loose-envify | 1.4.0 | MIT | [link](https://github.com/zertosh/loose-envify) |
-| lucide-react | 0.576.0 | ISC | [link](https://github.com/lucide-icons/lucide) |
+| lucide-react | 1.66.0 | ISC | [link](https://github.com/lucide-icons/lucide) |
 | markdown-table | 3.0.4 | MIT | [link](https://github.com/wooorm/markdown-table) |
 | marked | 14.0.0 | MIT | [link](https://github.com/markedjs/marked) |
 | mdast-util-find-and-replace | 3.0.2 | MIT | [link](https://github.com/syntax-tree/mdast-util-find-and-replace) |

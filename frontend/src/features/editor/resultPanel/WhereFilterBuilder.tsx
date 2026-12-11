@@ -110,7 +110,7 @@ export const WhereFilterBuilder: React.FC<WhereFilterBuilderProps> = React.memo(
                     </span>
 
                     {showTooltip && baseQuery && (
-                        <div className='group min-h-40 absolute top-full left-0 z-panel-overlay mt-2 w-120 overflow-hidden rounded-md bg-card shadow-2xl border border-border/50 animate-in fade-in zoom-in-95 duration-100'>
+                        <div className='group min-h-40 absolute top-full left-0 z-panel-overlay mt-2 w-120 overflow-hidden rounded-md bg-card shadow-2xl border border-border/50 duration-100'>
                             <div className='absolute right-2 top-2 z-10 flex flex-col items-center gap-0.5 rounded-md bg-background/95 p-0.5 opacity-0 pointer-events-none transition-opacity duration-150 group-hover:opacity-100 group-hover:pointer-events-auto'>
                                 <Button
                                     type='button'

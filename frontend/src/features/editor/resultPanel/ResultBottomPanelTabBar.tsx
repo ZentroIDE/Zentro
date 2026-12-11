@@ -1,16 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import React from 'react';
-import { X, type LucideIcon } from 'lucide-react';
+import { type LucideIcon } from 'lucide-react';
 
-import { cn } from '../../../lib/cn';
 import { useSmoothWheelScroll } from '../../../hooks/useSmoothWheelScroll';
-import {
-    Button,
-    TAB_STRIP_BAR_CLASS,
-    TAB_STRIP_ITEM_CLASS,
-    TAB_STRIP_ITEM_ACTIVE_CLASS,
-} from '../../../components/ui';
+import { TabStrip, TabStripItem, TabStripItems } from '../../../components/ui';
 
 interface ResultTabItem {
     id: string;
@@ -61,24 +55,22 @@ export const ResultBottomPanelTabBar: React.FC<ResultBottomPanelTabBarProps> = (
     onToggleBottomPanel,
     onCloseExplainTab,
 }) => {
-    const tabBaseClass = cn(TAB_STRIP_ITEM_CLASS, 'rounded-md h-7');
-    const tabActiveClass = TAB_STRIP_ITEM_ACTIVE_CLASS;
     const resultTabsScrollRef = React.useRef<HTMLDivElement>(null);
     useSmoothWheelScroll(resultTabsScrollRef, { axis: 'x' });
 
     return (
-        <div className={cn(TAB_STRIP_BAR_CLASS)}>
-            <div
-                ref={resultTabsScrollRef}
-                className='flex h-full items-stretch flex-1 gap-1 overflow-x-auto ui-scrollbar-hover transition-opacity p-1'
-            >
+        <TabStrip>
+            <TabStripItems ref={resultTabsScrollRef} className='transition-opacity'>
                 {resultTabs.map(item => {
                     const isActive = bottomPanelView === 'result' && item.id === activeResultTabId;
                     return (
-                        <div
+                        <TabStripItem
                             key={item.id}
-                            onClick={() => onSelectResultTab(item.id)}
-                            className={cn(tabBaseClass, isActive && tabActiveClass)}
+                            tabId={item.id}
+                            active={isActive}
+                            onActivate={() => onSelectResultTab(item.id)}
+                            onClose={() => onCloseResultTab(item.id)}
+                            closeLabel={`Close ${item.label}`}
                             title={item.title || item.label}
                         >
                             <span>{item.label}</span>
@@ -90,55 +82,40 @@ export const ResultBottomPanelTabBar: React.FC<ResultBottomPanelTabBarProps> = (
                                 />
                             )}
                             {item.running && (
-                                <span className='w-1.5 h-1.5 rounded-full bg-success shrink-0 animate-pulse' />
+                                <span
+                                    className='w-1.5 h-1.5 rounded-full bg-success shrink-0 animate-pulse'
+                                    role='status'
+                                    aria-label='Running'
+                                    title='Running'
+                                />
                             )}
-                            <Button
-                                type='button'
-                                variant='ghost'
-                                size='micro'
-                                className='h-5 w-5 p-0 opacity-0 transition-opacity group-hover:opacity-100'
-                                title={`Close ${item.label}`}
-                                aria-label={`Close ${item.label}`}
-                                onClick={event => {
-                                    event.stopPropagation();
-                                    onCloseResultTab(item.id);
-                                }}
-                            >
-                                <X size={10} />
-                            </Button>
-                        </div>
+                        </TabStripItem>
                     );
                 })}
-            </div>
+            </TabStripItems>
 
-            <div className='flex h-full gap-1 shrink-0 py-1'>
+            <div className='flex h-full gap-1 shrink-0 mt-0.5'>
                 {explainTabs.map(item => {
                     const isActive = bottomPanelView === 'panel' && activeExplainTabId === item.id;
                     return (
-                        <div
+                        <TabStripItem
                             key={item.id}
-                            onClick={() => onToggleBottomPanel(item.id)}
-                            className={cn(tabBaseClass, isActive && tabActiveClass)}
+                            tabId={item.id}
+                            active={isActive}
+                            onActivate={() => onToggleBottomPanel(item.id)}
+                            onClose={() => onCloseExplainTab(item.id)}
+                            closeLabel={`Close ${item.label}`}
                         >
                             <span>{item.label}</span>
                             {item.running && (
-                                <span className='w-1.5 h-1.5 rounded-full bg-success shrink-0 animate-pulse' />
+                                <span
+                                    className='w-1.5 h-1.5 rounded-full bg-success shrink-0 animate-pulse'
+                                    role='status'
+                                    aria-label='Running'
+                                    title='Running'
+                                />
                             )}
-                            <Button
-                                type='button'
-                                variant='ghost'
-                                size='micro'
-                                className='h-5 w-5 p-0 opacity-0 transition-opacity group-hover:opacity-100'
-                                title={`Close ${item.label}`}
-                                aria-label={`Close ${item.label}`}
-                                onClick={event => {
-                                    event.stopPropagation();
-                                    onCloseExplainTab(item.id);
-                                }}
-                            >
-                                <X size={10} />
-                            </Button>
-                        </div>
+                        </TabStripItem>
                     );
                 })}
 
@@ -147,20 +124,26 @@ export const ResultBottomPanelTabBar: React.FC<ResultBottomPanelTabBarProps> = (
                     const badge = item.getBadge?.();
                     const Icon = item.icon;
                     return (
-                        <div
+                        <TabStripItem
                             key={item.id}
+                            tabId={item.id}
                             title={item.title}
-                            onClick={() => onToggleBottomPanel(item.id)}
-                            className={cn(tabBaseClass, isActive && tabActiveClass, 'px-3')}
+                            active={isActive}
+                            onActivate={() => onToggleBottomPanel(item.id)}
+                            className='px-3'
                         >
                             <Icon size={13} />
                             {badge !== undefined && badge !== null && badge !== 0 && (
-                                <span className='w-2 h-2 rounded-full bg-success shrink-0 animate-pulse' />
+                                <span
+                                    className='w-2 h-2 rounded-full bg-success shrink-0 animate-pulse'
+                                    role='status'
+                                    aria-label='Has activity'
+                                />
                             )}
-                        </div>
+                        </TabStripItem>
                     );
                 })}
             </div>
-        </div>
+        </TabStrip>
     );
 };

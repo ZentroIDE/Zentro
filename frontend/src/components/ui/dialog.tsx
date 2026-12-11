@@ -85,10 +85,7 @@ const DialogContent = React.forwardRef<
                     ref={ref}
                     style={draggableBackdrop ? { ...style, ...WINDOW_NO_DRAG_STYLE } : style}
                     className={cn(
-                        'fixed z-modal w-full bg-background rounded-md text-card-foreground shadow-[--elevation-md]',
-                        'data-[state=open]:animate-in data-[state=closed]:animate-out',
-                        'data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0',
-                        'data-[state=open]:zoom-in-[0.985] data-[state=closed]:zoom-out-[0.985]',
+                        'fixed z-modal w-full bg-background rounded-md text-card-foreground shadow-elevation-md',
                         'data-[state=open]:duration-320 data-[state=closed]:duration-220',
                         'data-[state=open]:ease-out data-[state=closed]:ease-in',
                         isFullScreen

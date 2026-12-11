@@ -77,6 +77,13 @@ export function useResultPanelRowDetailSync({
                     }),
             ),
             row: rowValues,
+            isDraft: displayRow.kind !== 'persisted',
+            originalRow:
+                displayRow.kind === 'persisted'
+                    ? result.rows[
+                          (displayRow.persistedIndex as number) - (result.windowStartOffset ?? 0)
+                      ]
+                    : undefined,
             tableName: qualifiedTableName || result.tableName,
             primaryKeys: result.primaryKeys,
             blurredColumnIndexes,

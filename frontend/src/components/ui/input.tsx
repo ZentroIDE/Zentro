@@ -54,7 +54,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
                 disabled={disabled}
                 aria-busy={state === 'loading' ? true : undefined}
                 className={cn(
-                    'flex w-full rounded-md border font-sans text-foreground transition-colors duration-fast outline-none',
+                    'flex w-full rounded-md border border-border font-sans text-foreground transition-colors duration-fast outline-none',
                     'placeholder:text-muted-foreground',
                     TEXT_ENTRY_FOCUS_CLASS,
                     'file:border-0 file:bg-transparent file:font-medium file:text-foreground',

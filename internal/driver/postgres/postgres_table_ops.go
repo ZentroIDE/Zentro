@@ -11,6 +11,37 @@ import (
 	"zentro/internal/models"
 )
 
+// FetchSchemaColumns lists all columns of all tables/views in a schema with a
+// single pg_catalog query (no per-table sequence/comment lookups).
+func (d *PostgresDriver) FetchSchemaColumns(ctx context.Context, db *sql.DB, schema string) ([]*models.ColumnRef, error) {
+	query := `
+		SELECT c.relname, a.attname, format_type(a.atttypid, a.atttypmod),
+			COALESCE(bool_or(i.indisprimary), false)
+		FROM pg_class c
+		JOIN pg_namespace n ON n.oid = c.relnamespace
+		JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+		LEFT JOIN pg_index i ON i.indrelid = c.oid AND i.indisprimary AND a.attnum = ANY(i.indkey)
+		WHERE n.nspname = $1 AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
+		GROUP BY c.relname, a.attnum, a.attname, a.atttypid, a.atttypmod
+		ORDER BY c.relname, a.attnum;
+	`
+	rows, err := db.QueryContext(ctx, query, schema)
+	if err != nil {
+		return nil, fmt.Errorf("postgres: fetch schema columns: %w", err)
+	}
+	defer rows.Close()
+
+	var cols []*models.ColumnRef
+	for rows.Next() {
+		ref := &models.ColumnRef{Schema: schema}
+		if err := rows.Scan(&ref.Table, &ref.Column, &ref.DataType, &ref.IsPrimaryKey); err != nil {
+			return nil, err
+		}
+		cols = append(cols, ref)
+	}
+	return cols, rows.Err()
+}
+
 // FetchTableColumns returns detailed column definitions for a given table.
 func (d *PostgresDriver) FetchTableColumns(ctx context.Context, db *sql.DB, schema, table string) ([]*models.ColumnDef, error) {
 	query := `
@@ -28,13 +59,23 @@ func (d *PostgresDriver) FetchTableColumns(ctx context.Context, db *sql.DB, sche
 			COALESCE(c.identity_generation, '')            AS identity_generation,
 			COALESCE(seq.sequence_schema, '')              AS sequence_schema,
 			COALESCE(seq.sequence_name, '')                AS sequence_name,
-			CASE WHEN tc.constraint_type = 'PRIMARY KEY' THEN true ELSE false END AS is_primary_key,
+			-- EXISTS, not a join: a column in several constraints, or a constraint name
+			-- reused in another schema, would otherwise repeat the column.
+			EXISTS (
+				SELECT 1
+				FROM information_schema.key_column_usage kcu
+				JOIN information_schema.table_constraints tc
+					ON tc.constraint_schema = kcu.constraint_schema
+					AND tc.constraint_name = kcu.constraint_name
+					AND tc.table_schema = kcu.table_schema
+					AND tc.table_name = kcu.table_name
+				WHERE tc.constraint_type = 'PRIMARY KEY'
+					AND kcu.table_schema = c.table_schema
+					AND kcu.table_name = c.table_name
+					AND kcu.column_name = c.column_name
+			) AS is_primary_key,
 			COALESCE(pgd.description, '') AS description
 		FROM information_schema.columns c
-		LEFT JOIN information_schema.key_column_usage kcu
-			ON c.table_schema = kcu.table_schema AND c.table_name = kcu.table_name AND c.column_name = kcu.column_name
-		LEFT JOIN information_schema.table_constraints tc
-			ON kcu.constraint_name = tc.constraint_name AND tc.constraint_type = 'PRIMARY KEY'
 		LEFT JOIN LATERAL (
 			SELECT
 				seq_ns.nspname AS sequence_schema,

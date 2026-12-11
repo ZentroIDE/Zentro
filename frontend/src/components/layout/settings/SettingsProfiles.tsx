@@ -42,13 +42,13 @@ export const SettingsProfiles: React.FC<Props> = ({
                 </SettingField>
 
                 <div className='flex flex-wrap items-center gap-2.5'>
-                    <Button onClick={onExportProfile} variant='outline' size='sm'>
+                    <Button onClick={onExportProfile} variant='outline' size='default'>
                         Export Profile
                     </Button>
                     <Button
                         onClick={() => profileInputRef.current?.click()}
                         variant='outline'
-                        size='sm'
+                        size='default'
                     >
                         Import Profile
                     </Button>

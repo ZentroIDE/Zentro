@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useConnectionStore } from '../../stores/connectionStore';
 import { useSettingsStore } from '../../stores/settingsStore';
 import { useSchemaStore } from '../../stores/schemaStore';
-import { cn } from '../../lib/cn';
+import { ScrollArea } from '../../components/ui';
 import { useDatabaseExplorerModel } from './useDatabaseExplorerModel';
 import { useSidebarPanelState } from '../../stores/sidebarUiStore';
 import { EXPLORER_PANEL_STATE_DEFAULT } from '../../components/sidebar/sidebarPanelStateDefaults';
@@ -99,14 +99,22 @@ const ConnectedDatabaseExplorer: React.FC<ConnectedDatabaseExplorerProps> = ({
         updateExplorerUiState({ selectedSchema: ALL_SCHEMAS_VALUE });
     }, [schemaTreeKey, updateExplorerUiState]);
 
-    const { categories, isLoading, hasLoadedSchemas, isFiltering, isSchemaExpanded, toggleSchema } =
-        useDatabaseExplorerModel({
-            profileName,
-            dbName,
-            driver,
-            filter,
-            fuzzyMatch,
-        });
+    const {
+        categories,
+        isLoading,
+        loadProgress,
+        hasLoadedSchemas,
+        loadFailed,
+        isFiltering,
+        isSchemaExpanded,
+        toggleSchema,
+    } = useDatabaseExplorerModel({
+        profileName,
+        dbName,
+        driver,
+        filter,
+        fuzzyMatch,
+    });
 
     const {
         availableSchemas,
@@ -192,9 +200,15 @@ const ConnectedDatabaseExplorer: React.FC<ConnectedDatabaseExplorerProps> = ({
     // never disagree about whether a filter is active.
     const emptyMessage = useMemo(() => {
         if (isLoading && !hasLoadedSchemas) return 'Loading schemas...';
+        if (loadFailed) return 'Failed to load schemas. Use Refresh to try again.';
         if (!activeCategory) return 'No categories found';
+        const activeStatus = loadProgress?.status[activeCategory.key];
+        if (activeStatus === 'loading') return `Loading ${activeCategory.label.toLowerCase()}...`;
+        if (activeStatus === 'error') {
+            return `Failed to load ${activeCategory.label.toLowerCase()}. Use Refresh to try again.`;
+        }
         return isFiltering ? 'No matches in this group' : 'No objects';
-    }, [activeCategory, hasLoadedSchemas, isFiltering, isLoading]);
+    }, [activeCategory, hasLoadedSchemas, isFiltering, isLoading, loadFailed, loadProgress]);
 
     return (
         <div className='flex flex-col h-full overflow-hidden' data-tour='database-explorer'>
@@ -212,6 +226,7 @@ const ConnectedDatabaseExplorer: React.FC<ConnectedDatabaseExplorerProps> = ({
             <div className='flex-1 min-h-0 flex flex-col p-0.5 overflow-hidden'>
                 <CategoryList
                     categories={visibleCategories}
+                    loadProgress={loadProgress}
                     activeCategoryKey={activeCategory?.key}
                     onSelectCategory={categoryKey =>
                         updateExplorerUiState({ activeCategoryKey: categoryKey })
@@ -220,14 +235,15 @@ const ConnectedDatabaseExplorer: React.FC<ConnectedDatabaseExplorerProps> = ({
                     focusCategoryRef={focusCategoryRef}
                 />
 
-                <div
-                    ref={objectListRef}
-                    className={cn(
-                        'min-h-0 flex-1',
-                        // The list owns its own scrolling: the virtualizer needs
-                        // this element as its scroll host.
-                        'overflow-y-auto overflow-x-hidden',
-                    )}
+                {/* The list owns its own scrolling: the virtualizer needs the viewport as its
+                    scroll host. The scrollbar is an absolutely positioned overlay, so rows keep
+                    the full width instead of being narrowed by a native scrollbar. Radix wraps
+                    the content in display: table, which would stop long names from truncating. */}
+                <ScrollArea
+                    type='hover'
+                    className='min-h-0 flex-1'
+                    viewportRef={objectListRef}
+                    viewportClassName='[&>div]:block!'
                 >
                     <ExplorerList
                         category={activeCategory}
@@ -252,7 +268,7 @@ const ConnectedDatabaseExplorer: React.FC<ConnectedDatabaseExplorerProps> = ({
                         onExitUp={() => focusCategoryRef.current?.()}
                         focusRowRef={focusTreeRowRef}
                     />
-                </div>
+                </ScrollArea>
             </div>
             {writeSafetyModals}
         </div>

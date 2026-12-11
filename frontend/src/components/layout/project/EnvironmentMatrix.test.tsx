@@ -168,6 +168,58 @@ describe('EnvironmentMatrix', () => {
         expect(screen.queryByTestId('env-binding-picker')).not.toBeInTheDocument();
     });
 
+    it('makes the binding a real button, with unbind outside it (no nested buttons)', () => {
+        render(
+            <EnvironmentMatrix
+                connections={[makeProfile()]}
+                getBinding={envKey =>
+                    envKey === 'dev' ? { connectionRef: 'conn-dev-pg', database: 'appdb' } : null
+                }
+                onOpenEnv={vi.fn()}
+                onBind={vi.fn()}
+                onUnbind={vi.fn()}
+                onManageConnections={vi.fn()}
+            />,
+        );
+        const trigger = screen.getByText('appdb').closest('button');
+        expect(trigger).not.toBeNull();
+        expect(trigger?.getAttribute('role')).toBeNull();
+        const unbind = screen.getByTitle('Unbind');
+        expect(unbind.closest('button')).toBe(unbind);
+        expect(trigger?.contains(unbind)).toBe(false);
+    });
+
+    it('asks before unbinding Production, and unbinds only on confirm', () => {
+        const onUnbind = vi.fn();
+        render(
+            <EnvironmentMatrix
+                connections={[makeProfile()]}
+                getBinding={envKey =>
+                    envKey === 'pro' ? { connectionRef: 'conn-dev-pg', database: 'appdb' } : null
+                }
+                onOpenEnv={vi.fn()}
+                onBind={vi.fn()}
+                onUnbind={onUnbind}
+                onManageConnections={vi.fn()}
+            />,
+        );
+        fireEvent.click(screen.getByTitle('Unbind'));
+        expect(onUnbind).not.toHaveBeenCalled();
+        expect(screen.getByText('Unbind Production?')).toBeInTheDocument();
+
+        fireEvent.click(screen.getByTitle('Keep'));
+        expect(onUnbind).not.toHaveBeenCalled();
+        expect(screen.queryByText('Unbind Production?')).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByTitle('Unbind'));
+        fireEvent.click(
+            screen
+                .getByText('Unbind Production?')
+                .parentElement!.querySelector('[title="Unbind"]') as HTMLElement,
+        );
+        expect(onUnbind).toHaveBeenCalledWith('pro');
+    });
+
     it('opens the picker, lists live databases per connection, and binds on click', async () => {
         const onBind = vi.fn();
         const onOpenEnv = vi.fn();

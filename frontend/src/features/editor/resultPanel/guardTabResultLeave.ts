@@ -32,6 +32,21 @@ export function getDirtyResultKeys(tabId: string): string[] {
 }
 
 /**
+ * Whether ANY tab, in ANY project, currently holds unsaved table data edits
+ * (draft rows, edited cells, pending deletes). Used by the app-exit guard —
+ * unlike `getDirtyResultKeys`, it can't stop at the active project's bucket:
+ * a project switched away from still keeps its unsaved edits in memory, and
+ * those would otherwise be silently dropped on quit without ever being asked
+ * about.
+ */
+export function hasAnyDirtyResult(): boolean {
+    const { projectResults } = useResultStore.getState();
+    return Object.values(projectResults).some(bucket =>
+        Object.values(bucket).some(result => getDataDirtyCount(result) > 0),
+    );
+}
+
+/**
  * `guardResultLeave` for a query tab. Its edits sit in the result store, so
  * they survive the panel unmounting (another tab in front, result panel
  * collapsed, Explain/Audit shown instead). In that case the tab is brought to

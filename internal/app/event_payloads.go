@@ -33,12 +33,45 @@ type SchemaErrorEvent struct {
 	ProfileName string `json:"profileName"`
 	DBName      string `json:"dbName"`
 	Error       string `json:"error"`
+	// Cancelled marks a load stopped on purpose (connection changed); the
+	// frontend clears its loading flag but does not report it as a failure.
+	Cancelled bool `json:"cancelled,omitempty"`
 }
 
 type SchemaLoadedEvent struct {
 	ProfileName string               `json:"profileName"`
 	DBName      string               `json:"dbName"`
 	Schemas     []*models.SchemaNode `json:"schemas"`
+}
+
+// SchemaSkeletonEvent opens a schema load. Epoch identifies the load, so the
+// frontend can drop category events from one that was superseded.
+type SchemaSkeletonEvent struct {
+	ProfileName         string   `json:"profileName"`
+	DBName              string   `json:"dbName"`
+	Epoch               uint64   `json:"epoch"`
+	Schemas             []string `json:"schemas"`
+	SupportedCategories []string `json:"supportedCategories"`
+}
+
+// SchemaCategoryEvent carries one catalog group's objects. Schemas holds every
+// schema of the tree with only Categories filled in.
+type SchemaCategoryEvent struct {
+	ProfileName string               `json:"profileName"`
+	DBName      string               `json:"dbName"`
+	Epoch       uint64               `json:"epoch"`
+	Group       string               `json:"group"`
+	Categories  []string             `json:"categories"`
+	Schemas     []*models.SchemaNode `json:"schemas"`
+}
+
+type SchemaCategoryErrorEvent struct {
+	ProfileName string   `json:"profileName"`
+	DBName      string   `json:"dbName"`
+	Epoch       uint64   `json:"epoch"`
+	Group       string   `json:"group"`
+	Categories  []string `json:"categories"`
+	Error       string   `json:"error"`
 }
 
 type QueryStartedEvent struct {

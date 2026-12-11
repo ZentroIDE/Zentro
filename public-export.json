@@ -11,6 +11,7 @@
     ".github/workflows/release.yml",
     "docs/TECH-DEBT.md",
     ".agent/",
+    ".agents/",
     ".codex/",
     ".cursor/",
     "docs/agents/"

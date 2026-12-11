@@ -36,3 +36,32 @@ export function approveEnabled(opts: {
     }
     return true;
 }
+
+/** What the reviewer must still do before Approve works, or should know first.
+ *  One short line each, in the order they matter. */
+export function approvalHelp(opts: {
+    env: string;
+    friction: ChangeFriction;
+    confirmation: string;
+    cooldownRemainingMs: number;
+    impactUnavailable: boolean;
+}): string[] {
+    const help: string[] = [];
+    if (
+        opts.friction.requireTypedConfirm &&
+        opts.confirmation.trim().toLowerCase() !== opts.env.toLowerCase()
+    ) {
+        help.push(`Type ${opts.env} in the box below to unlock Approve.`);
+    }
+    if (opts.friction.cooldownSeconds > 0 && opts.cooldownRemainingMs > 0) {
+        help.push(
+            `Read the change first: Approve unlocks in ${Math.ceil(opts.cooldownRemainingMs / 1000)}s.`,
+        );
+    }
+    if (opts.impactUnavailable) {
+        help.push(
+            'The row count is unknown: check the SQL and its values yourself before approving.',
+        );
+    }
+    return help;
+}

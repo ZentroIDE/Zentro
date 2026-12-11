@@ -33,12 +33,44 @@ describe('aiChatStore streaming', () => {
     afterEach(() => {
         resetApiGateway();
         useAIChatStore.setState({
+            scope: null,
+            sessions: [],
             session: null,
             pending: null,
             grants: {},
             error: '',
             notice: '',
         });
+    });
+
+    it('drops the open chat and list when the project or changes', () => {
+        const cancelChat = vi.fn(async () => ({ ok: true as const, data: undefined }));
+        setApiGateway({ ai: { cancelChat } } as unknown as ApiGateway);
+        const { bindScope } = useAIChatStore.getState();
+
+        bindScope('p1');
+        useAIChatStore.setState({
+            session,
+            sessions: [{ id: 's1', title: 'Chat', model: '', updatedAt: '', turnCount: 0 }],
+        });
+        bindScope('p1');
+        expect(useAIChatStore.getState().session).toEqual(session);
+
+        useAIChatStore.setState({
+            pending: {
+                requestId: 'r1',
+                question: 'q',
+                text: '',
+                startedAt: 0,
+                tools: [],
+                rounds: [],
+            },
+        });
+        bindScope('p2');
+        expect(useAIChatStore.getState().session).toBeNull();
+        expect(useAIChatStore.getState().sessions).toEqual([]);
+        expect(useAIChatStore.getState().pending).toBeNull();
+        expect(cancelChat).toHaveBeenCalledWith('r1');
     });
 
     it('adds deltas only to the request that is pending', async () => {

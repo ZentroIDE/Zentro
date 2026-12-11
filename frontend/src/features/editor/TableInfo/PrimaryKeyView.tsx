@@ -404,7 +404,7 @@ export const PrimaryKeyView: React.FC<PrimaryKeyViewProps> = ({
                                 variant='ghost'
                                 onClick={() => dropConfirm.request(pk.name)}
                                 disabled={saving}
-                                className='h-6 px-2 text-label text-destructive/70 opacity-0 group-hover:opacity-100 transition-opacity ui-interactive-ghost-destructive'
+                                className='h-6 px-2 text-label text-destructive opacity-0 group-hover:opacity-100 transition-opacity ui-interactive-ghost-destructive'
                             >
                                 <Trash2 size={11} />
                             </Button>
@@ -442,7 +442,7 @@ export const PrimaryKeyView: React.FC<PrimaryKeyViewProps> = ({
                                     {pkDraft.columns.length > 0 ? (
                                         pkDraft.columns.join(', ')
                                     ) : (
-                                        <span className='italic text-muted-foreground/50'>
+                                        <span className='italic text-text-muted'>
                                             click to select columns
                                         </span>
                                     )}

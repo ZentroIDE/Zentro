@@ -34,6 +34,7 @@ export interface TabResult {
     isSelect: boolean;
     hasMore: boolean;
     totalCount?: number;
+    /** The total came from the catalog's row statistics, not a COUNT(*): close, not exact. */
     offset: number;
     isFetchingMore: boolean;
     tableName?: string;

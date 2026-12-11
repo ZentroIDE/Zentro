@@ -36,7 +36,7 @@ export class PluginErrorBoundary extends Component<Props, State> {
                 this.props.fallback ?? (
                     <span
                         title={`Plugin ${this.props.pluginId} crashed`}
-                        className='inline-flex items-center gap-1 rounded-md bg-destructive/10 px-1.5 py-0.5 text-[11px] text-destructive'
+                        className='inline-flex items-center gap-1 rounded-md bg-destructive/10 px-1.5 py-0.5 text-label text-destructive'
                     >
                         ⚠ {this.props.pluginId}
                     </span>

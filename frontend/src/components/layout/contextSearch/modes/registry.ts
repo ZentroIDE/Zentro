@@ -6,6 +6,7 @@ import { scriptMode } from './scriptMode';
 import { commandMode } from './commandMode';
 import { gitMode } from './gitMode';
 import { envMode } from './envMode';
+import { fieldMode } from './fieldMode';
 import { gotoLineMode } from './gotoLineMode';
 import { helpMode } from './helpMode';
 import { scopeMode } from './scopeMode';
@@ -20,6 +21,7 @@ export const SEARCH_MODES: SearchModeDescriptor[] = [
     commandMode,
     gitMode,
     envMode,
+    fieldMode,
     gotoLineMode,
     helpMode,
     scopeMode,

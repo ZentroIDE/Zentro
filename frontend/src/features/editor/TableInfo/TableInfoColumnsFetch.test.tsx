@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import type { ApiGateway } from '../../../platform/apiGateway';
 import { resetApiGateway, setApiGateway } from '../../../platform/apiGatewayRuntime';
 import { useEditorStore } from '../../../stores/editorStore';
@@ -146,5 +146,27 @@ describe('TableInfo column loading', () => {
         const cached = useSchemaStore.getState().cachedColumns[CACHE_KEY];
         expect(cached).toBeDefined();
         expect(cached?.columns.map(column => column.Name)).toEqual(['No_']);
+    });
+
+    // The header and tabs must not wait for the column fetch: only the column list does.
+    it('shows the table header while the columns are still loading', async () => {
+        const gateway = installGateway();
+        gateway.fetchTableColumns.mockImplementation(() => new Promise(() => {}) as never);
+
+        render(
+            React.createElement(
+                ToastProvider,
+                null,
+                React.createElement(TableInfo, {
+                    tabId: TAB_ID,
+                    tableName: `${SCHEMA}.${TABLE}`,
+                }),
+            ),
+        );
+
+        await waitFor(() => expect(gateway.fetchTableColumns).toHaveBeenCalled());
+        expect(screen.getAllByText(TABLE).length).toBeGreaterThan(0);
+        // Before, this text replaced the whole tab (Data included) until the fetch finished.
+        expect(screen.queryByText('Fetching table schema...')).toBeNull();
     });
 });

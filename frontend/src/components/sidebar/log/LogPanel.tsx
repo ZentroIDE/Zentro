@@ -2,8 +2,7 @@
 
 import React from 'react';
 import type { app } from '../../../../wailsjs/go/models';
-import { cn } from '../../../lib/cn';
-import { TAB_STRIP_BAR_CLASS, TAB_STRIP_ITEM_CLASS, TAB_STRIP_ITEM_ACTIVE_CLASS } from '../../ui';
+import { Tabs, TabsList, TabsTrigger } from '../../ui';
 import { useSidebarPanelState } from '../../../stores/sidebarUiStore';
 import { LOGS_PANEL_STATE_DEFAULT } from '../sidebarPanelStateDefaults';
 import { LogFilterBar } from './LogFilterBar';
@@ -40,33 +39,24 @@ export const LogPanel: React.FC = () => {
 
     return (
         <div className='flex flex-col h-full overflow-hidden'>
-            <div className={cn(TAB_STRIP_BAR_CLASS, 'rounded-t-md')} role='tablist'>
-                {VIEWS.map(v => {
-                    const isActive = activeView === v.id;
-                    return (
-                        <div
+            <Tabs
+                value={activeView}
+                onValueChange={value =>
+                    setPanelState(s => ({ ...s, activeView: value as LogView }))
+                }
+            >
+                <TabsList className='h-9 w-full justify-start gap-1 rounded-t-md rounded-b-none bg-card p-1'>
+                    {VIEWS.map(v => (
+                        <TabsTrigger
                             key={v.id}
-                            role='tab'
-                            aria-selected={isActive}
-                            tabIndex={0}
-                            className={cn(
-                                TAB_STRIP_ITEM_CLASS,
-                                'rounded-t-md',
-                                isActive && TAB_STRIP_ITEM_ACTIVE_CLASS,
-                            )}
-                            onClick={() => setPanelState(s => ({ ...s, activeView: v.id }))}
-                            onKeyDown={e => {
-                                if (e.key === 'Enter' || e.key === ' ') {
-                                    e.preventDefault();
-                                    setPanelState(s => ({ ...s, activeView: v.id }));
-                                }
-                            }}
+                            value={v.id}
+                            className='rounded-md ui-interactive-primary-tab'
                         >
                             {v.label}
-                        </div>
-                    );
-                })}
-            </div>
+                        </TabsTrigger>
+                    ))}
+                </TabsList>
+            </Tabs>
 
             <LogFilterBar
                 filter={filter}

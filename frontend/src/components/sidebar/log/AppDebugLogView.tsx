@@ -12,6 +12,7 @@ import { cn } from '../../../lib/cn';
 import { Button } from '../../ui';
 import { registerLogLanguages } from './logHighlight';
 import { useMonacoTheme } from '../../../lib/theme';
+import { defineAppMonacoThemes } from '../../../app/useThemeManager';
 
 const LEVEL_PAD = 5;
 
@@ -73,7 +74,7 @@ export const AppDebugLogView: React.FC = () => {
                 <Button
                     type='button'
                     variant='link'
-                    size='sm'
+                    size='default'
                     title={logPath ? `Open in explorer: ${logPath}` : ''}
                     disabled={!logPath}
                     onClick={() =>
@@ -94,7 +95,7 @@ export const AppDebugLogView: React.FC = () => {
                         size='icon'
                         onClick={() => setShowTimestamp(v => !v)}
                         title={showTimestamp ? 'Hide timestamp' : 'Show timestamp'}
-                        className={cn(!showTimestamp && 'text-muted-foreground/40')}
+                        className={cn(!showTimestamp && 'text-text-muted')}
                     >
                         <Clock size={12} />
                     </Button>
@@ -123,7 +124,10 @@ export const AppDebugLogView: React.FC = () => {
                         language='applog'
                         value={content}
                         theme={monacoTheme}
-                        beforeMount={registerLogLanguages}
+                        beforeMount={monaco => {
+                            defineAppMonacoThemes(monaco);
+                            registerLogLanguages(monaco);
+                        }}
                         onMount={handleMount}
                         options={{
                             readOnly: true,

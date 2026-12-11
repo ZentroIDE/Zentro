@@ -278,7 +278,7 @@ export const SourceControlPanel: React.FC = () => {
                 action={
                     <Button
                         variant='default'
-                        size='sm'
+                        size='default'
                         onClick={() => void handleInitRepo()}
                         disabled={initLoading}
                     >
@@ -407,7 +407,7 @@ export const SourceControlPanel: React.FC = () => {
                         />
                         <Button
                             variant='default'
-                            size='sm'
+                            size='default'
                             onClick={() => void handleCommit()}
                             disabled={staged.length === 0 || isCommitting}
                             title='Commit staged changes'

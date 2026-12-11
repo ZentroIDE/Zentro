@@ -42,7 +42,7 @@ export function SensitiveNotice({ matches, busy, onKeep }: SensitiveNoticeProps)
                         code), send anyway. Otherwise edit your message.
                     </p>
                 </div>
-                <Button type='button' disabled={busy} onClick={onKeep}>
+                <Button variant='secondary' type='button' disabled={busy} onClick={onKeep}>
                     Send anyway
                 </Button>
             </div>
@@ -99,7 +99,7 @@ export function AssistantReview({
                     <p className='min-w-0 flex-1 text-small'>
                         Zentro sends data only to hosts you allow. {review.host} is new.
                     </p>
-                    <Button type='button' disabled={busy} onClick={onAllowHost}>
+                    <Button variant='secondary' type='button' disabled={busy} onClick={onAllowHost}>
                         Allow
                     </Button>
                 </div>
@@ -146,6 +146,7 @@ export function AssistantReview({
                         Allow for project
                     </Button>
                     <Button
+                        variant='secondary'
                         type='button'
                         aria-label='Allow for this chat'
                         title='Allow for this chat'

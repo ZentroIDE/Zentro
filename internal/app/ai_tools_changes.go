@@ -5,6 +5,8 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -24,9 +26,9 @@ var aiProposeChangeTool = aiTool{
 		Parameters: json.RawMessage(`{"type":"object","properties":{` +
 			`"env":{"type":"string","description":"dev, sta, or pro. Required; never inferred."},` +
 			`"sql":{"type":"string","description":"One or more statements, at most 20 and 50 KB."},` +
-			`"params":{"type":"array","description":"Placeholder values. null means the reviewer types it."},` +
-			`"title":{"type":"string","description":"At most 80 characters."},` +
-			`"rationale":{"type":"string","description":"At most 500 characters."},` +
+			`"params":{"type":"array","description":"One real value per placeholder ($1..$n or ?), in order. Required whenever sql has placeholders. Never null: write NULL in the sql to set a NULL. The reviewer cannot type values."},` +
+			`"title":{"type":"string","description":"At most 80 characters. Write in the language the user is speaking."},` +
+			`"rationale":{"type":"string","description":"At most 500 characters. Write in the language the user is speaking."},` +
 			aiExplanationSchema +
 			`},"required":["env","sql","explanation"],"additionalProperties":false}`),
 	},
@@ -67,7 +69,7 @@ var aiListChangesTool = aiTool{
 		Name:        "list_changes",
 		Description: "List write proposals of the open project.",
 		Parameters: json.RawMessage(`{"type":"object","properties":{` +
-			`"state":{"type":"string","description":"Filter by state. Defaults to pending."},` +
+			`"state":{"type":"string","description":"One of pending, approved, executing, succeeded, failed, rejected, expired, cancelled, or all. Defaults to pending."},` +
 			`"env":{"type":"string"},` +
 			`"since":{"type":"string"},` +
 			`"limit":{"type":"integer","minimum":1,"maximum":50}` +
@@ -90,6 +92,15 @@ type aiProposeChangeDTO struct {
 	CooldownSeconds      int                   `json:"cooldownSeconds"`
 	Analysis             *AIProposalAnalysis   `json:"analysis,omitempty"`
 	Deduplicated         bool                  `json:"deduplicated"`
+	// PreviouslyRejected is set when a person already rejected this exact change.
+	PreviouslyRejected *aiRejectedBefore `json:"previouslyRejected,omitempty"`
+}
+
+type aiRejectedBefore struct {
+	ID        string `json:"id"`
+	DecidedAt string `json:"decidedAt"`
+	Note      string `json:"note,omitempty"`
+	Hint      string `json:"hint"`
 }
 
 type aiChangeStatusDTO struct {
@@ -104,7 +115,7 @@ type aiChangeStatusDTO struct {
 	PerStatement      []AIProposalExecResult `json:"perStatement"`
 	RestorePointID    string                 `json:"restorePointId,omitempty"`
 	RejectionNote     string                 `json:"rejectionNote,omitempty"`
-	RetryAfterSeconds int                    `json:"retryAfterSeconds"`
+	RetryAfterSeconds int                    `json:"retryAfterSeconds,omitempty"`
 }
 
 type aiChangeListItemDTO struct {
@@ -152,6 +163,9 @@ func proposeChangeTool(ctx context.Context, s *AIService, _ ai.Catalog, args jso
 	tokens, tokErr := db.Tokenize("", in.SQL)
 	if tokErr != nil {
 		return nil, failTool(aiCodeSQLUnsupported, "this SQL uses a form propose_change cannot analyze", "Rewrite it without U&-escaped identifiers.")
+	}
+	if err := checkProposalParams(in.SQL, tokens, in.Params); err != nil {
+		return nil, err
 	}
 	stmts := db.SplitTokens(tokens)
 	if len(stmts) == 0 {
@@ -212,7 +226,7 @@ func proposeChangeTool(ctx context.Context, s *AIService, _ ai.Catalog, args jso
 			}
 		}
 		statements = append(statements, AIProposalStatement{
-			N: i + 1, Kind: string(st.Operation), Risk: statementRiskLevel(st), Rules: rules,
+			N: i + 1, Kind: string(st.Operation), Risk: proposalRiskLevel(st), Rules: rules,
 		})
 	}
 	title := strings.TrimSpace(in.Title)
@@ -223,6 +237,7 @@ func proposeChangeTool(ctx context.Context, s *AIService, _ ai.Catalog, args jso
 		State:                aiProposalPending,
 		Title:                title,
 		Rationale:            in.Rationale,
+		Source:               agentNameFrom(ctx),
 		Env:                  env.Key,
 		SQL:                  in.SQL,
 		SQLNormalized:        normalized,
@@ -243,6 +258,7 @@ func proposeChangeTool(ctx context.Context, s *AIService, _ ai.Catalog, args jso
 		Explanation:          &explanation,
 		Checks:               checks,
 	}
+	rejectedBefore := s.previouslyRejected(projectID, prop)
 	saved, deduped, err := s.proposals().create(projectID, prop)
 	if err != nil {
 		return nil, err
@@ -253,7 +269,7 @@ func proposeChangeTool(ctx context.Context, s *AIService, _ ai.Catalog, args jso
 		ID: saved.ID, State: saved.State, ExpiresAt: saved.ExpiresAt, Title: saved.Title,
 		Statements: saved.Statements, Verdict: saved.Verdict,
 		RequiresTypedConfirm: saved.RequiresTypedConfirm, CooldownSeconds: saved.CooldownSeconds,
-		Deduplicated: deduped,
+		Deduplicated: deduped, PreviouslyRejected: rejectedBefore,
 	}
 	if settings.AllowReadData {
 		a := saved.Analysis
@@ -360,12 +376,16 @@ func getChangeStatusTool(_ context.Context, s *AIService, _ ai.Catalog, args jso
 	if prop.PerStatement == nil {
 		prop.PerStatement = []AIProposalExecResult{}
 	}
+	retryAfter := 0
+	if prop.State == aiProposalPending || prop.State == aiProposalExecuting {
+		retryAfter = 3
+	}
 	return aiChangeStatusDTO{
 		ID: prop.ID, State: prop.State, Title: prop.Title, Env: prop.Env,
 		CreatedAt: prop.CreatedAt, ExpiresAt: prop.ExpiresAt, DecidedAt: prop.DecidedAt,
 		ExecutedAt: prop.ExecutedAt, PerStatement: prop.PerStatement,
 		RestorePointID: prop.RestorePointID, RejectionNote: prop.RejectionNote,
-		RetryAfterSeconds: 3,
+		RetryAfterSeconds: retryAfter,
 	}, nil
 }
 
@@ -422,6 +442,10 @@ func listChangesTool(_ context.Context, s *AIService, _ ai.Catalog, args json.Ra
 	if wantState == "" {
 		wantState = aiProposalPending
 	}
+	if wantState != "all" && !isProposalState(wantState) {
+		return nil, failTool(aiCodeInvalidArgument, fmt.Sprintf("%q is not a proposal state", wantState),
+			"Use pending, approved, executing, succeeded, failed, rejected, expired, cancelled, or all.")
+	}
 	limit := in.Limit
 	if limit <= 0 {
 		limit = 20
@@ -431,7 +455,7 @@ func listChangesTool(_ context.Context, s *AIService, _ ai.Catalog, args json.Ra
 	}
 	out := make([]aiChangeListItemDTO, 0, limit)
 	for _, prop := range all {
-		if prop.State != wantState {
+		if wantState != "all" && prop.State != wantState {
 			continue
 		}
 		if in.Env != "" && !strings.EqualFold(prop.Env, in.Env) {
@@ -464,7 +488,78 @@ func (s *AIService) emitProposalChanged(prop AIChangeProposal) {
 	if s.emitter == nil {
 		return
 	}
-	s.emitter.Emit(context.Background(), constant.EventAIProposalChanged, AIProposalChangedEvent{
+	// Wails exits the whole process when EventsEmit gets a context that is not its own.
+	ctx := s.appCtx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	s.emitter.Emit(ctx, constant.EventAIProposalChanged, AIProposalChangedEvent{
 		ID: prop.ID, State: prop.State, Env: prop.Env, Title: prop.Title,
 	})
+}
+
+// checkProposalParams makes the agent pass every value itself: the review has
+// no way to type one, so a missing or null param could never be approved.
+func checkProposalParams(sql string, tokens []db.Token, params []json.RawMessage) error {
+	needed, numbered := 0, 0
+	for _, tok := range tokens {
+		if tok.Kind != db.TokenPlaceholder {
+			continue
+		}
+		text := sql[tok.Start:tok.End]
+		switch {
+		case text == "?":
+			needed++
+		case strings.HasPrefix(text, "$"):
+			if n, err := strconv.Atoi(text[1:]); err == nil && n > numbered {
+				numbered = n
+			}
+		default:
+			return failTool(aiCodeInvalidArgument, "use $1..$n or ? placeholders, not "+text, "Pass the values in params, in order.")
+		}
+	}
+	needed += numbered
+	if len(params) != needed {
+		return failTool(aiCodeInvalidArgument,
+			fmt.Sprintf("sql has %d placeholder(s) but params has %d value(s)", needed, len(params)),
+			"Pass one real value per placeholder, in order. The reviewer cannot type values.")
+	}
+	if hasNullParam(params) {
+		return failTool(aiCodeInvalidArgument, "params must not hold null", "Pass the real value. To set a NULL, write NULL in the sql instead of a placeholder.")
+	}
+	return nil
+}
+
+func isProposalState(state string) bool {
+	switch state {
+	case aiProposalPending, aiProposalApproved, aiProposalExecuting, aiProposalSucceeded,
+		aiProposalFailed, aiProposalRejected, aiProposalExpired, aiProposalCancelled:
+		return true
+	}
+	return false
+}
+
+// previouslyRejected finds the latest identical change a person rejected, so
+// an agent that resends it is told, with the reviewer's note, instead of
+// quietly asking again.
+func (s *AIService) previouslyRejected(projectID string, prop AIChangeProposal) *aiRejectedBefore {
+	all, err := s.proposals().list(projectID)
+	if err != nil {
+		return nil
+	}
+	var latest *AIChangeProposal
+	for i := range all {
+		p := &all[i]
+		if p.State == aiProposalRejected && p.Env == prop.Env && p.SQLHash == prop.SQLHash &&
+			(latest == nil || p.DecidedAt > latest.DecidedAt) {
+			latest = p
+		}
+	}
+	if latest == nil {
+		return nil
+	}
+	return &aiRejectedBefore{
+		ID: latest.ID, DecidedAt: latest.DecidedAt, Note: latest.RejectionNote,
+		Hint: "A person rejected this exact change. Change it according to the note, or ask the user, before proposing it again.",
+	}
 }

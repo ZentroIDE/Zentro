@@ -71,12 +71,12 @@ type Preferences struct {
 	AccentColor      string            `json:"accent_color"`       // hex string, "" = use CSS default
 	Density          string            `json:"density"`            // "compact" | "comfortable" | "spacious"
 	ChunkSize        int               `json:"chunk_size"`         // default 500
+	FetchBatchSize   int               `json:"fetch_batch_size"`   // rows per fetch request, default 500
 	ToastPlacement   string            `json:"toast_placement"`    // default bottom-left
 	QueryTimeout     int               `json:"query_timeout"`      // seconds, default 60
 	ConnectTimeout   int               `json:"connect_timeout"`    // seconds, default 10
 	SchemaTimeout    int               `json:"schema_timeout"`     // seconds, default 15
 	ViewMode         bool              `json:"view_mode"`          // default false (read-only DB mode)
-	RiskHighlight    bool              `json:"risk_highlight"`     // default true
 	Minimap          bool              `json:"minimap"`            // default false
 	EditorFocusMode  bool              `json:"editor_focus_mode"`  // default false
 	EditorFocusWidth int               `json:"editor_focus_width"` // default 900
@@ -93,9 +93,15 @@ type Preferences struct {
 	// connections (see ConnectionPool, ADR-0001) can be open at once.
 	// 0 falls back to defaultMaxPooledConnections.
 	MaxPooledConnections int `json:"max_pooled_connections,omitempty"`
+	// ConnIdleTimeoutMin is how many minutes an open connection may go unused
+	// before the keepalive closes it (see ConnIdleTimeout).
+	ConnIdleTimeoutMin int `json:"conn_idle_timeout_min,omitempty"`
 	// FeedbackPromptedAt is set (RFC3339) the moment the feedback prompt is
-	// shown, so it never asks twice regardless of how the user responds.
+	// shown, and cleared again if the user picks "Not now" the first time.
 	FeedbackPromptedAt string `json:"feedback_prompted_at,omitempty"`
+	// FeedbackSnoozedUntilLaunch is the LaunchCount at which the prompt may
+	// show again after one "Not now". Non-zero also means the one snooze is used.
+	FeedbackSnoozedUntilLaunch int `json:"feedback_snoozed_until_launch,omitempty"`
 	// ErrorLens shows diagnostics as text at the end of the affected line.
 	// A pointer so an unset value (nil, older config files) means "on" rather
 	// than the bool zero value, which would read as "the user turned it off".
@@ -104,6 +110,51 @@ type Preferences struct {
 	SQLFormat SQLFormatPrefs `json:"sql_format"`
 	// SQLEditorStyle holds the user's SQL syntax colour overrides.
 	SQLEditorStyle SQLEditorStyle `json:"sql_editor_style"`
+}
+
+// Bounds for Preferences.FetchBatchSize. The ceiling stays under the frontend's
+// in-memory result window so one batch never evicts rows the user just loaded.
+const (
+	DefaultFetchBatchSize = 500
+	MinFetchBatchSize     = 50
+	MaxFetchBatchSize     = 2000
+)
+
+// FetchBatchRows is how many rows one fetch request asks the database for:
+// the user's setting, defaulted when unset and kept within the allowed range.
+func (p Preferences) FetchBatchRows() int {
+	switch {
+	case p.FetchBatchSize <= 0:
+		return DefaultFetchBatchSize
+	case p.FetchBatchSize < MinFetchBatchSize:
+		return MinFetchBatchSize
+	case p.FetchBatchSize > MaxFetchBatchSize:
+		return MaxFetchBatchSize
+	default:
+		return p.FetchBatchSize
+	}
+}
+
+// Bounds, in minutes, for Preferences.ConnIdleTimeoutMin.
+const (
+	DefaultConnIdleTimeoutMin = 30
+	MinConnIdleTimeoutMin     = 5
+	MaxConnIdleTimeoutMin     = 1440
+)
+
+// ConnIdleTimeout is how long an open connection may go unused before it is
+// closed: the user's setting, defaulted when unset and kept within range.
+func (p Preferences) ConnIdleTimeout() time.Duration {
+	minutes := p.ConnIdleTimeoutMin
+	switch {
+	case minutes <= 0:
+		minutes = DefaultConnIdleTimeoutMin
+	case minutes < MinConnIdleTimeoutMin:
+		minutes = MinConnIdleTimeoutMin
+	case minutes > MaxConnIdleTimeoutMin:
+		minutes = MaxConnIdleTimeoutMin
+	}
+	return time.Duration(minutes) * time.Minute
 }
 
 // config is the root JSON structure written to disk.
@@ -172,6 +223,7 @@ func loadConfig() (*config, error) {
 	if cfg.Preferences.ChunkSize == 0 {
 		cfg.Preferences.ChunkSize = 500
 	}
+	cfg.Preferences.FetchBatchSize = cfg.Preferences.FetchBatchRows()
 	if cfg.Preferences.FontSize == 0 {
 		cfg.Preferences.FontSize = 14
 	}
@@ -360,6 +412,7 @@ func defaultConfig() *config {
 			AccentColor:      "",
 			Density:          "compact",
 			ChunkSize:        500,
+			FetchBatchSize:   DefaultFetchBatchSize,
 			ToastPlacement:   "bottom-left",
 			QueryTimeout:     60,
 			ConnectTimeout:   10,

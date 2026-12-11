@@ -16,8 +16,9 @@ export const SidebarNoProject: React.FC = () => (
         </p>
         <div className='flex flex-col gap-1'>
             <Button
+                variant='secondary'
                 type='button'
-                size='sm'
+                size='default'
                 onClick={() =>
                     emitCommand(DOM_EVENT.OPEN_PROJECT_HUB, {
                         surface: ProjectHubSurface.WIZARD,
@@ -31,7 +32,7 @@ export const SidebarNoProject: React.FC = () => (
             <Button
                 type='button'
                 variant='ghost'
-                size='sm'
+                size='default'
                 onClick={() => emitCommand(DOM_EVENT.OPEN_PROJECT_FOLDER)}
             >
                 <FolderOpen size={13} />

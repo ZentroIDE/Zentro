@@ -8,6 +8,10 @@ export interface RowDetail {
     columnTypes?: string[];
     columnDefs?: models.ColumnDef[];
     row: Array<string | null | undefined>;
+    /** The row as loaded, before any pending edit. Absent for a row with no loaded baseline (a draft). */
+    /** The row is a draft the user added and has not saved yet. */
+    isDraft?: boolean;
+    originalRow?: Array<string | null | undefined>;
     tableName?: string;
     primaryKeys?: string[];
     /** Indexes (into `columns`) of columns the result grid currently blurs. */

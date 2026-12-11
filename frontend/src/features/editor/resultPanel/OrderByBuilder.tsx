@@ -233,7 +233,7 @@ export const OrderByBuilder: React.FC<OrderByBuilderProps> = ({
                                                             ? 'default'
                                                             : 'outline'
                                                     }
-                                                    size='sm'
+                                                    size='default'
                                                     className='h-7 text-small'
                                                     disabled={!selectedOrderField.trim()}
                                                     onClick={() => handleSaveOrderTerm('ASC')}
@@ -247,7 +247,7 @@ export const OrderByBuilder: React.FC<OrderByBuilderProps> = ({
                                                             ? 'default'
                                                             : 'outline'
                                                     }
-                                                    size='sm'
+                                                    size='default'
                                                     className='h-7 text-small'
                                                     disabled={!selectedOrderField.trim()}
                                                     onClick={() => handleSaveOrderTerm('DESC')}
@@ -306,7 +306,7 @@ export const OrderByBuilder: React.FC<OrderByBuilderProps> = ({
                                     <Button
                                         type='button'
                                         variant={selectedOrderDir === 'ASC' ? 'default' : 'outline'}
-                                        size='sm'
+                                        size='default'
                                         className='h-7 text-small'
                                         disabled={!selectedOrderField.trim()}
                                         onClick={() => handleAddOrderTerm('ASC')}
@@ -318,7 +318,7 @@ export const OrderByBuilder: React.FC<OrderByBuilderProps> = ({
                                         variant={
                                             selectedOrderDir === 'DESC' ? 'default' : 'outline'
                                         }
-                                        size='sm'
+                                        size='default'
                                         className='h-7 text-small'
                                         disabled={!selectedOrderField.trim()}
                                         onClick={() => handleAddOrderTerm('DESC')}

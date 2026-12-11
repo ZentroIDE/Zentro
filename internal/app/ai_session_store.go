@@ -54,6 +54,10 @@ type AISession struct {
 	CreatedAt string          `json:"createdAt"`
 	UpdatedAt string          `json:"updatedAt"`
 	Turns     []AISessionTurn `json:"turns"`
+	// EnvironmentKey is the environment the chat was started in. Its schema
+	// context comes from there, so the UI warns when the project is switched to
+	// another one and holds back Execute.
+	EnvironmentKey string `json:"environmentKey,omitempty"`
 	// Memory is the memory block frozen on the first question, so later
 	// requests keep the same prefix (ai_chat_context.go).
 	Memory *AISessionMemory `json:"memory,omitempty"`
@@ -215,7 +219,7 @@ func (s *aiSessionStore) list(projectID string) ([]AISessionSummary, error) {
 			Title:     session.Title,
 			Model:     session.Model,
 			UpdatedAt: session.UpdatedAt,
-			TurnCount: len(session.Turns),
+			TurnCount: assistantTurns(session),
 		})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].UpdatedAt > out[j].UpdatedAt })
@@ -242,6 +246,17 @@ func (s *aiSessionStore) prune(projectID string) {
 	for _, item := range items[maxAISessionsPerProject:] {
 		_ = s.remove(projectID, item.ID)
 	}
+}
+
+// assistantTurns counts the model's replies, which is what the picker shows.
+func assistantTurns(session AISession) int {
+	n := 0
+	for _, turn := range session.Turns {
+		if turn.Role == "assistant" {
+			n++
+		}
+	}
+	return n
 }
 
 // sessionTitle makes a short title from the first question.

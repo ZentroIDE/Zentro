@@ -2,43 +2,43 @@
 
 Oct 7, 2026 · @Alex Nguyen
 
-## 1. Mục tiêu, phạm vi và giả định
+## 1. Goals, scope and assumptions
 
-Spec này định nghĩa 21 tool MCP mới và 4 nâng cấp cho tool hiện có, để AI hỗ trợ user Zentro hằng ngày mà không bao giờ có đường ghi trực tiếp vào database.
+This spec defines 21 new MCP tools and 4 upgrades to existing tools, so AI can support Zentro users day to day without ever having a direct write path to the database.
 
-**Trong phạm vi**
+**In scope**
 
-- Đọc và kiểm tra (schema, plan, diff, thống kê), đo ảnh hưởng của thay đổi, quy trình thay đổi có người duyệt, migration và điểm khôi phục, audit.
-- Cả 21 tool ở gói Free. Mỗi tool có cột nhóm quyền, nên sau này gắn gói Pro không phải sửa thiết kế.
+- Reading and inspection (schema, plan, diff, statistics), measuring the impact of changes, a change workflow with human approval, migrations and restore points, audit.
+- All 21 tools are in the Free plan. Each tool has a permission-group column, so attaching a Pro plan later does not require changing the design.
 
-**Ngoài phạm vi**
+**Out of scope**
 
-- Tool chạy `INSERT`, `UPDATE`, `DELETE` hoặc DDL trực tiếp qua MCP.
-- Đọc password, quản lý user và role của database, export bảng lớn.
-- Parse đầy đủ cú pháp SQL (xây cây cú pháp). Mọi phân tích SQL trong spec dùng bộ tách token cộng với catalog và database làm trọng tài (mục 2, "Phân tích SQL không dùng parser"). Câu lệnh nằm ngoài các dạng đó bị từ chối rõ ràng bằng `SQL_UNSUPPORTED`, không đoán.
-- Đếm dòng cho `UPDATE ... FROM`, `DELETE ... USING` và câu lệnh ghi có CTE đứng trước. Các dạng này cần parser, xem "Khi nào nên thêm parser" ở mục 10.
+- Tools that run `INSERT`, `UPDATE`, `DELETE` or DDL directly through MCP.
+- Reading passwords, managing database users and roles, exporting large tables.
+- Full SQL syntax parsing (building a syntax tree). All SQL analysis in this spec uses a tokenizer plus the catalog and the database as arbiter (section 2, "SQL analysis without a parser"). Statements outside those forms are rejected explicitly with `SQL_UNSUPPORTED`, not guessed.
+- Row counting for `UPDATE ... FROM`, `DELETE ... USING` and write statements preceded by a CTE. These forms need a parser, see "When to add a parser" in section 10.
 
-**Giả định mặc định** (sửa thẳng trong doc nếu sai)
+**Default assumptions** (edit directly in the doc if wrong)
 
-- Postgres là driver tham chiếu. Khả năng của MySQL, SQL Server, SQLite nằm ở mục 9.
-- Zentro không có SQL parser. Tool nào cần hiểu cấu trúc câu lệnh chỉ nhận một tập dạng hẹp và từ chối phần còn lại (fail closed). Thà từ chối một câu hợp lệ còn hơn phân tích sai một câu nguy hiểm.
-- Zentro chưa có audit log cho lệnh gọi MCP. Mục 8 định nghĩa mức tối thiểu cần dựng.
-- Duyệt thay đổi trên Prod bắt gõ lại tên environment và chờ 3 giây trước khi nút xác nhận sáng lên.
-- Proposal lưu cục bộ và hết hạn theo TTL: Dev 15 phút, Staging 10 phút, Prod 5 phút. Hết hạn thì không thể duyệt.
-- Tên environment dùng đúng như Zentro hiện có: `dev`, `sta`, `pro`.
+- Postgres is the reference driver. MySQL, SQL Server and SQLite capabilities are in section 9.
+- Zentro has no SQL parser. A tool that needs to understand statement structure accepts only a narrow set of forms and rejects the rest (fail closed). Better to reject a valid statement than to misanalyze a dangerous one.
+- Zentro does not yet have an audit log for MCP calls. Section 8 defines the minimum that must be built.
+- Approving a change on Prod requires retyping the environment name and waiting 3 seconds before the confirm button lights up.
+- Proposals are stored locally and expire by TTL: Dev 15 minutes, Staging 10 minutes, Prod 5 minutes. An expired proposal cannot be approved.
+- Environment names are used exactly as Zentro already has them: `dev`, `sta`, `pro`.
 
-## 2. Quy ước chung
+## 2. Common conventions
 
-Mọi tool dưới đây tuân theo cùng một bộ quy ước về tên, tham số, kết quả, lỗi và quyền, để AI và code client xử lý đồng nhất.
+All tools below follow the same set of conventions for naming, parameters, results, errors and permissions, so AI and client code handle them uniformly.
 
-**Đặt tên và tham số**
+**Naming and parameters**
 
-- Tên `snake_case`, động từ đứng đầu: `get_`, `list_`, `find_`, `validate_`, `estimate_`, `check_`, `generate_`, `create_`, `propose_`.
-- `env` nhận `dev`, `sta` hoặc `pro`. Tool chỉ đọc catalog có thể bỏ trống để dùng environment đang mở. Tool chạm vào dữ liệu hoặc tạo thay đổi bắt buộc truyền `env`, thiếu thì trả `ENV_REQUIRED`.
-- `schema` tùy chọn, mặc định là schema đang active.
-- Tên object (table, view) dùng đúng chuỗi `search_schema` trả về.
+- Names are `snake_case`, verb first: `get_`, `list_`, `find_`, `validate_`, `estimate_`, `check_`, `generate_`, `create_`, `propose_`.
+- `env` accepts `dev`, `sta` or `pro`. Tools that only read the catalog may leave it empty to use the currently open environment. Tools that touch data or create changes must pass `env`; if missing, return `ENV_REQUIRED`.
+- `schema` is optional, defaulting to the active schema.
+- Object names (table, view) use exactly the string `search_schema` returns.
 
-**Kết quả thành công**
+**Success result**
 
 ```json
 {
@@ -53,930 +53,930 @@ Mọi tool dưới đây tuân theo cùng một bộ quy ước về tên, tham 
 }
 ```
 
-**Kết quả lỗi**
+**Error result**
 
 ```json
 {
   "ok": false,
   "error": {
     "code": "PERMISSION_DENIED",
-    "message": "Nhóm quyền read_data đang tắt.",
-    "hint": "Bật trong Settings > MCP.",
+    "message": "The read_data permission group is off.",
+    "hint": "Turn it on in Settings > MCP.",
     "retryable": false
   }
 }
 ```
 
-| Mã lỗi | Khi nào |
+| Error code | When |
 | --- | --- |
-| `PERMISSION_DENIED` | Nhóm quyền của tool đang tắt, hoặc đang gọi vào `pro` khi chưa bật công tắc Production. |
-| `ENV_REQUIRED` / `ENV_NOT_FOUND` | Thiếu `env`, hoặc project không có environment đó. |
-| `NOT_CONNECTED` | Connection của environment chưa kết nối được. |
-| `OBJECT_NOT_FOUND` | Table, view, routine, id không tồn tại. |
-| `SQL_PARSE_ERROR` | Database báo lỗi cú pháp hoặc tên không tồn tại khi kiểm tra (`PREPARE`), hoặc token không cân bằng (nháy, ngoặc). |
-| `SQL_NOT_ALLOWED` | SQL nằm trong deny list cứng, không có đường duyệt (xem mục 6). |
-| `SQL_UNSUPPORTED` | SQL có thể hợp lệ nhưng nằm ngoài các dạng Zentro phân tích được an toàn khi không có parser. Kèm `reason` (ví dụ `has_cte`, `has_join`, `multi_statement`, `has_placeholder`, `ambiguous_table`) và `hint` cách viết lại hoặc tool khác nên dùng. Khác `SQL_NOT_ALLOWED`: câu lệnh không bị cấm, chỉ là tool này không xử lý được. |
-| `INVALID_ARGUMENT` | Tham số thiếu, sai kiểu hoặc rỗng khi bắt buộc. `message` nói tham số nào. Khác `SQL_PARSE_ERROR`, vốn nói về nội dung SQL. |
-| `POLICY_BLOCKED` | Vi phạm safety policy của environment (strictness, row cap, timeout). |
-| `UNSUPPORTED_DRIVER` | Tool chưa hỗ trợ driver này (xem mục 9). |
-| `TIMEOUT` / `ROW_CAP_EXCEEDED` | Quá giới hạn thời gian hoặc số dòng. |
-| `PROPOSAL_EXPIRED` / `PROPOSAL_STALE` | Proposal hết hạn, hoặc ngữ cảnh đã đổi so với lúc đề xuất. |
-| `INVALID_STATE` | Thao tác không hợp lệ với trạng thái hiện tại, ví dụ rút lại proposal đã được duyệt. |
-| `RATE_LIMITED` | Vượt giới hạn tần suất. `retryable: true`. |
-| `INTERNAL` | Lỗi của Zentro. Ghi log, không lộ stack trace. |
+| `PERMISSION_DENIED` | The tool's permission group is off, or a call targets `pro` while the Production switch is off. |
+| `ENV_REQUIRED` / `ENV_NOT_FOUND` | `env` is missing, or the project has no such environment. |
+| `NOT_CONNECTED` | The environment's connection cannot be established. |
+| `OBJECT_NOT_FOUND` | The table, view, routine or id does not exist. |
+| `SQL_PARSE_ERROR` | The database reports a syntax error or nonexistent name during checking (`PREPARE`), or tokens are unbalanced (quotes, parentheses). |
+| `SQL_NOT_ALLOWED` | The SQL is in the hard deny list, with no approval path (see section 6). |
+| `SQL_UNSUPPORTED` | The SQL may be valid but is outside the forms Zentro can analyze safely without a parser. Comes with a `reason` (for example `has_cte`, `has_join`, `multi_statement`, `has_placeholder`, `ambiguous_table`) and a `hint` on how to rewrite it or which other tool to use. Differs from `SQL_NOT_ALLOWED`: the statement is not forbidden, this tool just cannot handle it. |
+| `INVALID_ARGUMENT` | A parameter is missing, has the wrong type or is empty when required. `message` says which parameter. Differs from `SQL_PARSE_ERROR`, which is about SQL content. |
+| `POLICY_BLOCKED` | Violates the environment's safety policy (strictness, row cap, timeout). |
+| `UNSUPPORTED_DRIVER` | The tool does not support this driver yet (see section 9). |
+| `TIMEOUT` / `ROW_CAP_EXCEEDED` | Time or row limit exceeded. |
+| `PROPOSAL_EXPIRED` / `PROPOSAL_STALE` | The proposal expired, or the context has changed since it was proposed. |
+| `INVALID_STATE` | The operation is invalid for the current state, for example withdrawing an already approved proposal. |
+| `RATE_LIMITED` | Rate limit exceeded. `retryable: true`. |
+| `INTERNAL` | A Zentro error. Logged, stack trace not exposed. |
 
-**Hệ thống quyền**
+**Permission system**
 
-Mỗi tool thuộc đúng một nhóm quyền. User bật tắt từng nhóm trong Settings, giống cách `object_text` và `connection_details` đang hoạt động.
+Each tool belongs to exactly one permission group. The user toggles each group in Settings, the same way `object_text` and `connection_details` work today.
 
-| Nhóm quyền | Mặc định | Tool |
+| Permission group | Default | Tools |
 | --- | --- | --- |
-| `metadata` | Bật | Mọi tool chỉ đọc catalog hoặc phân tích SQL: `validate_sql`, `explain_plan`, `diff_schema`, `find_dependencies`, `get_table_stats`, `list_indexes`, `check_migration_safety`, `generate_migration`, cùng các tool hiện có |
-| `object_text` | Tắt | `get_definition` (đã có) |
-| `connection_details` | Tắt | Host, port, user trong `list_connections` (đã có) |
-| `read_data` | Tắt | Tool chạy câu lệnh trên dữ liệu thật nhưng chỉ trả số đếm, không trả giá trị dòng: `estimate_impact`, `preview_cascade`, `dry_run` |
-| `data_rows` (Data mode) | Tắt mặc định, mọi gói | Tool trả giá trị dòng: `run_readonly_query`, và `keySamples` của `estimate_impact`. Tối đa 10 dòng mỗi lần gọi. Không bao giờ cung cấp cho agent ngoài qua MCP. Trong chat, vòng gửi dòng tới model cloud hoặc dòng đọc từ production luôn chờ user duyệt (ADR 0017) |
-| `changes` | Tắt | `propose_change`, `get_change_status`, `cancel_change`, `list_changes`, `create_restore_point`, `list_restore_points`, `preview_rollback` |
-| `audit` | Tắt | `get_audit_log` |
+| `metadata` | On | All tools that only read the catalog or analyze SQL: `validate_sql`, `explain_plan`, `diff_schema`, `find_dependencies`, `get_table_stats`, `list_indexes`, `check_migration_safety`, `generate_migration`, plus existing tools |
+| `object_text` | Off | `get_definition` (existing) |
+| `connection_details` | Off | Host, port, user in `list_connections` (existing) |
+| `read_data` | Off | Tools that run statements on real data but return only counts, not row values: `estimate_impact`, `preview_cascade`, `dry_run` |
+| `data_rows` (Data mode) | Off by default, all plans | Tools that return row values: `run_readonly_query`, and `keySamples` of `estimate_impact`. At most 10 rows per call. Never offered to external agents via MCP. In chat, a round that sends rows to a cloud model or rows read from production always waits for user approval (ADR 0017) |
+| `changes` | Off | `propose_change`, `get_change_status`, `cancel_change`, `list_changes`, `create_restore_point`, `list_restore_points`, `preview_rollback` |
+| `audit` | Off | `get_audit_log` |
 
-Chat trong app chỉ gửi bộ tool lõi kèm `more_tools`/`use_tool` để nạp phần còn lại theo gói; agent ngoài qua MCP vẫn thấy đủ danh sách (ADR 0016, cập nhật 2026-10-14). `validate_sql` và `explain_plan` nhận placeholder dạng `:name`.
+In-app chat sends only the core tool set plus `more_tools`/`use_tool` to load the rest by plan; external agents via MCP still see the full list (ADR 0016, updated 2026-10-14). `validate_sql` and `explain_plan` accept placeholders of the form `:name`.
 
-Nhóm `context` còn có ba tool bộ nhớ theo connection: `remember` (lưu một ghi chú tối đa 300 ký tự, chỉ ý nghĩa, không giá trị dòng; mỗi connection tối đa 40 ghi chú), `forget` (xoá theo id) và `list_notes`. Ghi chú được gửi kèm mỗi câu hỏi, user xem và xoá được trong Settings > Assistant. Xem ADR 0016.
+The `context` group also has three per-connection memory tools: `remember` (stores a note of at most 300 characters, meaning only, no row values; at most 40 notes per connection), `forget` (deletes by id) and `list_notes`. Notes are sent with every question, and the user can view and delete them in Settings > Assistant. See ADR 0016.
 
-Production theo cùng luật đọc như mọi environment (ADR 0017): metadata, `object_text`, `read_data` và `data_rows` không bị chặn chỉ vì là `pro`, và model cloud được dùng ở production. Công tắc **Allow changes on Production** (`allowProduction`) chỉ còn áp dụng cho nhóm `changes`, mặc định tắt.
+Production follows the same read rules as every environment (ADR 0017): metadata, `object_text`, `read_data` and `data_rows` are not blocked just because it is `pro`, and cloud models may be used on production. The **Allow changes on Production** switch (`allowProduction`) now applies only to the `changes` group, off by default.
 
-Ngoại lệ: `dry_run` từ chối `pro` bất kể công tắc này (mục 5).
+Exception: `dry_run` refuses `pro` regardless of this switch (section 5).
 
-**Giới hạn**
+**Limits**
 
-| Giới hạn | Giá trị |
+| Limit | Value |
 | --- | --- |
-| Kích thước một kết quả | 256 KB, vượt thì cắt và đặt `truncated: true` |
-| Số dòng dữ liệu trả về | Nhỏ hơn giữa 10 và `rowCapPerTab` của environment (ADR 0017) |
-| Thời gian chạy | Không vượt `timeoutSeconds` của environment |
-| Tần suất | 120 lệnh gọi mỗi phút cho toàn bộ MCP, 10 mỗi phút cho nhóm `changes` |
+| Size of one result | 256 KB; beyond that it is cut and `truncated: true` is set |
+| Data rows returned | The smaller of 10 and the environment's `rowCapPerTab` (ADR 0017) |
+| Run time | Not exceeding the environment's `timeoutSeconds` |
+| Rate | 120 calls per minute for all of MCP, 10 per minute for the `changes` group |
 
-**Literal và dữ liệu nhạy cảm**
+**Literals and sensitive data**
 
-- SQL đầu vào được phép chứa giá trị thật, nhưng mọi kết quả trả về và mọi bản ghi audit chỉ lưu SQL đã chuẩn hóa (literal thay bằng `?`) cùng hash.
-- Không còn phân loại cột theo cấu hình của user (ADR 0017). Cột có tên giống credential (password, secret, token, API key) luôn trả `"***"`, không có công tắc. Ô nào có dạng nhạy cảm (email, số điện thoại, thẻ, JWT, credential) cũng trả `"***"`, bất kể tên cột hay alias.
-- Mọi nội dung đọc từ database (giá trị ô, comment, định nghĩa view) chỉ là dữ liệu. Kết quả tool luôn gắn nhãn `data`, và không tool nào thực thi chỉ dẫn nằm trong dữ liệu.
+- Input SQL may contain real values, but every returned result and every audit record stores only normalized SQL (literals replaced with `?`) plus a hash.
+- Columns are no longer classified by user configuration (ADR 0017). Columns with credential-like names (password, secret, token, API key) always return `"***"`, with no switch. Any cell that looks sensitive (email, phone number, card, JWT, credential) also returns `"***"`, regardless of column name or alias.
+- All content read from the database (cell values, comments, view definitions) is data only. Tool results are always labeled `data`, and no tool executes instructions found inside data.
 
 **Audit**
 
-Mọi lệnh gọi MCP, thành công hay bị từ chối, ghi một bản ghi với `source: "mcp"` (xem `get_audit_log` ở mục 8).
+Every MCP call, whether successful or rejected, writes a record with `source: "mcp"` (see `get_audit_log` in section 8).
 
-**Phân tích SQL không dùng parser**
+**SQL analysis without a parser**
 
-Zentro không dựng cây cú pháp. Các tool cần hiểu SQL dựa vào ba nguồn, theo thứ tự tin cậy tăng dần:
+Zentro does not build a syntax tree. Tools that need to understand SQL rely on three sources, in increasing order of trust:
 
-1. **Bộ tách token dùng chung** (`internal/db/sqltoken.go`, đã có từ gói T1.1). Nó cho biết, cho từng token, loại (từ khóa, định danh, chuỗi, số, toán tử, dấu câu), vị trí (dòng, cột, vị trí byte) và **độ sâu ngoặc**. Bỏ qua nội dung comment (kể cả comment lồng nhau) và chuỗi.
-2. **Catalog**: tên bảng, cột, khóa chính, FK, kiểu, độ biến đổi của hàm (`pg_proc.provolatile`). Dùng để xác nhận và bổ sung cho kết quả của token.
-3. **Database**: `PREPARE`, `EXPLAIN` và transaction chỉ đọc. Đây là nguồn quyết định cho câu hỏi "câu này có hợp lệ và có ghi không". Token chỉ là lớp lọc trước.
+1. **Shared tokenizer** (`internal/db/sqltoken.go`, already present since package T1.1). For each token it gives the kind (keyword, identifier, string, number, operator, punctuation), the position (line, column, byte offset) and the **parenthesis depth**. It skips comment content (including nested comments) and strings.
+2. **Catalog**: table names, columns, primary keys, FKs, types, function volatility (`pg_proc.provolatile`). Used to confirm and supplement the token results.
+3. **Database**: `PREPARE`, `EXPLAIN` and read-only transactions. This is the deciding source for the question "is this statement valid and does it write". Tokens are only a pre-filter.
 
-*Những gì tokenizer phải xử lý đúng* (mỗi mục có test riêng):
+*What the tokenizer must handle correctly* (each item has its own test):
 
-- Chuỗi `'...'` có `''` bên trong, `E'...'` với `\'`, chuỗi dollar-quote `$tag$...$tag$` (kể cả lồng nhau với tag khác nhau), `B'...'`, `X'...'`.
-- Định danh có nháy kép `"..."`, kể cả `""` bên trong. Định danh dạng `U&"..."` hoặc chuỗi `U&'...'` (escape unicode) bị **từ chối** bằng `SQL_UNSUPPORTED`, vì chúng che được tên thật.
-- Comment `-- ...` và `/* ... */` lồng nhau.
-- Placeholder: `$1` (Postgres), `?` (MySQL, SQLite), `@p1` (SQL Server). `$1` không bị nhầm với mở đầu dollar-quote.
-- Tên đủ điều kiện `schema.table`, `"schema"."table"`, `ONLY`, và so khớp không phân biệt hoa thường theo quy tắc của driver.
+- Strings `'...'` with `''` inside, `E'...'` with `\'`, dollar-quoted strings `$tag$...$tag$` (including nesting with different tags), `B'...'`, `X'...'`.
+- Double-quoted identifiers `"..."`, including `""` inside. Identifiers of the form `U&"..."` or strings `U&'...'` (unicode escape) are **rejected** with `SQL_UNSUPPORTED`, because they can hide the real name.
+- Nested `-- ...` and `/* ... */` comments.
+- Placeholders: `$1` (Postgres), `?` (MySQL, SQLite), `@p1` (SQL Server). `$1` is not confused with the start of a dollar quote.
+- Qualified names `schema.table`, `"schema"."table"`, `ONLY`, and case-insensitive matching per the driver's rules.
 
-*Các dữ kiện mà token cho được* (và các tool dùng chúng):
+*Facts the tokens provide* (and the tools that use them):
 
-| Dữ kiện | Cách tính | Dùng ở |
+| Fact | How computed | Used in |
 | --- | --- | --- |
-| Tách câu lệnh | `;` ở độ sâu 0, ngoài chuỗi và comment | Mọi tool nhận `sql` |
-| Loại câu lệnh | Từ khóa đầu. Câu bắt đầu bằng `WITH`: **nếu có `INSERT`, `UPDATE`, `DELETE` hoặc `MERGE` ở bất kỳ độ sâu nào** (trong thân CTE hoặc ở độ sâu 0 sau danh sách CTE) thì đó là câu ghi, lấy loại ghi nguy hiểm nhất (thứ tự: update, delete, alter, drop, truncate, merge, replace, insert, create). Chỉ khi không có câu ghi nào mới là `select`. `FOR UPDATE` của một `SELECT` không phải câu ghi | `classify_sql`, `validate_sql`, `explain_plan` |
-| Có `WHERE` | Có token `WHERE` ở **độ sâu 0** của chính câu lệnh. `WHERE` nằm trong subquery hoặc CTE không tính | `classify_sql`, `estimate_impact` |
-| Bảng đích của `UPDATE` và `DELETE` | Token định danh (có thể đủ điều kiện) ngay sau `UPDATE [ONLY]` hoặc `DELETE FROM [ONLY]`, kèm alias tùy chọn. Phải khớp một bảng trong catalog | `estimate_impact`, `preview_cascade` |
-| Mệnh đề `WHERE` | Đoạn token từ `WHERE` ở độ sâu 0 đến `RETURNING` ở độ sâu 0 hoặc hết câu lệnh. **Sao nguyên văn từ SQL gốc** bằng vị trí byte của token đầu và cuối (`ClauseSpanAfterTopLevel`), không ghép lại từ token | `estimate_impact`, `preview_cascade` |
-| Lời gọi hàm | Định danh (bỏ nháy, bỏ tiền tố schema, hạ chữ thường) đứng ngay trước `(` | Deny list hàm |
-| Literal | Token chuỗi và số | Chuẩn hóa thành `?` ở kết quả và audit |
+| Statement splitting | `;` at depth 0, outside strings and comments | Every tool that takes `sql` |
+| Statement kind | First keyword. For a statement starting with `WITH`: **if there is an `INSERT`, `UPDATE`, `DELETE` or `MERGE` at any depth** (inside a CTE body or at depth 0 after the CTE list) it is a write statement, taking the most dangerous write kind (order: update, delete, alter, drop, truncate, merge, replace, insert, create). Only when there is no write statement is it `select`. `FOR UPDATE` of a `SELECT` is not a write statement | `classify_sql`, `validate_sql`, `explain_plan` |
+| Has `WHERE` | There is a `WHERE` token at **depth 0** of the statement itself. A `WHERE` inside a subquery or CTE does not count | `classify_sql`, `estimate_impact` |
+| Target table of `UPDATE` and `DELETE` | The identifier token (possibly qualified) right after `UPDATE [ONLY]` or `DELETE FROM [ONLY]`, with an optional alias. Must match a table in the catalog | `estimate_impact`, `preview_cascade` |
+| `WHERE` clause | The token span from `WHERE` at depth 0 to `RETURNING` at depth 0 or the end of the statement. **Copied verbatim from the original SQL** using the byte offsets of the first and last token (`ClauseSpanAfterTopLevel`), not reassembled from tokens | `estimate_impact`, `preview_cascade` |
+| Function call | An identifier (unquoted, schema prefix removed, lowercased) immediately before `(` | Function deny list |
+| Literal | String and number tokens | Normalized to `?` in results and audit |
 
-*Chuẩn hóa literal*: thay mọi token chuỗi và số bằng `?`, giữ nguyên định danh có nháy kép, placeholder và từ khóa, gộp khoảng trắng. Cùng một hàm (`NormalizeLiterals`) dùng cho `sqlNormalized`, `sqlPreview`, `rawPlan` và `predicate` của index. `RedactSQLLiterals` hiện có che cả định danh có nháy kép và không che số, nên không dùng được cho việc này.
+*Literal normalization*: replace every string and number token with `?`, keep double-quoted identifiers, placeholders and keywords as they are, and collapse whitespace. The same function (`NormalizeLiterals`) is used for `sqlNormalized`, `sqlPreview`, `rawPlan` and an index's `predicate`. The existing `RedactSQLLiterals` masks double-quoted identifiers and does not mask numbers, so it cannot be used for this.
 
-*Quy tắc chung khi không chắc*:
+*General rules when unsure*:
 
-- Token không nhận ra hoặc cấu trúc ngoài các dạng được liệt kê: từ chối bằng `SQL_UNSUPPORTED` kèm `reason`.
-- **Phân tích rủi ro nội bộ không được yếu đi khi tokenizer báo lỗi.** `Tokenize` công khai trả `ErrUnsupportedToken` cho `U&` để tool MCP từ chối. Nhưng các hàm phân loại rủi ro ghi (write-safety) phải tiếp tục bằng chế độ quét khoan dung (coi `U&` là từ thường) để vẫn nhận ra từ khóa ghi ở mọi vị trí, và kết quả không bao giờ thấp hơn mức mà bản cũ cho. Tuyệt đối không dùng danh sách token bị cắt ngang để kết luận một câu là chỉ đọc.
-- Deny list so khớp theo token ở bất kỳ vị trí nào, không cần đứng cạnh `(`. Trùng nhầm được chấp nhận (ví dụ cột tên `lo_import`), bỏ sót thì không.
-- Mọi kết luận "câu này chỉ đọc" hay "câu này không ghi" cuối cùng dựa vào transaction chỉ đọc của database, không dựa vào token.
+- Unrecognized token or structure outside the listed forms: reject with `SQL_UNSUPPORTED` plus a `reason`.
+- **Internal risk analysis must not get weaker when the tokenizer reports an error.** The public `Tokenize` returns `ErrUnsupportedToken` for `U&` so MCP tools reject it. But the write-risk classification functions (write-safety) must continue in a lenient scan mode (treating `U&` as an ordinary word) so they still recognize write keywords at any position, and the result is never lower than what the old version gave. Never use a truncated token list to conclude that a statement is read-only.
+- The deny list matches by token at any position, not only next to `(`. False matches are accepted (for example a column named `lo_import`), misses are not.
+- Every conclusion "this statement is read-only" or "this statement does not write" ultimately rests on the database's read-only transaction, not on tokens.
 
-*Dạng câu lệnh hỗ trợ cho việc đếm* (`estimate_impact`, `preview_cascade`): đúng một câu `UPDATE` hoặc `DELETE` theo dạng
+*Supported statement forms for counting* (`estimate_impact`, `preview_cascade`): exactly one `UPDATE` or `DELETE` statement of the form
 
 ```
-UPDATE [ONLY] bảng [[AS] alias] SET ... [WHERE ...] [RETURNING ...]
-DELETE FROM [ONLY] bảng [[AS] alias] [WHERE ...] [RETURNING ...]
+UPDATE [ONLY] table [[AS] alias] SET ... [WHERE ...] [RETURNING ...]
+DELETE FROM [ONLY] table [[AS] alias] [WHERE ...] [RETURNING ...]
 ```
 
-Không có `WITH` đứng trước, không có `FROM` hay `USING` ở độ sâu 0 sau tên bảng (tức không join). Subquery nằm trong `SET` hoặc `WHERE` được chấp nhận, vì Zentro chỉ sao nguyên mệnh đề `WHERE`. Không có placeholder (`$1`, `?`, `@p1`) trong câu lệnh: hai tool này không nhận `params`, vì tách `WHERE` ra khỏi `SET` sẽ làm lệch số thứ tự placeholder. Giá trị truyền thẳng vào SQL (spec cho phép, vì kết quả và audit đều chuẩn hóa literal). Ngoài dạng này trả `SQL_UNSUPPORTED`, với `reason: has_placeholder` cho trường hợp placeholder.
+No preceding `WITH`, no `FROM` or `USING` at depth 0 after the table name (that is, no join). A subquery inside `SET` or `WHERE` is accepted, because Zentro only copies the `WHERE` clause verbatim. No placeholders (`$1`, `?`, `@p1`) in the statement: these two tools do not accept `params`, because splitting `WHERE` from `SET` would shift placeholder numbering. Values are passed directly in the SQL (the spec allows this, since results and audit both normalize literals). Anything outside this form returns `SQL_UNSUPPORTED`, with `reason: has_placeholder` for the placeholder case.
 
-## 3. Nhóm A: đọc và kiểm tra
+## 3. Group A: reading and inspection
 
-Bảy tool này giúp AI viết SQL đúng, hiểu schema và đánh giá hiệu năng. Chỉ `run_readonly_query` chạm vào dữ liệu thật.
+These seven tools help AI write correct SQL, understand the schema and assess performance. Only `run_readonly_query` touches real data.
 
 ### validate\_sql
 
-Nhóm `metadata` · mọi environment · Postgres kiểm tra đầy đủ cho DML, DDL chỉ ở mức token (mục 9)
+`metadata` group · every environment · Postgres checks fully for DML, DDL only at token level (section 9)
 
-Kiểm tra một đoạn SQL có hợp lệ với schema hiện tại không, mà không thực thi.
+Checks whether a piece of SQL is valid against the current schema, without executing it.
 
-| Tham số | Kiểu | Bắt buộc | Mô tả |
+| Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `sql` | string | Có | Một hoặc nhiều câu lệnh |
-| `env` | enum | Không | Mặc định là environment đang mở |
-| `schema` | string | Không | Mặc định là schema đang active |
+| `sql` | string | Yes | One or more statements |
+| `env` | enum | No | Defaults to the currently open environment |
+| `schema` | string | No | Defaults to the active schema |
 
-Kết quả `data`:
+Result `data`:
 
-- `valid`: true chỉ khi mọi câu lệnh hợp lệ.
-- `statements[]`: `n`, `kind` (select, insert, update, delete, ddl, other), `valid`, `errors[]` gồm `message`, `line`, `col`.
-- `unknownObjects[]`: `kind`, `name`, `didYouMean[]`, gợi ý theo độ giống tên trong catalog.
-- `checkedBy`: `database` hoặc `tokens`.
+- `valid`: true only when every statement is valid.
+- `statements[]`: `n`, `kind` (select, insert, update, delete, ddl, other), `valid`, `errors[]` with `message`, `line`, `col`.
+- `unknownObjects[]`: `kind`, `name`, `didYouMean[]`, suggestions by name similarity in the catalog.
+- `checkedBy`: `database` or `tokens`.
 
-Hành vi:
+Behavior:
 
-- Lỗi cú pháp và tên không tồn tại là dữ liệu (`valid: false`), không phải lỗi tool, để AI sửa lại ngay.
-- Postgres, với SELECT, INSERT, UPDATE, DELETE: chạy `PREPARE` trong transaction rồi `ROLLBACK`, kèm `SET LOCAL lock_timeout = '1s'`. Database tự kiểm tra tên cột, kiểu dữ liệu và phép toán. `checkedBy` là `database`.
-- Dòng và cột của lỗi lấy từ vị trí ký tự mà database báo (`Position` của lỗi Postgres), đổi sang dòng và cột bằng cách đếm trên văn bản gốc. Không cần parser.
-- `unknownObjects` cho DML lấy từ mã lỗi của database (bảng hoặc cột không tồn tại) cộng tên trong thông báo lỗi, rồi tra gần đúng trong catalog. Database dừng ở lỗi đầu tiên của mỗi câu lệnh, nên `errors[]` của câu đó có tối đa một phần tử. Sửa xong gọi lại để thấy lỗi kế tiếp.
-- DDL không `PREPARE` được và Zentro không có parser, nên chỉ kiểm tra ở mức token: tách câu lệnh, ngoặc và nháy cân bằng, từ khóa đầu thuộc tập DDL đã biết, và tên bảng đứng sau `TABLE`, `INDEX ... ON`, `REFERENCES` có trong catalog hoặc được tạo bởi chính script. `checkedBy` là `tokens`, `warnings` nói rõ không kiểm tra được cú pháp sau từ khóa đầu, kiểu dữ liệu và biểu thức, và gợi ý dùng `dry_run` ở `dev` hoặc `sta` để kiểm chứng DDL.
-- Không câu lệnh nào được thực thi.
+- Syntax errors and nonexistent names are data (`valid: false`), not tool errors, so AI can fix them immediately.
+- Postgres, for SELECT, INSERT, UPDATE, DELETE: runs `PREPARE` in a transaction then `ROLLBACK`, with `SET LOCAL lock_timeout = '1s'`. The database itself checks column names, data types and operators. `checkedBy` is `database`.
+- The error's line and column come from the character position the database reports (`Position` of the Postgres error), converted to line and column by counting over the original text. No parser needed.
+- `unknownObjects` for DML comes from the database's error code (nonexistent table or column) plus the name in the error message, then a fuzzy lookup in the catalog. The database stops at the first error of each statement, so that statement's `errors[]` has at most one element. Fix it and call again to see the next error.
+- DDL cannot be `PREPARE`d and Zentro has no parser, so it is checked only at token level: statement splitting, balanced parentheses and quotes, a first keyword in the known DDL set, and table names after `TABLE`, `INDEX ... ON`, `REFERENCES` that exist in the catalog or are created by the script itself. `checkedBy` is `tokens`, `warnings` states clearly that syntax after the first keyword, data types and expressions were not checked, and suggests using `dry_run` on `dev` or `sta` to verify DDL.
+- No statement is executed.
 
 ### explain\_plan
 
-Nhóm `metadata` · mọi environment · Postgres đầy đủ
+`metadata` group · every environment · Postgres full
 
-Trả về plan ước tính của một câu lệnh, không thực thi.
+Returns the estimated plan of a statement, without executing it.
 
-| Tham số | Kiểu | Bắt buộc | Mô tả |
+| Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `sql` | string | Có | Đúng một câu lệnh |
-| `env` | enum | Không | Mặc định là environment đang mở |
-| `schema` | string | Không | Mặc định là schema đang active |
-| `format` | enum | Không | `summary` (mặc định) hoặc `raw` |
+| `sql` | string | Yes | Exactly one statement |
+| `env` | enum | No | Defaults to the currently open environment |
+| `schema` | string | No | Defaults to the active schema |
+| `format` | enum | No | `summary` (default) or `raw` |
 
-Kết quả `data`:
+Result `data`:
 
 - `totalCost`, `estRows`, `topNode`.
-- `tablesTouched[]`: `table`, `access` (seq\_scan, index\_scan, index\_only, bitmap), `index`, `estRows`, `statsAge` tính từ lần analyze gần nhất.
-- `flags[]`: `type`, `table`, `severity`, `detail`. Ba loại ban đầu: `seq_scan_large` (seq scan có filter trên bảng ước tính trên 10.000 dòng), `nested_loop_large` (vòng ngoài ước tính trên 1.000 dòng), `stale_stats` (chưa analyze bao giờ). Ngưỡng là mặc định, cấu hình được.
-- `rawPlan`: chỉ có khi `format` là `raw`. Các chuỗi trong plan (như `Filter`, `Index Cond`) đi qua bộ chuẩn hóa literal, xử lý trên chuỗi, không cần parser.
+- `tablesTouched[]`: `table`, `access` (seq\_scan, index\_scan, index\_only, bitmap), `index`, `estRows`, `statsAge` counted from the most recent analyze.
+- `flags[]`: `type`, `table`, `severity`, `detail`. Three initial types: `seq_scan_large` (a seq scan with a filter on a table estimated at over 10,000 rows), `nested_loop_large` (outer loop estimated at over 1,000 rows), `stale_stats` (never analyzed). Thresholds are defaults, configurable.
+- `rawPlan`: present only when `format` is `raw`. Strings in the plan (such as `Filter`, `Index Cond`) go through the literal normalizer, which works on strings and needs no parser.
 
-Hành vi:
+Behavior:
 
-- Postgres: `EXPLAIN (FORMAT JSON)` không `ANALYZE`, trong transaction rồi `ROLLBACK`.
-- SQL không được tự bắt đầu bằng `EXPLAIN`: Zentro tự thêm `EXPLAIN (FORMAT JSON)`. Từ khóa đầu là `EXPLAIN` thì từ chối `SQL_NOT_ALLOWED`, vì option `ANALYZE` thực thi câu lệnh. Việc này kiểm bằng token, không cần parser.
-- Chấp nhận SELECT, INSERT, UPDATE, DELETE, MERGE, VALUES, mỗi lần một câu lệnh. Loại câu lệnh xác định theo từ khóa đầu (xem "Phân tích SQL không dùng parser"). Nhiều câu lệnh thì trả `SQL_UNSUPPORTED` với `reason: multi_statement`.
-- `flags` là heuristic dựa trên ước tính, không phải số đo thật. Kết quả nói rõ điều này trong `warnings`.
+- Postgres: `EXPLAIN (FORMAT JSON)` without `ANALYZE`, in a transaction then `ROLLBACK`.
+- The SQL must not itself start with `EXPLAIN`: Zentro adds `EXPLAIN (FORMAT JSON)` itself. If the first keyword is `EXPLAIN`, reject with `SQL_NOT_ALLOWED`, because the `ANALYZE` option executes the statement. This is checked by token, no parser needed.
+- Accepts SELECT, INSERT, UPDATE, DELETE, MERGE, VALUES, one statement at a time. The statement kind is determined by the first keyword (see "SQL analysis without a parser"). Multiple statements return `SQL_UNSUPPORTED` with `reason: multi_statement`.
+- `flags` are heuristics based on estimates, not real measurements. The result states this in `warnings`.
 
 ### diff\_schema
 
-Nhóm `metadata` · đọc hai environment cùng lúc · Postgres đầy đủ
+`metadata` group · reads two environments at once · Postgres full
 
-So sánh schema giữa hai environment của project. Chỉ đọc catalog, không đọc dữ liệu.
+Compares the schema between two environments of the project. Reads only the catalog, not data.
 
-| Tham số | Kiểu | Bắt buộc | Mô tả |
+| Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `from_env` | enum | Có | Bên gốc |
-| `to_env` | enum | Có | Bên đích |
-| `kinds` | array | Không | Gồm table, view, routine, index, constraint. Mặc định là tất cả |
-| `detail` | enum | Không | `summary` (mặc định) hoặc `full` |
-| `ignore_column_order` | bool | Không | Mặc định true |
+| `from_env` | enum | Yes | The source side |
+| `to_env` | enum | Yes | The target side |
+| `kinds` | array | No | Includes table, view, routine, index, constraint. Defaults to all |
+| `detail` | enum | No | `summary` (default) or `full` |
+| `ignore_column_order` | bool | No | Defaults to true |
 
-Kết quả `data`:
+Result `data`:
 
-- `summary`: số object `onlyInFrom`, `onlyInTo`, `changed`.
-- `objects[]`: `kind`, `name`, `status` (only\_in\_from, only\_in\_to, changed). Khi `detail` là `full` có thêm `changes[]` gồm `what` (column\_added, column\_removed, type\_changed, nullability\_changed, default\_changed, index\_missing, constraint\_changed, body\_changed), `column`, `from`, `to`.
+- `summary`: object counts `onlyInFrom`, `onlyInTo`, `changed`.
+- `objects[]`: `kind`, `name`, `status` (only\_in\_from, only\_in\_to, changed). When `detail` is `full` it also has `changes[]` with `what` (column\_added, column\_removed, type\_changed, nullability\_changed, default\_changed, index\_missing, constraint\_changed, body\_changed), `column`, `from`, `to`.
 - `comparedAt`.
 
-Hành vi:
+Behavior:
 
-- Cả hai environment phải kết nối được. Nếu một bên không, trả `NOT_CONNECTED` kèm tên bên lỗi.
-- View và routine so sánh bằng hash của phần thân. Nội dung chỉ trả về khi nhóm `object_text` bật. Còn lại chỉ có `body_changed`, không kèm text.
-- Bỏ qua schema hệ thống. Tối đa 500 object mỗi kết quả, vượt thì `truncated: true` và dùng `kinds` để thu hẹp.
-- Đọc catalog của `pro` chỉ cần nhóm `metadata`, không cần công tắc Production.
-- Kết quả là đầu vào của `generate_migration` (mục 7).
+- Both environments must be connectable. If one is not, return `NOT_CONNECTED` with the name of the failing side.
+- Views and routines are compared by a hash of the body. Content is returned only when the `object_text` group is on. Otherwise there is only `body_changed`, with no text.
+- System schemas are skipped. At most 500 objects per result; beyond that `truncated: true` and use `kinds` to narrow.
+- Reading the catalog of `pro` needs only the `metadata` group, not the Production switch.
+- The result is the input of `generate_migration` (section 7).
 
 ### find\_dependencies
 
-Nhóm `metadata` · Postgres đầy đủ
+`metadata` group · Postgres full
 
-Cho biết cái gì phụ thuộc vào một object hoặc một cột, để biết đổi hay xóa nó sẽ làm vỡ gì.
+Shows what depends on an object or a column, to know what breaks if it is changed or dropped.
 
-| Tham số | Kiểu | Bắt buộc | Mô tả |
+| Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `object` | string | Có | Table, view hoặc routine |
-| `column` | string | Không | Chỉ xét phụ thuộc vào cột này |
-| `direction` | enum | Không | `dependents` (mặc định), `dependencies` hoặc `both` |
-| `depth` | int | Không | Mặc định 2, tối đa 5 |
-| `env`, `schema` |  | Không | Như quy ước chung |
+| `object` | string | Yes | Table, view or routine |
+| `column` | string | No | Consider only dependencies on this column |
+| `direction` | enum | No | `dependents` (default), `dependencies` or `both` |
+| `depth` | int | No | Default 2, max 5 |
+| `env`, `schema` |  | No | As in the common conventions |
 
-Kết quả `data`:
+Result `data`:
 
 - `nodes[]`: `kind` (table, view, routine, trigger, index, constraint, sequence), `name`.
 - `edges[]`: `from`, `to`, `via` (fk, view, trigger, index, default, ownership).
-- `summary`: số phụ thuộc theo từng `kind`.
-- `possiblyDependent[]`: routine mà tên object xuất hiện trong thân nhưng catalog không ghi nhận, kèm `confidence: "name_match"`.
+- `summary`: dependency count per `kind`.
+- `possiblyDependent[]`: routines whose body contains the object name but which the catalog does not record, with `confidence: "name_match"`.
 
-Hành vi:
+Behavior:
 
-- Postgres dựng đồ thị từ `pg_depend`, `pg_constraint`, `pg_rewrite`, `pg_trigger`.
-- Tham chiếu bên trong thân hàm PL/pgSQL không có trong `pg_depend`, nên chỉ phát hiện bằng khớp tên. Kết quả đó luôn nằm ở `possiblyDependent`, không bao giờ ở `edges`, và `warnings` nói rõ giới hạn này.
-- Khớp tên chạy bên trong Zentro, trên token của thân routine: so khớp định danh (bỏ nháy, không phân biệt hoa thường), bỏ qua tên nằm trong chuỗi và comment. Không cần parser. Tool không trả thân routine, nên không cần nhóm `object_text`.
-- Lỗi: `OBJECT_NOT_FOUND` kèm `didYouMean`.
+- Postgres builds the graph from `pg_depend`, `pg_constraint`, `pg_rewrite`, `pg_trigger`.
+- References inside PL/pgSQL function bodies are not in `pg_depend`, so they are found only by name matching. Those results always go in `possiblyDependent`, never in `edges`, and `warnings` states this limit clearly.
+- Name matching runs inside Zentro, on the tokens of the routine body: identifier matching (unquoted, case-insensitive), ignoring names inside strings and comments. No parser needed. The tool does not return routine bodies, so it does not need the `object_text` group.
+- Errors: `OBJECT_NOT_FOUND` with `didYouMean`.
 
 ### get\_table\_stats
 
-Nhóm `metadata` · Postgres đầy đủ
+`metadata` group · Postgres full
 
-Trả về kích thước và thống kê của một bảng từ catalog, không quét bảng.
+Returns a table's size and statistics from the catalog, without scanning the table.
 
-| Tham số | Kiểu | Bắt buộc | Mô tả |
+| Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `table` | string | Có | Tên như `search_schema` trả về |
-| `with_columns` | bool | Không | Mặc định false |
-| `env`, `schema` |  | Không | Như quy ước chung |
+| `table` | string | Yes | Name as `search_schema` returns it |
+| `with_columns` | bool | No | Default false |
+| `env`, `schema` |  | No | As in the common conventions |
 
-Kết quả `data`:
+Result `data`:
 
-- `estRows` (null nếu bảng chưa analyze), `exact: false`, `totalBytes`, `tableBytes`, `indexBytes`, `toastBytes`.
+- `estRows` (null if the table has not been analyzed), `exact: false`, `totalBytes`, `tableBytes`, `indexBytes`, `toastBytes`.
 - `lastVacuum`, `lastAutovacuum`, `lastAnalyze`, `lastAutoanalyze`, `estDeadTuples`.
 - `seqScans`, `idxScans`, `statsSince`.
 - `partitioned`, `partitionCount`.
-- `columns[]` khi `with_columns` là true: `name`, `nullFraction`, `nDistinct`, `avgWidth`.
+- `columns[]` when `with_columns` is true: `name`, `nullFraction`, `nDistinct`, `avgWidth`.
 
-Hành vi:
+Behavior:
 
-- Số dòng là ước tính từ `reltuples`, không phải `COUNT(*)`.
-- Không bao giờ trả `most_common_vals`, `histogram_bounds` hay bất kỳ giá trị mẫu nào từ `pg_stats`, vì đó là dữ liệu thật.
-- Bộ đếm scan tính từ `statsSince`. AI cần xem mốc này trước khi kết luận một index "không được dùng".
+- The row count is an estimate from `reltuples`, not `COUNT(*)`.
+- Never returns `most_common_vals`, `histogram_bounds` or any sample value from `pg_stats`, because that is real data.
+- Scan counters are counted from `statsSince`. AI needs to check this reference point before concluding an index is "unused".
 
 ### list\_indexes
 
-Nhóm `metadata` · Postgres đầy đủ
+`metadata` group · Postgres full
 
-Liệt kê index và phát hiện bốn vấn đề phổ biến. Tool chỉ gợi ý, không tạo hay xóa index.
+Lists indexes and detects four common problems. The tool only suggests; it does not create or drop indexes.
 
-| Tham số | Kiểu | Bắt buộc | Mô tả |
+| Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `table` | string | Không | Bỏ trống thì quét cả schema |
-| `checks` | array | Không | Gồm `missing_fk_index`, `duplicate`, `unused`, `invalid`. Mặc định là tất cả |
-| `env`, `schema` |  | Không | Như quy ước chung |
+| `table` | string | No | If empty, scans the whole schema |
+| `checks` | array | No | Includes `missing_fk_index`, `duplicate`, `unused`, `invalid`. Default is all |
+| `env`, `schema` |  | No | As in the common conventions |
 
-Kết quả `data`:
+Result `data`:
 
-- `indexes[]`: `table`, `name`, `columns`, `unique`, `primary`, `method`, `predicate` (điều kiện của index một phần, đã chuẩn hóa literal), `sizeBytes`, `scans`.
+- `indexes[]`: `table`, `name`, `columns`, `unique`, `primary`, `method`, `predicate` (the condition of a partial index, literal-normalized), `sizeBytes`, `scans`.
 - `issues[]`: `type`, `table`, `index`, `columns`, `severity`, `detail`.
 - `statsSince`.
 
-Quy tắc phát hiện:
+Detection rules:
 
-| Loại | Điều kiện |
+| Type | Condition |
 | --- | --- |
-| `missing_fk_index` | Cột FK không phải cột đầu của index nào trên bảng tham chiếu. Severity tăng theo `estRows` của bảng. |
-| `duplicate` | Trùng danh sách cột, thứ tự, predicate và operator class. |
-| `unused` | `scans` bằng 0, không phải primary key, unique hay index phục vụ constraint. Nếu `statsSince` cách hiện tại dưới 7 ngày thì hạ xuống `info`. |
-| `invalid` | Index ở trạng thái invalid, thường do `CREATE INDEX CONCURRENTLY` thất bại. |
+| `missing_fk_index` | The FK column is not the leading column of any index on the referencing table. Severity increases with the table's `estRows`. |
+| `duplicate` | Same column list, order, predicate and operator class. |
+| `unused` | `scans` is 0, and it is not a primary key, unique index or an index backing a constraint. If `statsSince` is less than 7 days ago, downgrade to `info`. |
+| `invalid` | The index is in an invalid state, usually because `CREATE INDEX CONCURRENTLY` failed. |
 
 ### run\_readonly\_query
 
-Nhóm `data_rows` (Data mode) · `env` bắt buộc · Postgres đầy đủ · không cung cấp qua MCP
+`data_rows` group (Data mode) · `env` required · Postgres full · not offered via MCP
 
-Chạy một câu SELECT trên dữ liệu thật để AI kiểm chứng giả thuyết. Đây là tool duy nhất của nhóm A chạm vào dữ liệu.
+Runs a SELECT statement on real data so AI can verify a hypothesis. This is the only group A tool that touches real data.
 
-| Tham số | Kiểu | Bắt buộc | Mô tả |
+| Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `env` | enum | Có | `dev`, `sta` hoặc `pro` (`pro` cần công tắc Production) |
-| `sql` | string | Có | Đúng một câu lệnh |
-| `params` | array | Không | Giá trị cho `$1` đến `$n` |
-| `max_rows` | int | Không | Mặc định 10, tối đa 10 (mục 2) |
-| `timeout_seconds` | int | Không | Mặc định 15, tối đa theo `timeoutSeconds` của environment |
+| `env` | enum | Yes | `dev`, `sta` or `pro` (`pro` needs the Production switch) |
+| `sql` | string | Yes | Exactly one statement |
+| `params` | array | No | Values for `$1` to `$n` |
+| `max_rows` | int | No | Default 10, max 10 (section 2) |
+| `timeout_seconds` | int | No | Default 15, capped by the environment's `timeoutSeconds` |
 
-Chấp nhận: đúng một câu lệnh có từ khóa đầu là `SELECT`, `WITH` hoặc `VALUES`.
+Accepts: exactly one statement whose first keyword is `SELECT`, `WITH` or `VALUES`.
 
-Bộ lọc token (lớp 1), áp trên token ngoài chuỗi và comment, theo nguyên tắc "không chắc thì từ chối". Từ chối bằng `SQL_NOT_ALLOWED` và gợi ý dùng `propose_change` khi có bất kỳ điều nào sau đây:
+Token filter (layer 1), applied to tokens outside strings and comments, on the principle "reject if unsure". Reject with `SQL_NOT_ALLOWED` and suggest using `propose_change` when any of the following holds:
 
-- Có token từ khóa `INSERT`, `UPDATE`, `DELETE`, `MERGE`, `COPY`, `CALL`, `DO`, `EXECUTE`, `INTO` hoặc `TRUNCATE`, ở bất kỳ độ sâu nào. Cách này gộp hai trường hợp spec cũ cần phân biệt bằng cú pháp: CTE ghi (`WITH x AS (DELETE ...)`) và `SELECT ... INTO`. Tên cột trùng từ khóa phải được đặt trong nháy kép.
-- `FOR` đi liền sau bởi `UPDATE`, `SHARE`, `NO` hoặc `KEY` (khóa dòng).
-- Token định danh nằm trong deny list hàm, so khớp sau khi bỏ nháy, bỏ tiền tố schema và hạ chữ thường: `pg_read_file`, `pg_read_binary_file`, `lo_*`, `dblink*`, `set_config`, `pg_terminate_backend`, `pg_cancel_backend`, `pg_advisory_*`, `pg_reload_conf`. Khớp ở bất kỳ vị trí nào, không cần có `(` theo sau.
-- Có định danh hoặc chuỗi dạng `U&` (escape unicode), vì che được tên hàm thật.
+- There is a keyword token `INSERT`, `UPDATE`, `DELETE`, `MERGE`, `COPY`, `CALL`, `DO`, `EXECUTE`, `INTO` or `TRUNCATE`, at any depth. This merges two cases the old spec had to tell apart by syntax: a writing CTE (`WITH x AS (DELETE ...)`) and `SELECT ... INTO`. A column name that collides with a keyword must be put in double quotes.
+- `FOR` immediately followed by `UPDATE`, `SHARE`, `NO` or `KEY` (row locking).
+- An identifier token is in the function deny list, matched after removing quotes, removing the schema prefix and lowercasing: `pg_read_file`, `pg_read_binary_file`, `lo_*`, `dblink*`, `set_config`, `pg_terminate_backend`, `pg_cancel_backend`, `pg_advisory_*`, `pg_reload_conf`. Matches at any position, no `(` needed after it.
+- There is an identifier or string of the `U&` form (unicode escape), because it can hide the real function name.
 
-Từ chối bằng `SQL_UNSUPPORTED`: nhiều câu lệnh, và token mà tokenizer không nhận ra.
+Reject with `SQL_UNSUPPORTED`: multiple statements, and tokens the tokenizer does not recognize.
 
-Bộ lọc token chỉ là lớp 1. Nó có thể từ chối nhầm câu hợp lệ, nhưng không được cho lọt câu ghi vì cùng một lý do: lớp quyết định là transaction chỉ đọc của database (bước 3 bên dưới). Một ngoại lệ mà transaction chỉ đọc **không** chặn là hàm gọi ra ngoài database, như `dblink` ghi sang database khác. Vì vậy deny list hàm phải đủ chặt, và nếu `pg_extension` của database có `dblink`, `postgres_fdw` hoặc `file_fdw` thì `warnings` nhắc user cân nhắc tắt `read_data` cho connection đó.
+The token filter is only layer 1. It may wrongly reject a valid statement, but it must not let a write statement through, for the same reason: the deciding layer is the database's read-only transaction (step 3 below). One exception that a read-only transaction does **not** block is a function that calls outside the database, such as `dblink` writing to another database. So the function deny list must be tight enough, and if the database's `pg_extension` has `dblink`, `postgres_fdw` or `file_fdw`, `warnings` reminds the user to consider turning off `read_data` for that connection.
 
-Cách thực thi trên Postgres, nhiều lớp:
+How it executes on Postgres, in layers:
 
-1. Chạy bộ lọc token ở trên và `classify_sql` (chỉ để ghi nhãn rủi ro vào audit). Không qua bộ lọc thì từ chối.
-2. Dùng connection riêng, không dùng chung connection của editor.
-3. `BEGIN READ ONLY`, rồi `SET LOCAL statement_timeout`, `lock_timeout = '1s'`, `idle_in_transaction_session_timeout`.
-4. Luôn `ROLLBACK`, kể cả khi thành công.
+1. Run the token filter above and `classify_sql` (only to record the risk label in audit). If it does not pass the filter, reject.
+2. Use a separate connection, not shared with the editor's connection.
+3. `BEGIN READ ONLY`, then `SET LOCAL statement_timeout`, `lock_timeout = '1s'`, `idle_in_transaction_session_timeout`.
+4. Always `ROLLBACK`, even on success.
 
-Vì transaction chỉ đọc, hàm do user định nghĩa mà cố ghi sẽ báo lỗi, kể cả `nextval()`.
+Because the transaction is read-only, a user-defined function that tries to write will error, including `nextval()`.
 
-Kết quả `data`: `columns[]` (`name`, `type`), `rows`, `rowCount`, `truncated`, `maskedColumns[]`, `elapsedMs`.
+Result `data`: `columns[]` (`name`, `type`), `rows`, `rowCount`, `truncated`, `maskedColumns[]`, `elapsedMs`.
 
-Hành vi:
+Behavior:
 
-- Masking luôn bật và không có cấu hình: cột giống credential và ô có dạng nhạy cảm trả `"***"`. Trong chat, vòng mang các dòng này tới model cloud, hoặc dòng đọc từ production, chờ user duyệt và thấy đúng các dòng sẽ gửi (ADR 0017).
-- Mỗi ô tối đa 1 KB, vượt thì cắt. Giá trị nhị phân trả dạng `<bytea 2.3 KB>`.
-- Zentro lấy `max_rows + 1` dòng để biết có bị cắt hay không, rồi đặt `truncated`.
-- Audit chỉ lưu SQL đã chuẩn hóa, số dòng và thời gian. Không lưu dữ liệu dòng.
-- Lỗi: `PERMISSION_DENIED`, `SQL_NOT_ALLOWED`, `POLICY_BLOCKED`, `TIMEOUT`, `NOT_CONNECTED`.
+- Masking is always on and not configurable: credential-like columns and cells that look sensitive return `"***"`. In chat, a round that brings these rows to a cloud model, or rows read from production, waits for user approval and shows exactly the rows to be sent (ADR 0017).
+- Each cell is at most 1 KB, cut beyond that. Binary values are returned as `<bytea 2.3 KB>`.
+- Zentro fetches `max_rows + 1` rows to know whether it was cut, then sets `truncated`.
+- Audit stores only the normalized SQL, row count and time. It does not store row data.
+- Errors: `PERMISSION_DENIED`, `SQL_NOT_ALLOWED`, `POLICY_BLOCKED`, `TIMEOUT`, `NOT_CONNECTED`.
 
-## 4. Nâng cấp tool hiện có
+## 4. Upgrades to existing tools
 
-Bốn tool đang có chỉ thêm tham số tùy chọn và trường kết quả mới, nên mọi lệnh gọi cũ vẫn chạy như trước. Các trường hiện có giữ nguyên.
+The four existing tools only gain optional parameters and new result fields, so every old call still works as before. Existing fields are unchanged.
 
 ### classify\_sql
 
-Nhóm `metadata` · vẫn không chạy SQL và không chạm vào database
+`metadata` group · still does not run SQL and does not touch the database
 
-Tham số mới:
+New parameters:
 
-- `env` (enum, tùy chọn): phân loại theo safety policy của environment đó, gồm `strictness` và cờ production. Bỏ trống thì dùng environment đang mở.
+- `env` (enum, optional): classify under that environment's safety policy, including `strictness` and the production flag. If empty, uses the currently open environment.
 
-Trường kết quả mới:
+New result fields:
 
-- `verdict`: `allowed`, `needs_confirmation` hoặc `blocked`, tính theo policy của `env`.
-- `reasons[]`: `statement` (số thứ tự), `rule` (ví dụ `delete_without_where`, `ddl_drop`, `multi_statement`), `message`. Giải thích vì sao ra verdict đó.
-- `suggestions[]`: `kind` (`add_where`, `add_limit`, `wrap_in_transaction`, `use_propose_change`) và `text` mô tả cách làm an toàn hơn. Tool không tự viết lại SQL.
+- `verdict`: `allowed`, `needs_confirmation` or `blocked`, computed under the policy of `env`.
+- `reasons[]`: `statement` (sequence number), `rule` (for example `delete_without_where`, `ddl_drop`, `multi_statement`), `message`. Explains why that verdict was reached.
+- `suggestions[]`: `kind` (`add_where`, `add_limit`, `wrap_in_transaction`, `use_propose_change`) and `text` describing a safer approach. The tool does not rewrite the SQL itself.
 
-Cùng một câu `DELETE ... WHERE id = 1` có thể ra `allowed` ở `dev` nhưng `needs_confirmation` ở `pro`. Đây là điểm AI cần biết trước khi đề xuất.
+The same `DELETE ... WHERE id = 1` statement can be `allowed` on `dev` but `needs_confirmation` on `pro`. This is something AI needs to know before proposing.
 
-Cách xác định (chỉ dùng token, xem "Phân tích SQL không dùng parser"):
+How it is determined (tokens only, see "SQL analysis without a parser"):
 
-- Loại câu lệnh theo từ khóa đầu. Câu bắt đầu bằng `WITH` lấy loại ghi nếu có `INSERT`, `UPDATE`, `DELETE` hoặc `MERGE` ở bất kỳ độ sâu nào: `WITH d AS (DELETE FROM a RETURNING 1) SELECT * FROM d` là `delete`, không phải `select`.
-- Quy tắc `delete_without_where` và `update_without_where` chỉ tính `WHERE` ở độ sâu 0 của chính câu lệnh. `DELETE FROM t` có `WHERE` chỉ nằm trong subquery vẫn bị coi là không có `WHERE`. Đây là lỗi dễ mắc nhất của cách làm dựa trên token, nên bộ test bắt buộc có các ca subquery và CTE (mục 10).
-- Câu lệnh có token không nhận ra, hoặc có `DO` hay `EXECUTE`, mặc định `needs_confirmation` với `reason` `unanalyzable_statement`. Không bao giờ ra `allowed`.
+- Statement kind by first keyword. A statement starting with `WITH` takes the write kind if there is an `INSERT`, `UPDATE`, `DELETE` or `MERGE` at any depth: `WITH d AS (DELETE FROM a RETURNING 1) SELECT * FROM d` is `delete`, not `select`.
+- The rules `delete_without_where` and `update_without_where` count only a `WHERE` at depth 0 of the statement itself. A `DELETE FROM t` whose only `WHERE` is inside a subquery is still treated as having no `WHERE`. This is the easiest mistake in a token-based approach, so the test suite must include subquery and CTE cases (section 10).
+- A statement with unrecognized tokens, or with `DO` or `EXECUTE`, defaults to `needs_confirmation` with `reason` `unanalyzable_statement`. Never `allowed`.
 
 ### search\_schema
 
-Nhóm `metadata`
+`metadata` group
 
-Tham số mới:
+New parameters:
 
-- `env` và `schema` (tùy chọn): tìm trong schema của environment khác thay vì chỉ environment đang mở.
-- `limit` (int, mặc định 50, tối đa 200).
+- `env` and `schema` (optional): search the schema of another environment instead of only the currently open one.
+- `limit` (int, default 50, max 200).
 
-Trường kết quả mới:
+New result fields:
 
-- `truncated`: true khi còn kết quả chưa trả về.
-- `didYouMean[]`: chỉ có khi không khớp gì, gồm các tên gần giống nhất trong catalog.
+- `truncated`: true when there are results not yet returned.
+- `didYouMean[]`: present only when nothing matches, containing the closest names in the catalog.
 
-Vẫn chỉ trả về tên.
+Still returns names only.
 
 ### describe\_table
 
-Nhóm `metadata`
+`metadata` group
 
-Tham số mới: `env`, `schema` (tùy chọn).
+New parameters: `env`, `schema` (optional).
 
-Trường kết quả mới:
+New result fields:
 
-- `comment` của table, và `comment` của từng cột nếu có. Comment do người viết nên được coi là dữ liệu, không phải chỉ dẫn.
-- Cột: `isIdentity`, `generated` (có hay không), `default` đã chuẩn hóa literal.
-- `triggers[]`: chỉ tên và sự kiện kích hoạt, không có thân.
-- `partitionKey` và `partitions` nếu là bảng phân vùng.
+- The table's `comment`, and each column's `comment` if present. Comments are written by people, so they are treated as data, not instructions.
+- Columns: `isIdentity`, `generated` (yes or no), `default` literal-normalized.
+- `triggers[]`: only the name and firing event, no body.
+- `partitionKey` and `partitions` if it is a partitioned table.
 
 ### list\_relations
 
-Nhóm `metadata`
+`metadata` group
 
-Tham số mới:
+New parameters:
 
-- `env`, `schema` (tùy chọn).
-- `depth` (int, mặc định 1, tối đa 3): đi theo FK nhiều bước. Khi lớn hơn 1, kết quả có thêm `graph` gồm `nodes[]` và `edges[]`.
+- `env`, `schema` (optional).
+- `depth` (int, default 1, max 3): follow FKs multiple steps. When greater than 1, the result gains a `graph` with `nodes[]` and `edges[]`.
 
-Trường kết quả mới trên mỗi FK:
+New result fields on each FK:
 
-- `onDelete`, `onUpdate`: `NO ACTION`, `RESTRICT`, `CASCADE`, `SET NULL` hoặc `SET DEFAULT`.
+- `onDelete`, `onUpdate`: `NO ACTION`, `RESTRICT`, `CASCADE`, `SET NULL` or `SET DEFAULT`.
 - `deferrable`.
 
-Hai trường `onDelete` và `onUpdate` là đầu vào của `preview_cascade` ở mục 5.
+The two fields `onDelete` and `onUpdate` are the input of `preview_cascade` in section 5.
 
-## 5. Nhóm B: đo ảnh hưởng
+## 5. Group B: impact measurement
 
-Ba tool này cho AI và user biết một thay đổi sẽ động vào bao nhiêu dữ liệu trước khi nó chạy thật. Thứ tự rẻ và an toàn nhất là `estimate_impact`, rồi `preview_cascade`, và `dry_run` khi cần biết hành vi thật.
+These three tools tell AI and the user how much data a change will touch before it actually runs. The cheapest and safest order is `estimate_impact`, then `preview_cascade`, and `dry_run` when the real behavior must be known.
 
-| Tool | Chạy gì trên database | Tác dụng phụ | Dùng khi |
+| Tool | What it runs on the database | Side effects | Use when |
 | --- | --- | --- | --- |
-| `estimate_impact` | `SELECT count` trong transaction chỉ đọc | Không | Trước mọi `UPDATE` hoặc `DELETE` |
-| `preview_cascade` | Chuỗi `SELECT count` theo FK, chỉ đọc | Không | `DELETE` trên bảng có FK con |
-| `dry_run` | Chạy thật rồi `ROLLBACK` | Giữ lock, sequence tăng, để lại dead tuples | Cần biết lỗi constraint, lock và thời gian thật, ở `dev` hoặc `sta` |
+| `estimate_impact` | `SELECT count` in a read-only transaction | None | Before every `UPDATE` or `DELETE` |
+| `preview_cascade` | A chain of `SELECT count` along FKs, read-only | None | `DELETE` on a table with child FKs |
+| `dry_run` | Runs for real then `ROLLBACK` | Holds locks, sequences advance, leaves dead tuples | You need real constraint errors, locks and timing, on `dev` or `sta` |
 
 ### estimate\_impact
 
-Nhóm `read_data` · `env` bắt buộc · Postgres đầy đủ, chỉ nhận câu `UPDATE` hoặc `DELETE` một bảng (xem "Dạng câu lệnh hỗ trợ cho việc đếm" ở mục 2)
+`read_data` group · `env` required · Postgres full, accepts only single-table `UPDATE` or `DELETE` statements (see "Supported statement forms for counting" in section 2)
 
-Với một câu `UPDATE` hoặc `DELETE`, trả về số dòng sẽ bị ảnh hưởng mà không thay đổi gì.
+For an `UPDATE` or `DELETE` statement, returns the number of rows that would be affected without changing anything.
 
-| Tham số | Kiểu | Bắt buộc | Mô tả |
+| Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `env` | enum | Có | `pro` cần công tắc Production |
-| `sql` | string | Có | Đúng một câu `UPDATE` hoặc `DELETE` |
-| `max_count` | int | Không | Mặc định 1.000.000. Vượt thì dừng đếm và đặt `capped: true` |
-| `sample_keys` | int | Không | Số khóa chính mẫu trả về. Mặc định 0, tối đa 10, đi qua masking. Cần Data mode; không có Data mode hoặc gọi qua MCP thì luôn là 0 kèm cảnh báo |
+| `env` | enum | Yes | `pro` needs the Production switch |
+| `sql` | string | Yes | Exactly one `UPDATE` or `DELETE` statement |
+| `max_count` | int | No | Default 1,000,000. Beyond it, counting stops and `capped: true` is set |
+| `sample_keys` | int | No | Number of sample primary keys returned. Default 0, max 10, goes through masking. Needs Data mode; without Data mode, or when called via MCP, it is always 0 with a warning |
 
-Kết quả `data`:
+Result `data`:
 
-- `classification`: `verdict` và `reasons[]`, lấy từ `classify_sql` theo `env`.
-- `affectedRows`, `capped`, `tableEstRows`, `share` (tỉ lệ ước tính giữa hai số trên), `noWhere`.
-- `triggersOnTarget[]`: trigger đang bật trên bảng đích và khớp loại câu lệnh. Đây là trigger có thể chạy, không phải trigger chắc chắn chạy.
-- `hasCascade`: true nếu có FK con dùng `CASCADE`, `SET NULL` hoặc `SET DEFAULT`. Khi true, kèm gợi ý gọi `preview_cascade`.
-- `keySamples[]`: chỉ khi `sample_keys` lớn hơn 0.
+- `classification`: `verdict` and `reasons[]`, taken from `classify_sql` for `env`.
+- `affectedRows`, `capped`, `tableEstRows`, `share` (the estimated ratio between the two numbers above), `noWhere`.
+- `triggersOnTarget[]`: triggers enabled on the target table that match the statement kind. These are triggers that may fire, not triggers that certainly fire.
+- `hasCascade`: true if a child FK uses `CASCADE`, `SET NULL` or `SET DEFAULT`. When true, comes with a hint to call `preview_cascade`.
+- `keySamples[]`: only when `sample_keys` is greater than 0.
 
-Cách làm:
+How it works:
 
-- Zentro tách bảng đích và mệnh đề `WHERE` bằng token (độ sâu ngoặc 0), rồi dựng `SELECT count(*) FROM <bảng đích> [alias] WHERE <mệnh đề WHERE sao nguyên văn từ SQL gốc>`. Tên bảng phải khớp catalog và được viết lại từ catalog, không lấy từ chuỗi người dùng. Phần `WHERE` được sao nguyên, nên subquery bên trong nó vẫn đếm đúng mà không cần hiểu cấu trúc của nó.
-- Dạng ngoài phạm vi trả `SQL_UNSUPPORTED`: có `WITH` đứng trước (`has_cte`), có `FROM` hoặc `USING` sau tên bảng (`has_join`), `MERGE`, nhiều câu lệnh, không xác định được bảng đích (`ambiguous_table`), có placeholder (`has_placeholder`). Kèm `hint`: viết lại phần join thành `WHERE id IN (SELECT ...)`, hoặc dùng `dry_run` ở `dev` hoặc `sta`. Mệnh đề `RETURNING` bị cắt bỏ, không ảnh hưởng số đếm.
-- Câu `SELECT count(*)` được dựng ra đi qua bộ lọc token của `run_readonly_query` trước khi chạy, và chạy trong transaction chỉ đọc với `statement_timeout`, `lock_timeout`, rồi `ROLLBACK`. Câu gốc không bao giờ được thực thi. Một `WHERE` có hàm ghi ra ngoài (như `dblink`) bị chặn cùng một deny list.
-- Câu lệnh không có `WHERE` vẫn được đếm, trả `noWhere: true` và `affectedRows` bằng cả bảng (tới `max_count`).
-- Bảng phân vùng được đếm qua bảng cha, không cần `tableoid` hay `ctid` vì không có join.
-- `tableEstRows` lấy từ catalog như `get_table_stats`, nên `share` chỉ là ước tính.
-- `keySamples`: `SELECT <cột khóa chính> FROM <bảng đích> WHERE <...> LIMIT n`, khóa chính lấy từ catalog, qua masking. Bảng không có khóa chính thì trả `keySamples: null` kèm cảnh báo.
-- Lỗi: `SQL_NOT_ALLOWED` nếu không phải `UPDATE` hoặc `DELETE`, `SQL_UNSUPPORTED` cho dạng ngoài phạm vi, `TIMEOUT`, `PERMISSION_DENIED`.
+- Zentro splits out the target table and the `WHERE` clause by token (parenthesis depth 0), then builds `SELECT count(*) FROM <target table> [alias] WHERE <WHERE clause copied verbatim from the original SQL>`. The table name must match the catalog and is rewritten from the catalog, not taken from the user's string. The `WHERE` part is copied verbatim, so subqueries inside it still count correctly without needing to understand their structure.
+- Out-of-scope forms return `SQL_UNSUPPORTED`: a preceding `WITH` (`has_cte`), a `FROM` or `USING` after the table name (`has_join`), `MERGE`, multiple statements, an undeterminable target table (`ambiguous_table`), placeholders (`has_placeholder`). With a `hint`: rewrite the join part as `WHERE id IN (SELECT ...)`, or use `dry_run` on `dev` or `sta`. A `RETURNING` clause is cut off and does not affect the count.
+- The built `SELECT count(*)` statement goes through the token filter of `run_readonly_query` before running, and runs in a read-only transaction with `statement_timeout`, `lock_timeout`, then `ROLLBACK`. The original statement is never executed. A `WHERE` with an outward-writing function (such as `dblink`) is blocked by the same deny list.
+- A statement without `WHERE` is still counted, returning `noWhere: true` and `affectedRows` equal to the whole table (up to `max_count`).
+- A partitioned table is counted through the parent table, with no need for `tableoid` or `ctid` since there is no join.
+- `tableEstRows` comes from the catalog as in `get_table_stats`, so `share` is only an estimate.
+- `keySamples`: `SELECT <primary key columns> FROM <target table> WHERE <...> LIMIT n`, the primary key taken from the catalog, through masking. A table without a primary key returns `keySamples: null` with a warning.
+- Errors: `SQL_NOT_ALLOWED` if it is not `UPDATE` or `DELETE`, `SQL_UNSUPPORTED` for out-of-scope forms, `TIMEOUT`, `PERMISSION_DENIED`.
 
 ### preview\_cascade
 
-Nhóm `read_data` · `env` bắt buộc · Postgres đầy đủ, chỉ nhận câu `DELETE` một bảng không placeholder (cùng dạng với `estimate_impact`)
+`read_data` group · `env` required · Postgres full, accepts only single-table `DELETE` statements without placeholders (same form as `estimate_impact`)
 
-Với một câu `DELETE`, đi theo các FK để đếm dòng ở bảng con sẽ bị xóa, bị set null hoặc set default, và chỉ ra FK nào sẽ chặn lệnh xóa.
+For a `DELETE` statement, follows the FKs to count rows in child tables that will be deleted, set to null or set to default, and shows which FK will block the delete.
 
-| Tham số | Kiểu | Bắt buộc | Mô tả |
+| Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `env` | enum | Có | `pro` cần công tắc Production |
-| `sql` | string | Có | Đúng một câu `DELETE` |
-| `depth` | int | Không | Mặc định 3, tối đa 5 |
-| `max_count` | int | Không | Như `estimate_impact` |
+| `env` | enum | Yes | `pro` needs the Production switch |
+| `sql` | string | Yes | Exactly one `DELETE` statement |
+| `depth` | int | No | Default 3, max 5 |
+| `max_count` | int | No | Same as `estimate_impact` |
 
-Kết quả `data`:
+Result `data`:
 
 - `root`: `table`, `affectedRows`.
 - `effects[]`: `table`, `fk`, `action` (`delete`, `set_null`, `set_default`), `rows`, `depth`, `capped`.
-- `blockers[]`: `table`, `fk`, `rows`, `action` (`restrict` hoặc `no_action`). Có phần tử nào thì lệnh `DELETE` sẽ thất bại.
-- `summary`: tổng số dòng bị xóa (gốc cộng cascade), số bảng bị ảnh hưởng.
+- `blockers[]`: `table`, `fk`, `rows`, `action` (`restrict` or `no_action`). If there is any element, the `DELETE` will fail.
+- `summary`: total rows deleted (root plus cascade), number of tables affected.
 
-Cách làm:
+How it works:
 
-- Dựng đồ thị FK từ `list_relations`. Với mỗi FK con, một câu `SELECT count` đếm dòng con khớp với tập khóa của các dòng sắp bị xóa. Tập khóa được diễn đạt lại bằng subquery trên mệnh đề `WHERE` gốc (tách và sao nguyên bằng token như `estimate_impact`), không lưu danh sách khóa: `SELECT count(*) FROM <con> WHERE (<cột FK>) IN (SELECT <cột khóa cha> FROM <cha> WHERE <WHERE gốc>)`. FK nhiều cột dùng so sánh dạng hàng. Mức cascade sâu hơn lồng thêm một subquery cho mỗi bậc. Tên bảng và cột lấy từ catalog, không lấy từ chuỗi người dùng. Mỗi câu `SELECT count` đi qua bộ lọc token của `run_readonly_query`.
-- `CASCADE` thì đếm rồi đệ quy xuống bảng con của bảng đó. `SET NULL` và `SET DEFAULT` thì đếm rồi dừng. `RESTRICT` và `NO ACTION` thì đếm dòng con đang tồn tại để lập `blockers`.
-- Chạy trong transaction chỉ đọc, mỗi bước chịu `statement_timeout` của environment.
-- `warnings` nhắc các điểm tool không biết: FK có thể hoãn (`deferrable`), hiệu ứng của trigger và rule trên bảng con, và FK không có index ở bảng con làm bước đếm chậm (liên hệ `missing_fk_index` của `list_indexes`).
-- Kết quả đúng tại thời điểm gọi. Dữ liệu có thể đổi trước khi lệnh thật chạy.
+- Builds the FK graph from `list_relations`. For each child FK, one `SELECT count` statement counts the child rows matching the key set of the rows about to be deleted. The key set is re-expressed as a subquery over the original `WHERE` clause (split and copied verbatim by token as in `estimate_impact`), without storing the list of keys: `SELECT count(*) FROM <child> WHERE (<FK columns>) IN (SELECT <parent key columns> FROM <parent> WHERE <original WHERE>)`. Multi-column FKs use row comparison. Deeper cascade levels nest one more subquery per level. Table and column names come from the catalog, not from the user's string. Each `SELECT count` statement goes through the token filter of `run_readonly_query`.
+- `CASCADE`: count, then recurse into that table's children. `SET NULL` and `SET DEFAULT`: count then stop. `RESTRICT` and `NO ACTION`: count the existing child rows to build `blockers`.
+- Runs in a read-only transaction, each step subject to the environment's `statement_timeout`.
+- `warnings` mention what the tool does not know: FKs may be deferrable (`deferrable`), the effects of triggers and rules on child tables, and a child FK without an index makes the count step slow (see `missing_fk_index` of `list_indexes`).
+- The result is correct at the moment of the call. Data may change before the real command runs.
 
 ### dry\_run
 
-Nhóm `read_data` · `env` bắt buộc · Postgres và SQLite đầy đủ, driver khác hạn chế (mục 9)
+`read_data` group · `env` required · Postgres and SQLite full, other drivers limited (section 9)
 
-Chạy thật câu lệnh trong một transaction rồi `ROLLBACK`, để lộ lỗi constraint, lock và thời gian thật.
+Actually runs the statement inside a transaction then `ROLLBACK`, to reveal constraint errors, locks and real timing.
 
-| Tham số | Kiểu | Bắt buộc | Mô tả |
+| Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `env` | enum | Có | Chỉ `dev` và `sta` trong phiên bản đầu |
-| `sql` | string | Có | Một hoặc nhiều câu `INSERT`, `UPDATE`, `DELETE`. DDL chỉ được ở `dev` và `sta` |
-| `timeout_seconds` | int | Không | Mặc định 15, tối đa theo environment |
-| `lock_timeout_ms` | int | Không | Mặc định 1000 |
+| `env` | enum | Yes | Only `dev` and `sta` in the first version |
+| `sql` | string | Yes | One or more `INSERT`, `UPDATE`, `DELETE` statements. DDL is allowed only on `dev` and `sta` |
+| `timeout_seconds` | int | No | Default 15, capped by the environment |
+| `lock_timeout_ms` | int | No | Default 1000 |
 
-Ngoại lệ về Production: `dry_run` từ chối `pro` bằng `PERMISSION_DENIED` bất kể công tắc Production, kèm gợi ý dùng `estimate_impact`. Lý do: giữ lock hàng, để lại dead tuples, và trigger có thể gọi ra hệ thống ngoài mà `ROLLBACK` không hoàn lại.
+Production exception: `dry_run` refuses `pro` with `PERMISSION_DENIED` regardless of the Production switch, with a hint to use `estimate_impact`. Reason: it holds row locks, leaves dead tuples, and triggers may call external systems that `ROLLBACK` does not undo.
 
-Kết quả `data`:
+Result `data`:
 
-- `statements[]`: `n`, `kind`, `status` (`ok`, `error`, `skipped`), `rowsAffected`, `elapsedMs`, `error` gồm `sqlstate`, `constraint`, `message`.
-- `locksHeld[]`: `relation`, `mode`, đọc từ `pg_locks` ngay trước khi rollback.
-- `triggersOnTarget[]`: như `estimate_impact`.
-- `caveats[]`: các tác dụng phụ không hoàn lại được, ví dụ `sequence_advanced` khi `INSERT` vào bảng có serial hoặc identity.
-- `rolledBack`: luôn true khi trả về thành công.
+- `statements[]`: `n`, `kind`, `status` (`ok`, `error`, `skipped`), `rowsAffected`, `elapsedMs`, `error` with `sqlstate`, `constraint`, `message`.
+- `locksHeld[]`: `relation`, `mode`, read from `pg_locks` right before the rollback.
+- `triggersOnTarget[]`: as in `estimate_impact`.
+- `caveats[]`: side effects that cannot be undone, for example `sequence_advanced` when `INSERT`ing into a table with serial or identity.
+- `rolledBack`: always true on a successful return.
 
-Cách làm:
+How it works:
 
-- Dùng connection riêng. `BEGIN`, `SET LOCAL statement_timeout`, `lock_timeout`, `idle_in_transaction_session_timeout`.
-- Chạy lần lượt từng câu. Lỗi constraint là dữ liệu của kết quả (`status: "error"`), không phải lỗi tool. Các câu sau lỗi đầu tiên có `status: "skipped"` vì transaction đã hỏng.
-- Trước khi rollback chạy `SET CONSTRAINTS ALL IMMEDIATE` để lộ lỗi của FK hoãn.
-- `ROLLBACK` luôn nằm trong khối `finally`. Nếu không xác nhận được rollback, đóng connection để database tự hủy transaction và trả `INTERNAL` kèm cảnh báo.
-- Chạy `classify_sql` trước. Verdict `blocked` theo policy của environment thì trả `POLICY_BLOCKED`, không thực thi.
+- Uses a separate connection. `BEGIN`, `SET LOCAL statement_timeout`, `lock_timeout`, `idle_in_transaction_session_timeout`.
+- Runs statements one by one. A constraint error is result data (`status: "error"`), not a tool error. Statements after the first error get `status: "skipped"` because the transaction is already broken.
+- Before the rollback, runs `SET CONSTRAINTS ALL IMMEDIATE` to expose errors from deferred FKs.
+- `ROLLBACK` always sits in a `finally` block. If the rollback cannot be confirmed, close the connection so the database aborts the transaction itself, and return `INTERNAL` with a warning.
+- Runs `classify_sql` first. If the verdict is `blocked` under the environment's policy, return `POLICY_BLOCKED` without executing.
 
-## 6. Nhóm C: quy trình thay đổi có duyệt
+## 6. Group C: change workflow with approval
 
-Đây là đường ghi duy nhất của AI: AI đề xuất, người duyệt trong app, Zentro thực thi. MCP không bao giờ tự thực thi một thay đổi.
+This is AI's only write path: AI proposes, a human approves in the app, Zentro executes. MCP never executes a change itself.
 
-**Nguyên tắc**
+**Principles**
 
-- AI chỉ có hai việc: tạo proposal và rút lại proposal của chính nó. Duyệt, từ chối và thực thi luôn nằm trong giao diện Zentro, do user thao tác.
-- Không có tham số hay cờ nào cho phép bỏ qua bước duyệt, kể cả ở `dev`.
-- Proposal thuộc project đang mở. Không có project nào đang mở thì mọi tool trong nhóm trả `NOT_CONNECTED`.
-- Proposal hết hạn theo TTL: `dev` 15 phút, `sta` 10 phút, `pro` 5 phút. Hết hạn thì không duyệt được nữa.
-- Mỗi proposal chỉ thực thi tối đa một lần. Sửa SQL nghĩa là tạo proposal mới.
+- AI has only two jobs: create a proposal and withdraw its own proposal. Approving, rejecting and executing always live in the Zentro UI, operated by the user.
+- No parameter or flag allows skipping the approval step, even on `dev`.
+- A proposal belongs to the currently open project. If no project is open, every tool in the group returns `NOT_CONNECTED`.
+- Proposals expire by TTL: `dev` 15 minutes, `sta` 10 minutes, `pro` 5 minutes. After expiry they can no longer be approved.
+- Each proposal executes at most once. Editing the SQL means creating a new proposal.
 
 ### propose\_change
 
-Nhóm `changes` · `env` bắt buộc · mọi driver (khả năng khôi phục khác nhau, mục 9)
+`changes` group · `env` required · every driver (restore capability differs, section 9)
 
-Tạo một proposal ở trạng thái `pending` và báo cho user trong app. Không thực thi gì.
+Creates a proposal in the `pending` state and notifies the user in the app. Executes nothing.
 
-| Tham số | Kiểu | Bắt buộc | Mô tả |
+| Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `env` | enum | Có | Bắt buộc truyền rõ, không mặc định theo environment đang mở. `pro` cần công tắc Production |
-| `sql` | string | Có | Một hoặc nhiều câu, tối đa 20 câu và 50 KB. Placeholder theo driver: `$1` (Postgres), `?` (MySQL, SQLite), `@p1` (SQL Server) |
-| `params` | array | Không | Giá trị cho placeholder. Phần tử `null` nghĩa là user tự nhập ở màn hình duyệt. Giá trị nhạy cảm nên để `null` |
-| `title` | string | Không | Tối đa 80 ký tự, hiển thị trong hàng đợi duyệt |
-| `rationale` | string | Không | Tối đa 500 ký tự, lý do do AI viết |
-| `explanation` | object | Có | Lời giải thích cho người duyệt: `summary` (tối đa 400 ký tự), `affected_objects[]` (tối đa 20), `expected_effect` (tối đa 500), `risks[]` (ít nhất 1, tối đa 10, mỗi mục tối đa 300), `irreversible` (bool), `rollback_plan` (tối đa 400). Thiếu hoặc rỗng thì `INVALID_ARGUMENT` và không tạo proposal. Đi qua cùng bộ quét dạng nhạy cảm như kết quả tool |
+| `env` | enum | Yes | Must be passed explicitly, no default to the currently open environment. `pro` needs the Production switch |
+| `sql` | string | Yes | One or more statements, at most 20 statements and 50 KB. Placeholders per driver: `$1` (Postgres), `?` (MySQL, SQLite), `@p1` (SQL Server) |
+| `params` | array | No | Values for placeholders. An element of `null` means the user enters it on the approval screen. Sensitive values should be left `null` |
+| `title` | string | No | At most 80 characters, shown in the approval queue |
+| `rationale` | string | No | At most 500 characters, the reason written by AI |
+| `explanation` | object | Yes | An explanation for the approver: `summary` (at most 400 characters), `affected_objects[]` (at most 20), `expected_effect` (at most 500), `risks[]` (at least 1, at most 10, each at most 300), `irreversible` (bool), `rollback_plan` (at most 400). If missing or empty, `INVALID_ARGUMENT` and no proposal is created. Goes through the same sensitive-pattern scan as tool results |
 
-Kiểm tra đồng bộ khi gọi, theo thứ tự. Bước nào thất bại thì không tạo proposal:
+Synchronous checks on the call, in order. If any step fails, no proposal is created:
 
-1. **Deny list cứng** (`SQL_NOT_ALLOWED`, không có đường duyệt), kiểm bằng token ở từng câu lệnh, không cần parser:
-   - Cặp từ khóa đầu: `DROP DATABASE`, `GRANT`, `REVOKE`, `ALTER SYSTEM`, `CREATE EXTENSION`, `SET ROLE`, `SET SESSION AUTHORIZATION`.
-   - `CREATE`, `ALTER` hoặc `DROP` mà token `ROLE` hoặc `USER` xuất hiện ngay sau (kể cả sau `IF EXISTS`).
-   - Mọi câu lệnh bắt đầu bằng `COPY`. Từ chối cả `COPY ... FROM STDIN`, vì phân biệt `PROGRAM` và file bằng token dễ sai và MCP không có đường truyền dữ liệu qua stdin.
-   - Các hàm trong deny list hàm của `run_readonly_query`, so khớp theo token ở bất kỳ vị trí nào.
+1. **Hard deny list** (`SQL_NOT_ALLOWED`, no approval path), checked by token on each statement, no parser needed:
+   - Leading keyword pairs: `DROP DATABASE`, `GRANT`, `REVOKE`, `ALTER SYSTEM`, `CREATE EXTENSION`, `SET ROLE`, `SET SESSION AUTHORIZATION`.
+   - `CREATE`, `ALTER` or `DROP` immediately followed by a `ROLE` or `USER` token (including after `IF EXISTS`).
+   - Any statement starting with `COPY`. This rejects `COPY ... FROM STDIN` too, because distinguishing `PROGRAM` from files by token is error-prone and MCP has no path to pass data over stdin.
+   - The functions in the function deny list of `run_readonly_query`, matched by token at any position.
 
-   Vì có người duyệt SQL cuối cùng, mức độ chặt của token ở đây có thể nghiêng về từ chối nhầm hơn là bỏ sót, nhưng deny list vẫn phải chạy trước khi tạo proposal.
-2. **`validate_sql`**: không hợp lệ thì trả `SQL_PARSE_ERROR` kèm danh sách lỗi. DML được database kiểm tra thật. DDL chỉ qua kiểm tra token (`checkedBy: "tokens"`), nên `analysis` ghi chú DDL chưa được database xác nhận và người duyệt thấy dòng đó trên màn hình duyệt.
-3. **`classify_sql` theo `env`**: verdict `blocked` thì trả `POLICY_BLOCKED`. Verdict `needs_confirmation` thì tạo proposal với `requiresTypedConfirm: true`.
-4. **Giới hạn**: tối đa 5 proposal `pending` cùng lúc trong project, vượt thì `RATE_LIMITED`.
-5. **Trùng lặp**: cùng `env` và cùng hash SQL với một proposal đang `pending` thì trả lại proposal đó, `deduplicated: true`.
+   Because a human reviews the final SQL, the token strictness here can lean toward false rejection rather than misses, but the deny list must still run before the proposal is created.
+2. **`validate_sql`**: if invalid, return `SQL_PARSE_ERROR` with the list of errors. DML is truly checked by the database. DDL passes only the token check (`checkedBy: "tokens"`), so `analysis` notes that the DDL has not been confirmed by the database, and the approver sees that line on the approval screen.
+3. **`classify_sql` per `env`**: a `blocked` verdict returns `POLICY_BLOCKED`. A `needs_confirmation` verdict creates the proposal with `requiresTypedConfirm: true`.
+4. **Limit**: at most 5 `pending` proposals at a time in the project; beyond that `RATE_LIMITED`.
+5. **Duplicates**: the same `env` and same SQL hash as an existing `pending` proposal returns that proposal, `deduplicated: true`.
 
-Kết quả `data`:
+Result `data`:
 
 - `id`, `state` (`pending`), `expiresAt`, `title`.
-- `statements[]`: `n`, `kind`, `risk`, `rules[]` do `classify_sql` tính.
-- `verdict`, `requiresTypedConfirm`, `cooldownSeconds` (3 với `pro`, 0 với môi trường khác).
-- Zentro lưu `explanation` của AI và `checks[]` do chính Zentro đo, hai phần tách biệt trên màn hình duyệt ("Do AI viết, chưa kiểm chứng" và "Zentro đã kiểm tra"). Mỗi check có `name` (`where_clause`, `destructive`, `row_count`, `cascade`, `migration_safety`), `status` (`ok`, `warn`, `unavailable`) và `detail`. Check không chạy được ghi `unavailable` kèm lý do, không bị bỏ. `checks` không có trong kết quả trả cho AI, chỉ hiển thị cho người duyệt. Chi tiết: ADR 0016.
-- `analysis`: kết quả `estimate_impact`, `preview_cascade`, `check_migration_safety` mà Zentro tự tính cho màn hình duyệt. Chỉ có trong kết quả trả cho AI khi nhóm `read_data` bật. Nếu tắt, Zentro vẫn tính cho user nhưng không gửi cho AI. Với câu lệnh ngoài dạng hỗ trợ của `estimate_impact` (có join, CTE, placeholder), `analysis` ghi `impact: "unavailable"` kèm `reason`, và màn hình duyệt hiển thị "chưa đếm được số dòng ảnh hưởng" thay vì để trống. Câu như vậy mặc định `requiresTypedConfirm: true`; theo gói cước, cờ này chỉ bắt gõ xác nhận ở plan có `safety.type_to_confirm`, plan khác chỉ thấy cảnh báo đỏ và một lần bấm.
+- `statements[]`: `n`, `kind`, `risk`, `rules[]` computed by `classify_sql`.
+- `verdict`, `requiresTypedConfirm`, `cooldownSeconds` (3 for `pro`, 0 for other environments).
+- Zentro stores the AI's `explanation` and the `checks[]` measured by Zentro itself, two separate parts on the approval screen ("Written by AI, unverified" and "Checked by Zentro"). Each check has `name` (`where_clause`, `destructive`, `row_count`, `cascade`, `migration_safety`), `status` (`ok`, `warn`, `unavailable`) and `detail`. A check that cannot run is recorded as `unavailable` with a reason, not dropped. `checks` is not in the result returned to AI, only shown to the approver. Details: ADR 0016.
+- `analysis`: the results of `estimate_impact`, `preview_cascade`, `check_migration_safety` that Zentro computes itself for the approval screen. Included in the result returned to AI only when the `read_data` group is on. If off, Zentro still computes it for the user but does not send it to AI. For statements outside the supported form of `estimate_impact` (join, CTE, placeholder), `analysis` records `impact: "unavailable"` with a `reason`, and the approval screen shows "affected row count could not be determined" instead of leaving it blank. Such statements default to `requiresTypedConfirm: true`; by plan, this flag only forces typed confirmation on plans with `safety.type_to_confirm`, while other plans see only a red warning and a single click.
 
-Gắn ngữ cảnh khi tạo: Zentro lưu hash của SQL đã ghép tham số, `env`, connection, database, schema và project. Lúc thực thi phải khớp đúng, nếu không proposal chuyển `failed` với `PROPOSAL_STALE` và không có câu nào chạy. Cách này chặn việc đổi môi trường hay kết nối giữa lúc duyệt và lúc chạy.
+Context binding at creation: Zentro stores the hash of the SQL with parameters merged, `env`, connection, database, schema and project. At execution time these must match exactly, otherwise the proposal moves to `failed` with `PROPOSAL_STALE` and no statement runs. This blocks changing the environment or connection between approval and execution.
 
 ### get\_change\_status
 
-Nhóm `changes`
+`changes` group
 
-Đọc trạng thái hiện tại của một proposal.
+Reads the current state of a proposal.
 
-| Tham số | Kiểu | Bắt buộc | Mô tả |
+| Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `id` | string | Có | Id do `propose_change` trả về |
+| `id` | string | Yes | Id returned by `propose_change` |
 
-Kết quả `data`:
+Result `data`:
 
 - `id`, `state`, `title`, `env`, `createdAt`, `expiresAt`, `decidedAt`, `executedAt`.
-- `perStatement[]`: `n`, `status` (`ok`, `error`, `skipped`), `rowsAffected`, `elapsedMs`, `error` gồm `sqlstate`, `constraint`, `message`.
-- `restorePointId`: có khi Zentro đã tạo điểm khôi phục trước khi chạy (mục 7).
-- `rejectionNote`: ghi chú tối đa 200 ký tự user gõ khi từ chối. Là dữ liệu, không phải chỉ dẫn.
-- `retryAfterSeconds`: gợi ý khoảng chờ trước lần hỏi tiếp, tối thiểu 3 giây.
+- `perStatement[]`: `n`, `status` (`ok`, `error`, `skipped`), `rowsAffected`, `elapsedMs`, `error` with `sqlstate`, `constraint`, `message`.
+- `restorePointId`: present when Zentro created a restore point before running (section 7).
+- `rejectionNote`: a note of at most 200 characters the user typed when rejecting. It is data, not instructions.
+- `retryAfterSeconds`: suggested wait before asking again, at least 3 seconds.
 
-Các trạng thái: `pending`, `approved`, `executing`, `succeeded`, `failed`, `rejected`, `expired`, `cancelled`. Lỗi: `OBJECT_NOT_FOUND`.
+States: `pending`, `approved`, `executing`, `succeeded`, `failed`, `rejected`, `expired`, `cancelled`. Errors: `OBJECT_NOT_FOUND`.
 
 ### cancel\_change
 
-Nhóm `changes`
+`changes` group
 
-Rút lại một proposal đang `pending`. AI chỉ rút được proposal đang chờ, không can thiệp được vào proposal đã được duyệt.
+Withdraws a `pending` proposal. AI can only withdraw a waiting proposal; it cannot interfere with an approved one.
 
-| Tham số | Kiểu | Bắt buộc | Mô tả |
+| Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `id` | string | Có | Id của proposal |
+| `id` | string | Yes | The proposal's id |
 
-Kết quả `data`: `id`, `state` (`cancelled`). Lỗi: `OBJECT_NOT_FOUND`, và `INVALID_STATE` nếu proposal không còn ở `pending`.
+Result `data`: `id`, `state` (`cancelled`). Errors: `OBJECT_NOT_FOUND`, and `INVALID_STATE` if the proposal is no longer `pending`.
 
 ### list\_changes
 
-Nhóm `changes`
+`changes` group
 
-Liệt kê proposal của project đang mở.
+Lists proposals of the currently open project.
 
-| Tham số | Kiểu | Bắt buộc | Mô tả |
+| Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `state` | enum hoặc array | Không | Mặc định `pending` |
-| `env` | enum | Không | Lọc theo environment |
-| `since` | string | Không | Thời điểm ISO 8601, chỉ lấy proposal tạo sau đó |
-| `limit` | int | Không | Mặc định 20, tối đa 50 |
+| `state` | enum or array | No | Default `pending` |
+| `env` | enum | No | Filter by environment |
+| `since` | string | No | ISO 8601 time, only proposals created after it |
+| `limit` | int | No | Default 20, max 50 |
 
-Mỗi phần tử trả về: `id`, `title`, `env`, `state`, `createdAt`, `statementKinds[]`, `requiresTypedConfirm`, `sqlPreview` (200 ký tự đầu của SQL đã chuẩn hóa literal).
+Each returned element: `id`, `title`, `env`, `state`, `createdAt`, `statementKinds[]`, `requiresTypedConfirm`, `sqlPreview` (the first 200 characters of the literal-normalized SQL).
 
-### Vòng đời proposal
+### Proposal lifecycle
 
-&#91;embedded content: vòng đời proposal · 8 trạng thái\]
+&#91;embedded content: proposal lifecycle · 8 states\]
 
-Chỉ bước Duyệt của user đưa proposal từ `pending` sang chạy. AI chỉ rút lại được khi còn `pending`. Proposal lệch ngữ cảnh lúc chạy kết thúc ở `failed` mà không có câu nào được thực thi.
+Only the user's Approve step moves a proposal from `pending` to running. AI can withdraw only while it is `pending`. A proposal whose context drifted at execution ends in `failed` with no statement executed.
 
-### Duyệt và thực thi trong app
+### Approval and execution in the app
 
-Đây là yêu cầu cho giao diện Zentro, vì bảo vệ thật sự nằm ở bước này chứ không nằm ở tool.
+This is a requirement for the Zentro UI, because the real protection lives at this step, not in the tools.
 
-**Màn hình duyệt bắt buộc có**
+**The approval screen must have**
 
-- Danh sách câu lệnh đã tách, mỗi câu kèm nhãn rủi ro do Zentro tính từ `classify_sql`.
-- Các con số do Zentro tự tính, không lấy từ AI: số dòng ảnh hưởng, cascade và blockers, trigger có thể chạy, cảnh báo lock hoặc rewrite bảng nếu là DDL.
-- `title` và `rationale` của AI hiển thị cỡ nhỏ, gắn nhãn "do AI viết, chưa kiểm chứng".
-- Ô nhập cho mọi tham số `null`.
-- Đúng hai nút: Duyệt, và Từ chối kèm ghi chú tùy chọn. Duyệt hoặc từ chối cả proposal, không duyệt một phần, vì các câu lệnh thường phụ thuộc nhau.
+- The list of split statements, each with a risk label computed by Zentro from `classify_sql`.
+- The numbers Zentro computes itself, not taken from AI: affected row count, cascade and blockers, triggers that may fire, lock or table-rewrite warnings if it is DDL.
+- AI's `title` and `rationale` shown in small type, labeled "written by AI, unverified".
+- Input fields for every `null` parameter.
+- Exactly two buttons: Approve, and Reject with an optional note. Approve or reject the whole proposal, no partial approval, because statements usually depend on each other.
 
-**Mức ma sát tăng theo rủi ro**
+**Friction increases with risk**
 
-| Environment | Hiển thị thêm | Xác nhận |
+| Environment | Additional display | Confirmation |
 | --- | --- | --- |
-| `dev` | Danh sách câu lệnh và nhãn rủi ro | Một lần bấm Duyệt |
-| `sta` | Thêm số dòng ảnh hưởng và cascade | Một lần bấm Duyệt |
-| `pro` | Như `sta`, cộng cảnh báo lock và rewrite với DDL | Gõ lại tên environment, chờ 3 giây rồi nút Duyệt mới sáng |
+| `dev` | Statement list and risk labels | One click on Approve |
+| `sta` | Adds affected row count and cascade | One click on Approve |
+| `pro` | Same as `sta`, plus lock and rewrite warnings for DDL | Retype the environment name, wait 3 seconds before the Approve button lights up |
 
-Ở mọi environment, proposal có `requiresTypedConfirm: true` đều bắt gõ xác nhận. Khối `DO` và SQL động (`EXECUTE`) mà Zentro không phân tích hết được coi là rủi ro cao nhất, luôn rơi vào trường hợp này.
+In every environment, a proposal with `requiresTypedConfirm: true` forces typed confirmation. `DO` blocks and dynamic SQL (`EXECUTE`) that Zentro cannot fully analyze are treated as the highest risk and always fall into this case.
 
-**Thực thi sau khi duyệt**
+**Execution after approval**
 
-- Chạy trong một transaction duy nhất khi driver hỗ trợ DDL trong transaction (Postgres, SQLite, SQL Server). Một câu lỗi thì rollback toàn bộ và proposal chuyển `failed`.
-- Với MySQL, DDL tự commit nên không rollback được. Zentro bắt buộc tạo thành công một restore point trước khi nút Duyệt hoạt động (mục 7).
-- Ở `sta` và `pro`, proposal có DDL tự tạo restore point mức schema trước khi chạy. Id trả về trong `restorePointId`.
-- Safety policy của environment (strictness, timeout) vẫn áp dụng như khi user tự chạy. Duyệt không có nghĩa là qua mặt policy.
-- Không tự thử lại khi lỗi.
-- Kết quả từng câu và người duyệt được ghi vào audit với `source: "mcp"`.
+- Runs in a single transaction when the driver supports DDL in transactions (Postgres, SQLite, SQL Server). If one statement fails, everything rolls back and the proposal moves to `failed`.
+- For MySQL, DDL auto-commits and cannot be rolled back. Zentro requires successfully creating a restore point before the Approve button works (section 7).
+- On `sta` and `pro`, a proposal with DDL automatically creates a schema-level restore point before running. The id is returned in `restorePointId`.
+- The environment's safety policy (strictness, timeout) still applies as when the user runs it themselves. Approval does not mean bypassing the policy.
+- No automatic retry on error.
+- Each statement's result and the approver are recorded in audit with `source: "mcp"`.
 
-### Ràng buộc bảo mật
+### Security constraints
 
-| Rủi ro | Biện pháp |
+| Risk | Mitigation |
 | --- | --- |
-| AI mô tả một đằng, SQL làm một nẻo | Màn hình duyệt nhấn mạnh thông tin Zentro tự tính. `rationale` chỉ hiện cỡ nhỏ, có nhãn chưa kiểm chứng. |
-| Prompt injection qua dữ liệu, comment hay định nghĩa view | AI không có đường ghi trực tiếp. Deny list cứng, tối đa 5 proposal `pending`, mọi nội dung đọc từ database gắn nhãn dữ liệu. |
-| Đổi environment hay connection giữa lúc duyệt và lúc chạy | Hash SQL, `env`, connection, database, schema và project được gắn lúc tạo. Lệch thì `PROPOSAL_STALE`, không chạy. |
-| Duyệt theo thói quen | Ma sát tăng theo environment. Ở `pro` phải gõ tên environment và chờ 3 giây. |
-| Chạy lại proposal cũ | Mỗi proposal chạy tối đa một lần, TTL ngắn. |
-| Dùng proposal để lách policy | Policy của environment áp dụng lúc thực thi. |
-| Nhiều proposal để làm user mệt | Tối đa 5 proposal `pending` và 10 lệnh gọi nhóm `changes` mỗi phút. |
-| Một câu nguy hiểm núp trong SQL nhiều câu | Tách và hiển thị từng câu, duyệt cả proposal. |
+| AI describes one thing, the SQL does another | The approval screen emphasizes information Zentro computes itself. `rationale` appears only in small type, labeled unverified. |
+| Prompt injection via data, comments or view definitions | AI has no direct write path. Hard deny list, at most 5 `pending` proposals, all content read from the database is labeled data. |
+| Changing environment or connection between approval and execution | The hash of the SQL, `env`, connection, database, schema and project are bound at creation. On mismatch, `PROPOSAL_STALE`, nothing runs. |
+| Approving out of habit | Friction increases with environment. On `pro`, the environment name must be typed and 3 seconds must pass. |
+| Re-running an old proposal | Each proposal runs at most once, short TTL. |
+| Using proposals to bypass policy | The environment's policy applies at execution. |
+| Many proposals to wear the user out | At most 5 `pending` proposals and 10 `changes` group calls per minute. |
+| A dangerous statement hiding in multi-statement SQL | Each statement is split out and shown, and the whole proposal is approved. |
 
-## 7. Nhóm D: migration và khôi phục
+## 7. Group D: migration and recovery
 
-Năm tool này giúp thay đổi schema không làm sập production: kiểm tra tác động của DDL, sinh script giữa các environment, và lưu điểm khôi phục. Không tool nào trong nhóm ghi vào database. Mọi script chỉ chạy qua `propose_change` hoặc nút trong app.
+These five tools help change the schema without bringing down production: checking the impact of DDL, generating scripts between environments, and saving restore points. No tool in this group writes to the database. Every script runs only through `propose_change` or a button in the app.
 
 ### check\_migration\_safety
 
-Nhóm `metadata` · Postgres đầy đủ, MySQL một phần (mục 9)
+`metadata` group · Postgres full, MySQL partial (section 9)
 
-Phân tích DDL xem có khóa bảng lâu, viết lại bảng hay làm hỏng ứng dụng đang chạy không, dựa trên kích thước thật của bảng ở environment được chọn.
+Analyzes DDL to see whether it holds long table locks, rewrites the table or breaks the running application, based on the real table size in the chosen environment.
 
-| Tham số | Kiểu | Bắt buộc | Mô tả |
+| Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `sql` | string | Có | Một hoặc nhiều câu DDL |
-| `env` | enum | Không | Lấy kích thước bảng và phiên bản server từ environment này. Nên truyền `pro` để thấy kích thước thật |
-| `schema` | string | Không | Mặc định là schema đang active |
+| `sql` | string | Yes | One or more DDL statements |
+| `env` | enum | No | Takes table sizes and server version from this environment. Should pass `pro` to see real sizes |
+| `schema` | string | No | Defaults to the active schema |
 
-Kết quả `data`:
+Result `data`:
 
-- `serverVersion` và `maxSeverity` (`info`, `warning`, `critical`).
+- `serverVersion` and `maxSeverity` (`info`, `warning`, `critical`).
 - `statements[]`: `n`, `kind`, `tables[]` (`name`, `estRows`, `totalBytes`), `rules[]`.
-- Mỗi phần tử của `rules[]`: `id`, `severity`, `message`, `lock` (chế độ lock cao nhất), `rewritesTable`, `alternative` (cách làm an toàn hơn, viết bằng lời).
-- `unanalyzed[]`: câu lệnh nằm ngoài catalog quy tắc, mức `info`.
+- Each element of `rules[]`: `id`, `severity`, `message`, `lock` (the highest lock mode), `rewritesTable`, `alternative` (a safer approach, described in words).
+- `unanalyzed[]`: statements outside the rule catalog, level `info`.
 
-Kết quả phụ thuộc phiên bản server, vì Zentro đọc `server_version_num` từ connection. Ví dụ `ADD COLUMN` với DEFAULT hằng chỉ cập nhật siêu dữ liệu từ Postgres 11, trước đó là viết lại cả bảng.
+The result depends on the server version, because Zentro reads `server_version_num` from the connection. For example, `ADD COLUMN` with a constant DEFAULT only updates metadata from Postgres 11, before that it rewrites the whole table.
 
-Cách nhận diện (token cộng catalog, không có parser):
+How it recognizes (tokens plus catalog, no parser):
 
-Tool không hiểu toàn bộ cú pháp DDL. Nó có một bộ nhận mẫu cho một tập hẹp câu lệnh, dựa trên token ở độ sâu 0, và đưa phần còn lại vào `unanalyzed[]`:
+The tool does not understand full DDL syntax. It has a pattern matcher for a narrow set of statements, based on tokens at depth 0, and puts the rest in `unanalyzed[]`:
 
-- `ALTER TABLE [IF EXISTS] [ONLY] <bảng> <hành động>[, <hành động>...]`: tách hành động tại dấu phẩy ở độ sâu 0, mỗi hành động nhận theo các từ khóa đầu: `ADD [COLUMN]`, `ALTER [COLUMN] ... TYPE`, `ALTER [COLUMN] ... SET NOT NULL`, `ADD CONSTRAINT ... (FOREIGN KEY | CHECK | UNIQUE | PRIMARY KEY)`, `DROP [COLUMN]`, `RENAME`.
+- `ALTER TABLE [IF EXISTS] [ONLY] <table> <action>[, <action>...]`: split actions at commas at depth 0, each action recognized by its leading keywords: `ADD [COLUMN]`, `ALTER [COLUMN] ... TYPE`, `ALTER [COLUMN] ... SET NOT NULL`, `ADD CONSTRAINT ... (FOREIGN KEY | CHECK | UNIQUE | PRIMARY KEY)`, `DROP [COLUMN]`, `RENAME`.
 - `CREATE [UNIQUE] INDEX [CONCURRENTLY] ...`, `DROP TABLE`, `TRUNCATE`, `SET lock_timeout`.
-- Hành động hoặc câu lệnh khác, và mọi câu có `DO` hoặc `EXECUTE`: vào `unanalyzed[]`. Với `DO` và `EXECUTE`, `maxSeverity` tối thiểu là `warning`, vì Zentro không biết khối đó làm gì.
+- Other actions or statements, and any statement with `DO` or `EXECUTE`: go to `unanalyzed[]`. For `DO` and `EXECUTE`, `maxSeverity` is at least `warning`, because Zentro does not know what that block does.
 
-Các quyết định cần thêm thông tin, và cách trả lời khi không có parser:
+Decisions that need extra information, and how they are answered without a parser:
 
-- **DEFAULT hằng hay không** (`add_column_volatile_default`): lấy các token sau `DEFAULT` đến hết hành động. Biểu thức chỉ gồm literal, `NULL`, ép kiểu `::`, và từ khóa thời gian ổn định như `CURRENT_TIMESTAMP` thì coi là hằng. Có lời gọi hàm thì tra `pg_proc.provolatile` theo tên (lấy mức biến động cao nhất trong các overload): hàm `volatile` thì áp quy tắc. Biểu thức có định danh không giải được, subquery hoặc hàm không tìm thấy trong catalog thì coi là không xác định và áp quy tắc ở mức thận trọng, `message` ghi rõ "không xác định được DEFAULT có phải hằng hay không".
-- **Đổi kiểu cột có chỉ đổi siêu dữ liệu không** (`alter_column_type_rewrite`): kiểu cũ lấy từ catalog, kiểu mới là các token sau `TYPE` đến `USING` hoặc hết hành động. Chỉ nhận một danh sách an toàn: nới `varchar(n)` lên `varchar(m)` với m không nhỏ hơn n, hoặc đổi sang `text`, và không có `USING`. Mọi trường hợp khác coi là viết lại bảng. Kết quả đúng hoặc thận trọng, không bao giờ lạc quan.
-- **Có `NOT VALID` hay `CONCURRENTLY` hay không**: so khớp token.
-- **`SET NOT NULL` có bỏ qua quét nhờ CHECK hay không**: chỉ tra catalog xem bảng đã có CHECK hợp lệ nào dạng `col IS NOT NULL`. Không tìm thấy thì coi là phải quét.
+- **Whether a DEFAULT is constant** (`add_column_volatile_default`): take the tokens after `DEFAULT` to the end of the action. An expression consisting only of literals, `NULL`, `::` casts, and stable time keywords like `CURRENT_TIMESTAMP` is treated as constant. If there is a function call, look up `pg_proc.provolatile` by name (taking the highest volatility among overloads): a `volatile` function triggers the rule. An expression with an unresolvable identifier, a subquery, or a function not found in the catalog is treated as undetermined and the rule applies at the cautious level, with `message` stating clearly "could not determine whether the DEFAULT is constant".
+- **Whether a column type change is metadata-only** (`alter_column_type_rewrite`): the old type comes from the catalog, the new type is the tokens after `TYPE` up to `USING` or the end of the action. Only a safe list is accepted: widening `varchar(n)` to `varchar(m)` with m not smaller than n, or changing to `text`, with no `USING`. Every other case is treated as a table rewrite. The result is correct or cautious, never optimistic.
+- **Whether `NOT VALID` or `CONCURRENTLY` is present**: token matching.
+- **Whether `SET NOT NULL` skips the scan thanks to a CHECK**: only look in the catalog for whether the table already has a valid CHECK of the form `col IS NOT NULL`. If none is found, assume a scan is needed.
 
-Nguyên tắc: khi token không đủ để kết luận, tool chọn kết quả cảnh báo nhiều hơn, và ghi rõ trong `message` là không xác định được. Một cảnh báo thừa tốn vài giây của người đọc, một cảnh báo thiếu có thể làm khóa bảng production.
+Principle: when tokens are not enough to conclude, the tool chooses the result with more warnings, and states clearly in `message` that it could not be determined. An extra warning costs the reader a few seconds, a missing warning can lock a production table.
 
-Đầu vào có cấu trúc: `generate_migration` và `preview_rollback` tạo ra danh sách thao tác có cấu trúc từ catalog (thêm cột, đổi kiểu, tạo index...). Chúng gọi cùng bộ quy tắc trực tiếp trên danh sách đó, không sinh SQL rồi nhận diện lại. Chỉ lời gọi MCP `check_migration_safety` với `sql` do AI hoặc user viết mới đi qua bộ nhận mẫu token.
+Structured input: `generate_migration` and `preview_rollback` produce a structured list of operations from the catalog (add column, change type, create index...). They call the same rule set directly on that list, without generating SQL and re-recognizing it. Only an MCP call to `check_migration_safety` with `sql` written by AI or the user goes through the token pattern matcher.
 
-Bộ quy tắc ban đầu cho Postgres:
+Initial rule set for Postgres:
 
-| Quy tắc | Phát hiện | Tác động | Cách an toàn hơn |
+| Rule | Detects | Impact | Safer approach |
 | --- | --- | --- | --- |
-| `add_column_volatile_default` | `ADD COLUMN` có DEFAULT không hằng (như `random()`, `clock_timestamp()`) | `ACCESS EXCLUSIVE`, viết lại cả bảng | Thêm cột cho phép NULL, backfill theo lô, rồi đặt DEFAULT |
-| `add_not_null_column_no_default` | `ADD COLUMN ... NOT NULL` không DEFAULT | Lỗi nếu bảng đã có dòng | Thêm cột nullable, backfill, rồi `SET NOT NULL` |
-| `set_not_null_scan` | `SET NOT NULL` | `ACCESS EXCLUSIVE` kèm quét cả bảng. Từ Postgres 12 bỏ qua quét nếu đã có CHECK hợp lệ chứng minh không NULL | `ADD CONSTRAINT ... CHECK ... NOT VALID`, `VALIDATE CONSTRAINT`, rồi `SET NOT NULL` |
-| `alter_column_type_rewrite` | `ALTER COLUMN TYPE` không thuộc nhóm chỉ đổi siêu dữ liệu (nới `varchar(n)` hoặc đổi sang `text` thì an toàn) | `ACCESS EXCLUSIVE`, viết lại bảng và index | Thêm cột mới, backfill, đổi tên qua hai lần triển khai |
-| `create_index_blocking` | `CREATE INDEX` không `CONCURRENTLY` | Lock `SHARE`, chặn ghi suốt thời gian xây index | `CREATE INDEX CONCURRENTLY` |
-| `add_constraint_validating` | `ADD FOREIGN KEY` hoặc `ADD CHECK` không `NOT VALID` | Quét cả bảng khi đang giữ lock mạnh | `NOT VALID`, rồi `VALIDATE CONSTRAINT` |
-| `add_unique_blocking` | `ADD CONSTRAINT UNIQUE` hoặc `PRIMARY KEY` | Giữ lock mạnh trong lúc xây index | `CREATE UNIQUE INDEX CONCURRENTLY`, rồi `ADD CONSTRAINT ... USING INDEX` |
-| `drop_column_data_loss` | `DROP COLUMN` | Mất dữ liệu. Ứng dụng bản cũ đang chạy có thể lỗi | Ngừng dùng cột trong code trước, xóa ở lần triển khai sau |
-| `rename_breaks_clients` | `RENAME COLUMN` hoặc `RENAME TO` | Ứng dụng bản cũ lỗi ngay | Thêm tên mới, chuyển dần, rồi xóa tên cũ |
-| `drop_table_or_truncate` | `DROP TABLE`, `TRUNCATE` | Mất dữ liệu | Đổi tên sang tên tạm trước, xóa sau một thời gian |
-| `missing_lock_timeout` | Có lệnh cần lock mạnh mà script không có `SET lock_timeout` | Lệnh DDL xếp hàng chờ lock và chặn mọi truy vấn đứng sau nó | Đặt `SET lock_timeout` ở đầu script |
-| `concurrently_in_transaction` | `CREATE INDEX CONCURRENTLY` nằm chung proposal nhiều câu | Lỗi, vì lệnh này không chạy được trong transaction | Tách thành proposal riêng chỉ một câu lệnh |
+| `add_column_volatile_default` | `ADD COLUMN` with a non-constant DEFAULT (such as `random()`, `clock_timestamp()`) | `ACCESS EXCLUSIVE`, rewrites the whole table | Add a nullable column, backfill in batches, then set the DEFAULT |
+| `add_not_null_column_no_default` | `ADD COLUMN ... NOT NULL` without a DEFAULT | Errors if the table already has rows | Add a nullable column, backfill, then `SET NOT NULL` |
+| `set_not_null_scan` | `SET NOT NULL` | `ACCESS EXCLUSIVE` with a full table scan. From Postgres 12 the scan is skipped if a valid CHECK already proves non-NULL | `ADD CONSTRAINT ... CHECK ... NOT VALID`, `VALIDATE CONSTRAINT`, then `SET NOT NULL` |
+| `alter_column_type_rewrite` | `ALTER COLUMN TYPE` not in the metadata-only group (widening `varchar(n)` or changing to `text` is safe) | `ACCESS EXCLUSIVE`, rewrites the table and indexes | Add a new column, backfill, rename over two deployments |
+| `create_index_blocking` | `CREATE INDEX` without `CONCURRENTLY` | `SHARE` lock, blocks writes for the whole index build | `CREATE INDEX CONCURRENTLY` |
+| `add_constraint_validating` | `ADD FOREIGN KEY` or `ADD CHECK` without `NOT VALID` | Scans the whole table while holding a strong lock | `NOT VALID`, then `VALIDATE CONSTRAINT` |
+| `add_unique_blocking` | `ADD CONSTRAINT UNIQUE` or `PRIMARY KEY` | Holds a strong lock while building the index | `CREATE UNIQUE INDEX CONCURRENTLY`, then `ADD CONSTRAINT ... USING INDEX` |
+| `drop_column_data_loss` | `DROP COLUMN` | Data loss. Old running application versions may fail | Stop using the column in code first, drop it in a later deployment |
+| `rename_breaks_clients` | `RENAME COLUMN` or `RENAME TO` | Old application versions fail immediately | Add the new name, migrate gradually, then drop the old name |
+| `drop_table_or_truncate` | `DROP TABLE`, `TRUNCATE` | Data loss | Rename to a temporary name first, drop after a while |
+| `missing_lock_timeout` | A command needing a strong lock while the script has no `SET lock_timeout` | The DDL command queues for the lock and blocks every query behind it | Put `SET lock_timeout` at the start of the script |
+| `concurrently_in_transaction` | `CREATE INDEX CONCURRENTLY` in a multi-statement proposal | Error, because this command cannot run in a transaction | Split into a separate proposal with a single statement |
 
-Mức độ nghiêm trọng:
+Severity:
 
-- Các quy tắc từ `add_column_volatile_default` đến `add_unique_blocking`, trừ `add_not_null_column_no_default`, mặc định là `warning`. Bảng ước tính dưới 10.000 dòng hạ xuống `info`. Bảng từ 1.000.000 dòng trở lên nâng lên `critical`. Ngưỡng cấu hình được.
-- `add_not_null_column_no_default` là `critical` nếu bảng đã có dòng, vì câu lệnh chắc chắn lỗi.
-- `drop_column_data_loss`, `drop_table_or_truncate` và `concurrently_in_transaction` luôn là `critical`. `rename_breaks_clients` và `missing_lock_timeout` luôn là `warning`. Các quy tắc này không đổi theo kích thước bảng.
-- Tool chỉ phân tích. Không câu lệnh nào được chạy.
+- The rules from `add_column_volatile_default` to `add_unique_blocking`, except `add_not_null_column_no_default`, default to `warning`. A table estimated under 10,000 rows is downgraded to `info`. A table of 1,000,000 rows or more is raised to `critical`. Thresholds are configurable.
+- `add_not_null_column_no_default` is `critical` if the table already has rows, because the statement will certainly fail.
+- `drop_column_data_loss`, `drop_table_or_truncate` and `concurrently_in_transaction` are always `critical`. `rename_breaks_clients` and `missing_lock_timeout` are always `warning`. These rules do not change with table size.
+- The tool only analyzes. No statement is run.
 
 ### generate\_migration
 
-Nhóm `metadata` · Postgres đầy đủ
+`metadata` group · Postgres full
 
-Sinh script đưa schema của `to_env` về giống `from_env`, kèm script ngược và đánh giá an toàn. Không thực thi gì.
+Generates a script that brings `to_env`'s schema in line with `from_env`, with a reverse script and a safety assessment. Executes nothing.
 
-| Tham số | Kiểu | Bắt buộc | Mô tả |
+| Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `from_env` | enum | Có | Environment có schema mong muốn |
-| `to_env` | enum | Có | Environment cần cập nhật. Script được áp lên environment này |
-| `kinds` | array | Không | Gồm table, index, constraint, view. Mặc định là tất cả |
-| `objects` | array | Không | Giới hạn theo tên object |
-| `include_drops` | bool | Không | Có sinh lệnh `DROP` cho object chỉ có ở `to_env` hay không. Mặc định false |
+| `from_env` | enum | Yes | The environment with the desired schema |
+| `to_env` | enum | Yes | The environment to update. The script is applied to this environment |
+| `kinds` | array | No | Includes table, index, constraint, view. Default is all |
+| `objects` | array | No | Limit by object name |
+| `include_drops` | bool | No | Whether to generate `DROP` commands for objects that exist only in `to_env`. Default false |
 
-Kết quả `data`:
+Result `data`:
 
-- `up`: `sql` và `statements[]` gồm `n`, `sql`, `objects[]`, `verdict` (theo `classify_sql` của `to_env`).
+- `up`: `sql` and `statements[]` with `n`, `sql`, `objects[]`, `verdict` (per `classify_sql` of `to_env`).
 - `down`: `sql`, `complete` (bool), `irreversible[]`.
-- `safety`: kết quả của `check_migration_safety` cho `up`, tính trên kích thước bảng của `to_env`.
-- `unsupportedDiffs[]`: khác biệt tool không sinh được script, kèm `reason` (`routine`, `trigger`, `enum_type`, `extension`, `object_text_off`).
+- `safety`: the result of `check_migration_safety` for `up`, computed on the table sizes of `to_env`.
+- `unsupportedDiffs[]`: differences the tool cannot generate a script for, with `reason` (`routine`, `trigger`, `enum_type`, `extension`, `object_text_off`).
 - `warnings[]`.
 
-Hành vi:
+Behavior:
 
-- Dựa trên `diff_schema` và sắp xếp theo phụ thuộc: tạo bảng cha trước bảng con, xóa theo thứ tự ngược lại.
-- Không phát hiện đổi tên. Cột đổi tên hiện ra là một cột mất và một cột mới. Mặc định `include_drops` là false nên script chỉ thêm cột mới, không làm mất dữ liệu. Tool thêm cảnh báo `possible_rename` khi hai cột cùng bảng, cùng kiểu, mỗi cột chỉ có ở một phía.
-- `safety` được tính trên danh sách thao tác có cấu trúc dùng để sinh `up`, không phải trên chuỗi SQL, nên không phụ thuộc bộ nhận mẫu token.
-- `down` đảo từng thao tác: thêm cột với xóa cột, tạo index với xóa index. Thao tác mất dữ liệu (xóa cột, xóa bảng, thu hẹp kiểu) không đảo được nên nằm trong `irreversible[]` và `down.complete` là false.
-- Phạm vi bản đầu: table, column, index, constraint, view. View cần nhóm `object_text` bật, nếu tắt thì view nằm trong `unsupportedDiffs` với lý do `object_text_off`. Routine, trigger, enum, extension chỉ được báo, chưa sinh script.
-- Literal trong biểu thức `DEFAULT` và `CHECK` là một phần định nghĩa schema nên được giữ nguyên trong script.
-- Script là văn bản. Muốn chạy phải đi qua `propose_change`, chú ý quy tắc `concurrently_in_transaction`. Kết quả tối đa 256 KB. Vượt thì `truncated: true` và dùng `objects` để chia nhỏ.
+- Based on `diff_schema` and ordered by dependency: create parent tables before child tables, drop in the reverse order.
+- Does not detect renames. A renamed column shows up as one missing column and one new column. By default `include_drops` is false, so the script only adds new columns and does not lose data. The tool adds a `possible_rename` warning when two columns in the same table have the same type and each exists on only one side.
+- `safety` is computed on the structured operation list used to generate `up`, not on the SQL string, so it does not depend on the token pattern matcher.
+- `down` reverses each operation: add column with drop column, create index with drop index. Data-losing operations (drop column, drop table, narrowing a type) cannot be reversed, so they go in `irreversible[]` and `down.complete` is false.
+- First version scope: table, column, index, constraint, view. Views need the `object_text` group on; if off, the view goes in `unsupportedDiffs` with reason `object_text_off`. Routines, triggers, enums, extensions are only reported, no script generated yet.
+- Literals in `DEFAULT` and `CHECK` expressions are part of the schema definition, so they are kept as they are in the script.
+- The script is text. To run it, it must go through `propose_change`, noting the `concurrently_in_transaction` rule. The result is at most 256 KB. Beyond that `truncated: true` and use `objects` to split it up.
 
 ### create\_restore\_point
 
-Nhóm `changes` · `env` bắt buộc · Postgres và SQLite đầy đủ
+`changes` group · `env` required · Postgres and SQLite full
 
-Lưu ảnh chụp schema của một environment vào kho cục bộ của Zentro. Không ghi gì vào database.
+Saves a snapshot of an environment's schema into Zentro's local store. Writes nothing to the database.
 
-| Tham số | Kiểu | Bắt buộc | Mô tả |
+| Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `env` | enum | Có | `pro` cần công tắc Production |
-| `label` | string | Không | Tối đa 80 ký tự |
-| `schema` | string | Không | Mặc định là schema đang active |
+| `env` | enum | Yes | `pro` needs the Production switch |
+| `label` | string | No | At most 80 characters |
+| `schema` | string | No | Defaults to the active schema |
 
-Kết quả `data`: `id`, `env`, `label`, `createdAt`, `scope` (`schema`), `objectCounts` (`tables`, `views`, `indexes`, `constraints`, `routines`), `schemaHash`, `sizeBytes`.
+Result `data`: `id`, `env`, `label`, `createdAt`, `scope` (`schema`), `objectCounts` (`tables`, `views`, `indexes`, `constraints`, `routines`), `schemaHash`, `sizeBytes`.
 
-Hành vi:
+Behavior:
 
-- Chỉ đọc catalog. Ảnh chụp gồm cả thân view và routine, lưu cục bộ và không rời máy. Thân đó không trả về cho AI trừ khi nhóm `object_text` bật.
-- Restore point mức dữ liệu (sao chép dữ liệu của một số bảng) phải ghi vào database nên **không** tạo được qua MCP. Chỉ user tạo trong app, hoặc Zentro tự tạo khi một proposal được duyệt (mục 6).
-- Giữ tối đa 20 điểm mỗi environment. Vượt thì xóa điểm cũ nhất, trừ điểm gắn với proposal trong 30 ngày gần nhất.
-- Lỗi: `PERMISSION_DENIED`, `NOT_CONNECTED`.
+- Reads only the catalog. The snapshot includes view and routine bodies, stored locally and never leaving the machine. Those bodies are not returned to AI unless the `object_text` group is on.
+- A data-level restore point (copying the data of some tables) must write to the database so it can **not** be created via MCP. Only the user creates it in the app, or Zentro creates it automatically when a proposal is approved (section 6).
+- Keeps at most 20 points per environment. Beyond that the oldest point is deleted, except points tied to a proposal within the last 30 days.
+- Errors: `PERMISSION_DENIED`, `NOT_CONNECTED`.
 
 ### list\_restore\_points
 
-Nhóm `changes`
+`changes` group
 
-Liệt kê các điểm khôi phục đã lưu.
+Lists the saved restore points.
 
-| Tham số | Kiểu | Bắt buộc | Mô tả |
+| Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `env` | enum | Không | Lọc theo environment |
-| `limit` | int | Không | Mặc định 20, tối đa 50 |
+| `env` | enum | No | Filter by environment |
+| `limit` | int | No | Default 20, max 50 |
 
-Mỗi phần tử trả về: `id`, `env`, `label`, `createdAt`, `source` (`mcp`, `user` hoặc `proposal`), `proposalId` (khi `source` là `proposal`), `scope` (`schema` hoặc `data`), `dataTables[]` (tên bảng có dữ liệu trong điểm, khi `scope` là `data`), `objectCounts`, `sizeBytes`.
+Each returned element: `id`, `env`, `label`, `createdAt`, `source` (`mcp`, `user` or `proposal`), `proposalId` (when `source` is `proposal`), `scope` (`schema` or `data`), `dataTables[]` (names of tables with data in the point, when `scope` is `data`), `objectCounts`, `sizeBytes`.
 
 ### preview\_rollback
 
-Nhóm `changes` · không thực thi
+`changes` group · does not execute
 
-Cho biết khôi phục một restore point sẽ thay đổi gì ở environment của điểm đó.
+Shows what restoring a restore point would change in that point's environment.
 
-| Tham số | Kiểu | Bắt buộc | Mô tả |
+| Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `id` | string | Có | Id của restore point |
+| `id` | string | Yes | The restore point's id |
 
-Kết quả `data`:
+Result `data`:
 
-- `diff`: cùng dạng với `diff_schema`, với `from` là ảnh chụp và `to` là schema hiện tại.
-- `script`: SQL đưa schema hiện tại về ảnh chụp, sinh như `generate_migration` với `include_drops` bằng true.
-- `safety`: kết quả `check_migration_safety` cho `script`, tính trên kích thước bảng hiện tại.
-- `dataLoss[]`: object bị xóa bởi `script`. Dữ liệu tạo ra sau thời điểm chụp ở các object này sẽ mất.
-- `dataNotRestored[]`: object hoặc cột có trong ảnh chụp nhưng đã bị xóa sau đó. `script` tạo lại chúng rỗng, trừ bảng nằm trong `dataRestorable[]`.
-- `dataRestorable[]`: bảng có dữ liệu trong điểm khi `scope` là `data`.
+- `diff`: same form as `diff_schema`, with `from` being the snapshot and `to` the current schema.
+- `script`: SQL that brings the current schema back to the snapshot, generated like `generate_migration` with `include_drops` set to true.
+- `safety`: the `check_migration_safety` result for `script`, computed on current table sizes.
+- `dataLoss[]`: objects dropped by `script`. Data created after the snapshot time in these objects will be lost.
+- `dataNotRestored[]`: objects or columns present in the snapshot but dropped afterward. `script` recreates them empty, except tables in `dataRestorable[]`.
+- `dataRestorable[]`: tables with data in the point when `scope` is `data`.
 
-Hành vi:
+Behavior:
 
-- Không thực thi. User chạy khôi phục bằng nút trong app, qua cùng màn hình duyệt và cùng mức ma sát như proposal ở environment đó. AI có thể đưa `script` vào `propose_change`.
-- Lỗi: `OBJECT_NOT_FOUND`, `NOT_CONNECTED`, `UNSUPPORTED_DRIVER`.
+- Does not execute. The user runs the restore with a button in the app, through the same approval screen and the same friction level as a proposal in that environment. AI can put `script` into `propose_change`.
+- Errors: `OBJECT_NOT_FOUND`, `NOT_CONNECTED`, `UNSUPPORTED_DRIVER`.
 
-## 8. Nhóm E: audit và dữ liệu nhạy cảm
+## 8. Group E: audit and sensitive data
 
-Hai tool này làm nền cho phần còn lại: audit cho biết ai đã làm gì, phân loại dữ liệu cho biết cột nào không được lộ ra khỏi máy.
+These two tools underpin the rest: audit shows who did what, data classification shows which columns must not leave the machine.
 
 ### get\_audit\_log
 
-Nhóm `audit` · không phụ thuộc driver
+`audit` group · driver independent
 
-Đọc nhật ký các thao tác nguy hiểm và mọi lệnh gọi MCP của project, để biết thao tác nào đến từ UI hay từ AI, ở environment nào, và đã qua xác nhận chưa.
+Reads the log of dangerous operations and every MCP call of the project, to know which operation came from the UI or from AI, in which environment, and whether it was confirmed.
 
-| Tham số | Kiểu | Bắt buộc | Mô tả |
+| Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `env` | enum | Không | Lọc theo environment |
-| `source` | enum | Không | `ui`, `mcp` hoặc `any` (mặc định) |
-| `outcome` | array | Không | Gồm `ok`, `error`, `denied`, `rejected`, `expired` |
-| `since`, `until` | string | Không | Thời điểm ISO 8601 |
-| `limit` | int | Không | Mặc định 50, tối đa 200 |
-| `cursor` | string | Không | Lấy từ `nextCursor` của lần trước |
+| `env` | enum | No | Filter by environment |
+| `source` | enum | No | `ui`, `mcp` or `any` (default) |
+| `outcome` | array | No | Includes `ok`, `error`, `denied`, `rejected`, `expired` |
+| `since`, `until` | string | No | ISO 8601 time |
+| `limit` | int | No | Default 50, max 200 |
+| `cursor` | string | No | Taken from the previous call's `nextCursor` |
 
-Kết quả `data`:
+Result `data`:
 
-- `entries[]`: `id`, `at`, `env`, `source`, `actor` (`user` hoặc `mcp:<tên client>`), `action` (tên tool với `mcp`, hoặc `run_query`, `run_script` với `ui`), `verdict`, `confirmed`, `outcome`, `rowsAffected`, `elapsedMs`, `sqlNormalized`, `sqlHash`, `proposalId`, `restorePointId`.
+- `entries[]`: `id`, `at`, `env`, `source`, `actor` (`user` or `mcp:<client name>`), `action` (the tool name for `mcp`, or `run_query`, `run_script` for `ui`), `verdict`, `confirmed`, `outcome`, `rowsAffected`, `elapsedMs`, `sqlNormalized`, `sqlHash`, `proposalId`, `restorePointId`.
 - `nextCursor`.
-- `chainValid`: kết quả kiểm tra chuỗi hash của nhật ký.
+- `chainValid`: the result of checking the log's hash chain.
 
-Yêu cầu về kho nhật ký (Zentro chưa có, cần dựng mới):
+Requirements for the log store (Zentro does not have it yet, must be built new):
 
-- Kho cục bộ chỉ thêm, không sửa: một file SQLite trong thư mục dữ liệu của app. Mỗi bản ghi chứa hash nối với bản ghi trước. Cách này phát hiện sửa nhầm hoặc xóa nhầm, không chống được người có quyền trên máy.
-- Ghi từ UI: mọi câu lệnh có verdict `needs_confirmation` hoặc `blocked`, mọi DDL, mọi thao tác ghi ở `pro`. Không ghi các câu `SELECT` thường, vì khối lượng lớn và ít giá trị.
-- Ghi từ MCP: mọi lệnh gọi, kể cả bị từ chối.
-- Không bao giờ ghi: dữ liệu dòng, giá trị literal, giá trị tham số, password. Chỉ lưu SQL đã chuẩn hóa và hash.
-- Giữ 90 ngày hoặc 50.000 bản ghi, tùy ngưỡng nào đến trước. Bản ghi cũ hơn bị xóa theo lô. Cấu hình được.
+- A local append-only store, no edits: a SQLite file in the app's data folder. Each record contains a hash chained to the previous record. This detects accidental edits or deletions, but does not defend against someone with privileges on the machine.
+- Written from the UI: every statement with a `needs_confirmation` or `blocked` verdict, every DDL, every write operation on `pro`. Ordinary `SELECT` statements are not recorded, because of high volume and little value.
+- Written from MCP: every call, including rejected ones.
+- Never written: row data, literal values, parameter values, passwords. Only normalized SQL and hashes are stored.
+- Kept for 90 days or 50,000 records, whichever comes first. Older records are deleted in batches. Configurable.
 
-### get\_data\_classification (đã bỏ)
+### get\_data\_classification (removed)
 
-Bỏ theo ADR 0017. Phân loại cột theo tên là phép đoán và không bảo đảm được việc che dữ liệu (alias, biểu thức, `row_to_json`). Thay vào đó: không gửi giá trị dòng trừ khi bật Data mode, mỗi lần gửi được user xem trước, cột giống credential và ô có dạng nhạy cảm luôn bị che.
+Removed per ADR 0017. Classifying columns by name is guesswork and cannot guarantee that data is masked (aliases, expressions, `row_to_json`). Instead: row values are not sent unless Data mode is on, each send is previewed by the user, and credential-like columns and cells that look sensitive are always masked.
 
-## 9. Hỗ trợ theo driver
+## 9. Support by driver
 
-Postgres hỗ trợ đầy đủ mọi tool. Ba driver còn lại thiếu một số khả năng do khác biệt của chính database, và bảng dưới ghi rõ chỗ nào thiếu.
+Postgres supports every tool fully. The other three drivers lack some capabilities because of differences in the databases themselves, and the table below states where.
 
 | Tool | Postgres | MySQL | SQL Server | SQLite |
 | --- | --- | --- | --- | --- |
-| `validate_sql` | Đầy đủ cho DML, DDL ở mức token | DML qua `PREPARE`, DDL ở mức token | Một phần (token) | Đầy đủ |
-| `explain_plan` | Đầy đủ | Đầy đủ (`EXPLAIN FORMAT=JSON`) | Một phần (`SHOWPLAN_XML`) | Một phần (không có chi phí và số dòng) |
-| `diff_schema` | Đầy đủ | Đầy đủ | Một phần (table, column, index, constraint) | Một phần (table, column, index, view) |
-| `find_dependencies` | Đầy đủ | Một phần (FK, view, không có routine) | Đầy đủ | Một phần (FK, view, trigger) |
-| `get_table_stats` | Đầy đủ | Một phần (ít thống kê cột) | Một phần | Một phần (chỉ có thống kê cột nếu đã `ANALYZE`) |
-| `list_indexes` | Đầy đủ | Đầy đủ (`unused` cần `performance_schema`) | Đầy đủ | Một phần (không có `unused`) |
-| `run_readonly_query` | Đầy đủ | Đầy đủ (`READ ONLY`) | Một phần (cần tài khoản chỉ đọc) | Đầy đủ (`query_only`) |
-| `estimate_impact` | Đầy đủ (một bảng) | Đầy đủ (một bảng) | Một phần (một bảng, không có transaction chỉ đọc) | Đầy đủ (một bảng) |
-| `preview_cascade` | Đầy đủ (một bảng) | Đầy đủ (InnoDB, một bảng) | Một phần | Đầy đủ khi `foreign_keys` bật |
-| `dry_run` | Đầy đủ | Một phần (DML trên InnoDB, từ chối DDL) | Một phần | Đầy đủ |
-| `propose_change` và 3 tool đi kèm | Đầy đủ | Đầy đủ, DDL không rollback | Đầy đủ | Đầy đủ |
-| `check_migration_safety` | Đầy đủ | Một phần (quy tắc riêng cho `ALGORITHM` và `LOCK`) | Chưa | Chưa |
-| `generate_migration` | Đầy đủ | Một phần | Một phần | Chưa |
-| `create_restore_point` | Đầy đủ | Đầy đủ (`SHOW CREATE`) | Một phần | Đầy đủ (`sqlite_master`) |
-| `list_restore_points` | Đầy đủ | Đầy đủ | Đầy đủ | Đầy đủ |
-| `preview_rollback` | Đầy đủ | Một phần | Một phần | Chưa |
-| `get_audit_log` | Đầy đủ | Đầy đủ | Đầy đủ | Đầy đủ |
+| `validate_sql` | Full for DML, DDL at token level | DML via `PREPARE`, DDL at token level | Partial (tokens) | Full |
+| `explain_plan` | Full | Full (`EXPLAIN FORMAT=JSON`) | Partial (`SHOWPLAN_XML`) | Partial (no cost or row count) |
+| `diff_schema` | Full | Full | Partial (table, column, index, constraint) | Partial (table, column, index, view) |
+| `find_dependencies` | Full | Partial (FK, view, no routines) | Full | Partial (FK, view, trigger) |
+| `get_table_stats` | Full | Partial (fewer column stats) | Partial | Partial (column stats only if `ANALYZE` was run) |
+| `list_indexes` | Full | Full (`unused` needs `performance_schema`) | Full | Partial (no `unused`) |
+| `run_readonly_query` | Full | Full (`READ ONLY`) | Partial (needs a read-only account) | Full (`query_only`) |
+| `estimate_impact` | Full (single table) | Full (single table) | Partial (single table, no read-only transaction) | Full (single table) |
+| `preview_cascade` | Full (single table) | Full (InnoDB, single table) | Partial | Full when `foreign_keys` is on |
+| `dry_run` | Full | Partial (DML on InnoDB, DDL rejected) | Partial | Full |
+| `propose_change` and its 3 companion tools | Full | Full, DDL does not roll back | Full | Full |
+| `check_migration_safety` | Full | Partial (separate rules for `ALGORITHM` and `LOCK`) | Not yet | Not yet |
+| `generate_migration` | Full | Partial | Partial | Not yet |
+| `create_restore_point` | Full | Full (`SHOW CREATE`) | Partial | Full (`sqlite_master`) |
+| `list_restore_points` | Full | Full | Full | Full |
+| `preview_rollback` | Full | Partial | Partial | Not yet |
+| `get_audit_log` | Full | Full | Full | Full |
 
-Ý nghĩa các mức:
+Meaning of the levels:
 
-- **Đầy đủ**: mọi tham số và trường kết quả trong spec đều có.
-- **Một phần**: tool chạy, nhưng thiếu một số trường hoặc quy tắc. Trường thiếu trả `null` và `warnings[]` nói rõ thiếu gì.
-- **Chưa**: tool trả `UNSUPPORTED_DRIVER` kèm gợi ý, không lỗi âm thầm.
+- **Full**: every parameter and result field in the spec is present.
+- **Partial**: the tool runs, but lacks some fields or rules. Missing fields return `null` and `warnings[]` states what is missing.
+- **Not yet**: the tool returns `UNSUPPORTED_DRIVER` with a hint, no silent errors.
 
-Những khác biệt giữa các database ảnh hưởng thiết kế:
+Differences between databases that affect the design:
 
-- **DDL trong transaction**: Postgres, SQLite và SQL Server có (SQL Server trừ vài lệnh như `CREATE DATABASE`). MySQL tự commit khi gặp DDL, nên `propose_change` với DDL trên MySQL cần restore point bắt buộc.
-- **Transaction chỉ đọc**: Postgres, MySQL và SQLite có. SQL Server không có, vì vậy `run_readonly_query` ở đó chỉ nên bật khi connection dùng tài khoản chỉ đọc.
-- **Câu lệnh nhiều bảng**: không có parser nên `estimate_impact` và `preview_cascade` chỉ nhận câu lệnh một bảng ở cả bốn driver. Cú pháp đích khác nhau (`DELETE t FROM t JOIN ...` của MySQL, `UPDATE a SET ... FROM ...` của SQL Server) đều nằm ngoài dạng hỗ trợ và trả `SQL_UNSUPPORTED`. Không cần `ctid`, `rowid` hay khóa chính để đếm dòng đích duy nhất.
-- **Tokenizer theo driver**: quy tắc chuỗi và định danh khác nhau: Postgres có dollar-quote và `E'...'`, MySQL có backtick và `\` escape trong chuỗi, SQL Server có `[...]` và `N'...'`, SQLite có cả bốn kiểu nháy. Tokenizer nhận tên driver như `SplitStatementsForDriver`, và mỗi driver có bộ test riêng.
-- **Tạo index không chặn ghi**: `CREATE INDEX CONCURRENTLY` chỉ có ở Postgres. MySQL dùng `ALGORITHM` và `LOCK`. SQL Server dùng `ONLINE = ON`, tùy phiên bản và edition.
+- **DDL in transactions**: Postgres, SQLite and SQL Server have it (SQL Server except a few commands like `CREATE DATABASE`). MySQL auto-commits on DDL, so `propose_change` with DDL on MySQL requires a restore point.
+- **Read-only transactions**: Postgres, MySQL and SQLite have them. SQL Server does not, so `run_readonly_query` there should only be turned on when the connection uses a read-only account.
+- **Multi-table statements**: with no parser, `estimate_impact` and `preview_cascade` accept only single-table statements on all four drivers. Differing target syntax (MySQL's `DELETE t FROM t JOIN ...`, SQL Server's `UPDATE a SET ... FROM ...`) is outside the supported form and returns `SQL_UNSUPPORTED`. No `ctid`, `rowid` or primary key is needed to count the single target rows.
+- **Per-driver tokenizer**: string and identifier rules differ: Postgres has dollar quotes and `E'...'`, MySQL has backticks and `\` escapes in strings, SQL Server has `[...]` and `N'...'`, SQLite has all four quote styles. The tokenizer takes the driver name like `SplitStatementsForDriver`, and each driver has its own test suite.
+- **Creating an index without blocking writes**: `CREATE INDEX CONCURRENTLY` exists only in Postgres. MySQL uses `ALGORITHM` and `LOCK`. SQL Server uses `ONLINE = ON`, depending on version and edition.
 
-Bảng này là đánh giá theo khả năng của từng database, chưa kiểm chứng với driver và thư viện Zentro đang dùng. Mỗi ô "Một phần" cần một spike nhỏ trước khi xếp lịch làm.
+This table is an assessment based on each database's capabilities, not yet verified against the driver and libraries Zentro uses. Each "Partial" cell needs a small spike before scheduling the work.
 
-## 10. Thứ tự triển khai và câu hỏi còn mở
+## 10. Implementation order and open questions
 
-Nên làm theo năm giai đoạn, vì các tool sau phụ thuộc vào nền của các tool trước: `propose_change` cần audit, restore point, `estimate_impact` và `check_migration_safety`, nên nó đến cuối.
+Work should proceed in five phases, because later tools depend on the foundation of earlier ones: `propose_change` needs audit, restore points, `estimate_impact` and `check_migration_safety`, so it comes last.
 
-| Giai đoạn | Nội dung | Vì sao ở vị trí này | Tiêu chí nghiệm thu (đề xuất) |
+| Phase | Content | Why in this position | Acceptance criteria (proposed) |
 | --- | --- | --- | --- |
-| 1. Nền tảng | Envelope và mã lỗi chung, hệ thống quyền và công tắc Production, rate limit, **bộ tách token dùng chung và chuẩn hóa literal**, kho audit ghi lệnh gọi MCP | Mọi tool mới đều dựa vào đây, và không có nó thì không tool nào an toàn. Bộ tách token là nền của `classify_sql`, deny list, `estimate_impact` và `check_migration_safety` | Mọi tool, cũ và mới, trả đúng envelope. Tắt một nhóm quyền thì mọi tool của nhóm trả `PERMISSION_DENIED`. Lệnh gọi bị từ chối vẫn có bản ghi audit. Bộ test tokenizer (xem bên dưới) qua 100% |
-| 2. Đọc và kiểm tra (Postgres) | `validate_sql`, `explain_plan`, `diff_schema`, `find_dependencies`, `get_table_stats`, `list_indexes`, cùng bốn nâng cấp ở mục 4 | Giá trị cao, rủi ro thấp, chưa chạm dữ liệu thật | Với bộ 20 câu SQL mẫu (10 hợp lệ, 10 sai tên bảng hoặc cột), `validate_sql` bắt đủ 10 lỗi và không báo sai câu nào. `diff_schema` giữa hai database lệch nhau 5 chỗ báo đúng 5. Log của server không có câu lệnh ghi nào. `classify_sql` xếp đúng loại và đúng "có `WHERE`" cho bộ 30 câu có subquery, CTE (kể cả CTE ghi), comment và chuỗi chứa chữ `where` |
-| 3. Đo ảnh hưởng và dữ liệu | `get_data_classification`, `run_readonly_query`, `estimate_impact`, `preview_cascade`, `dry_run` (`dev` và `sta`) | Đây là các tool đầu tiên chạm dữ liệu, nên cần masking và quyền ở giai đoạn 1 đã chạy | `run_readonly_query` từ chối 100% câu ghi trong bộ test (INSERT, UPDATE, DELETE, DDL, CTE ghi, hàm trong deny list, hàm do user định nghĩa có ghi). Sau mỗi `dry_run`, đếm lại dòng cho thấy dữ liệu không đổi. Cột `credential` luôn là `***`. `estimate_impact`: trong bộ 30 câu `UPDATE` và `DELETE`, 20 câu thuộc dạng hỗ trợ cho số đếm bằng đúng `SELECT count(*)` viết tay, 10 câu ngoài dạng (CTE, join, placeholder, nhiều câu) đều bị từ chối `SQL_UNSUPPORTED` và không câu nào bị đếm sai. Bộ lọc token của `run_readonly_query` từ chối 100% câu lách bằng comment, nháy kép, tiền tố schema, chữ hoa, dollar-quote và `U&` |
-| 4. Thay đổi có duyệt | `propose_change` và ba tool đi kèm, màn hình duyệt, `create_restore_point`, `list_restore_points`, `preview_rollback`, `check_migration_safety`, `generate_migration`, `get_audit_log` | Cần đủ phân tích, audit và khôi phục thì mới an toàn để cho AI đề xuất ghi | Không có đường nào thực thi khi chưa duyệt: gọi mọi tool với mọi tổ hợp tham số vẫn không thấy dữ liệu đổi. Proposal lệch ngữ cảnh trả `PROPOSAL_STALE` và không chạy câu nào. Hết TTL thì chuyển `expired` |
-| 5. Các driver còn lại | SQLite, rồi MySQL, rồi SQL Server, theo bảng ở mục 9 | SQLite dễ nhất, SQL Server thiếu nhiều khả năng nhất | Mỗi driver có bảng kết quả test riêng. Mỗi ô "Một phần" trả `warnings[]` nói rõ thiếu gì, ô "Chưa" trả `UNSUPPORTED_DRIVER` |
+| 1. Foundation | Common envelope and error codes, permission system and Production switch, rate limit, **shared tokenizer and literal normalization**, audit store recording MCP calls | Every new tool relies on this, and without it no tool is safe. The tokenizer is the foundation of `classify_sql`, the deny list, `estimate_impact` and `check_migration_safety` | Every tool, old and new, returns the correct envelope. Turning off a permission group makes every tool in the group return `PERMISSION_DENIED`. A rejected call still has an audit record. The tokenizer test suite (see below) passes 100% |
+| 2. Reading and inspection (Postgres) | `validate_sql`, `explain_plan`, `diff_schema`, `find_dependencies`, `get_table_stats`, `list_indexes`, plus the four upgrades in section 4 | High value, low risk, does not touch real data yet | On a set of 20 sample SQL statements (10 valid, 10 with wrong table or column names), `validate_sql` catches all 10 errors and reports none falsely. `diff_schema` between two databases differing in 5 places reports exactly 5. The server log shows no write statements. `classify_sql` assigns the correct kind and the correct "has `WHERE`" for a set of 30 statements with subqueries, CTEs (including writing CTEs), comments and strings containing the word `where` |
+| 3. Impact measurement and data | `get_data_classification`, `run_readonly_query`, `estimate_impact`, `preview_cascade`, `dry_run` (`dev` and `sta`) | These are the first tools to touch data, so the masking and permissions from phase 1 must already be running | `run_readonly_query` rejects 100% of write statements in the test set (INSERT, UPDATE, DELETE, DDL, writing CTEs, functions in the deny list, user-defined functions that write). After each `dry_run`, recounting rows shows data unchanged. A `credential` column is always `***`. `estimate_impact`: in a set of 30 `UPDATE` and `DELETE` statements, 20 are of the supported form and give a count equal to a hand-written `SELECT count(*)`, 10 are out-of-form (CTE, join, placeholder, multi-statement) and are all rejected with `SQL_UNSUPPORTED`, with none counted wrongly. The token filter of `run_readonly_query` rejects 100% of evasion attempts via comments, double quotes, schema prefixes, uppercase, dollar quotes and `U&` |
+| 4. Approved changes | `propose_change` and its three companion tools, the approval screen, `create_restore_point`, `list_restore_points`, `preview_rollback`, `check_migration_safety`, `generate_migration`, `get_audit_log` | Needs enough analysis, audit and recovery to be safe to let AI propose writes | No path executes without approval: calling every tool with every parameter combination still shows no data change. A proposal with drifted context returns `PROPOSAL_STALE` and runs no statement. After the TTL it moves to `expired` |
+| 5. Remaining drivers | SQLite, then MySQL, then SQL Server, per the table in section 9 | SQLite is easiest, SQL Server lacks the most capabilities | Each driver has its own test result table. Each "Partial" cell returns `warnings[]` stating what is missing, each "Not yet" cell returns `UNSUPPORTED_DRIVER` |
 
-**Việc cần kiểm chứng kỹ thuật trước khi làm**
+**Technical items to verify before starting**
 
-- `validate_sql` dựa vào `PREPARE` trong transaction. Cần thử với driver Postgres Zentro đang dùng: mỗi lần một câu lệnh, hành vi lock, và lỗi trả về có đủ dòng và cột.
-- Bộ test của tokenizer, chạy cho từng driver: chuỗi có nháy kép lặp, `E'\''`, dollar-quote lồng nhau, comment `/* /* */ */`, định danh có nháy chứa dấu chấm phẩy hoặc từ khóa, `$1` đứng cạnh dollar-quote, `U&"..."`, chuỗi chứa chữ `WHERE` hay `DELETE`, dấu `;` trong chuỗi. Đây là nền của mọi phân tích. Gói T1.1 đã dựng bộ này cho `AnalyzeStatementRisk`.
-- Mệnh đề `WHERE` sao nguyên văn có thể chứa hàm có tác dụng phụ hoặc chạy chậm. Câu `SELECT count(*)` được dựng ra đi qua cùng bộ lọc token và transaction chỉ đọc như `run_readonly_query`, cần test với `WHERE` chứa subquery nặng để xác nhận `statement_timeout` chặn đúng.
-- Danh sách mức biến động của hàm (`pg_proc.provolatile`) cho `add_column_volatile_default`: cần thử với hàm do user định nghĩa và hàm bị overload.
-- Ngưỡng 10.000 và 1.000.000 dòng của `check_migration_safety` là con số đề xuất, cần chỉnh theo bảng thật của bạn.
+- `validate_sql` relies on `PREPARE` in a transaction. Needs trying with the Postgres driver Zentro uses: one statement at a time, lock behavior, and whether returned errors have both line and column.
+- The tokenizer test suite, run per driver: strings with repeated double quotes, `E'\''`, nested dollar quotes, `/* /* */ */` comments, quoted identifiers containing semicolons or keywords, `$1` next to a dollar quote, `U&"..."`, strings containing the word `WHERE` or `DELETE`, a `;` inside a string. This is the foundation of all analysis. Package T1.1 already built this suite for `AnalyzeStatementRisk`.
+- The verbatim-copied `WHERE` clause may contain functions with side effects or slow ones. The built `SELECT count(*)` statement goes through the same token filter and read-only transaction as `run_readonly_query`; test with a `WHERE` containing a heavy subquery to confirm `statement_timeout` blocks correctly.
+- The function volatility list (`pg_proc.provolatile`) for `add_column_volatile_default`: needs trying with user-defined and overloaded functions.
+- The 10,000 and 1,000,000 row thresholds of `check_migration_safety` are proposed numbers, to be tuned to your real tables.
 
-**Khi nào nên thêm parser**
+**When to add a parser**
 
-Spec này cố ý không dùng parser để bản đầu giữ được tiến độ và không kéo thêm phụ thuộc vào bản build. Cân nhắc thêm parser (cho Postgres trước) khi một trong các điều sau xảy ra:
+This spec deliberately avoids a parser so the first version stays on schedule and does not pull another dependency into the build. Consider adding a parser (for Postgres first) when one of the following happens:
 
-- Tỉ lệ lời gọi `estimate_impact` hoặc `preview_cascade` bị `SQL_UNSUPPORTED` vì `has_join` hoặc `has_cte` vượt khoảng 20% trên dữ liệu audit thật.
-- Cần mở rộng `check_migration_safety` ra ngoài bộ quy tắc hiện có, hoặc cần kiểm tra DDL đầy đủ ở `validate_sql`.
-- Bộ lọc token của `run_readonly_query` bị lọt một ca lách thật.
+- The share of `estimate_impact` or `preview_cascade` calls rejected with `SQL_UNSUPPORTED` due to `has_join` or `has_cte` exceeds about 20% on real audit data.
+- `check_migration_safety` needs to be extended beyond the current rule set, or full DDL checking is needed in `validate_sql`.
+- The token filter of `run_readonly_query` lets a real evasion case through.
 
-Khi đó, parser thay thế bộ nhận mẫu bên trong các tool, không đổi tham số hay kết quả của tool. Mã lỗi `SQL_UNSUPPORTED` là chỗ ngắt nối: nó chỉ biến mất ở những dạng parser mới hiểu được.
+At that point, the parser replaces the pattern matcher inside the tools, without changing the tools' parameters or results. The error code `SQL_UNSUPPORTED` is the seam: it disappears only for the forms the new parser understands.
 
-**Câu hỏi cần bạn quyết**
+**Questions for you to decide**
 
-1. Zentro đã có cơ chế ghi nhật ký nào chưa? Nếu có, nên mở rộng nó thay vì dựng kho SQLite mới như mục 8.
-2. Duyệt ở `pro`: gõ lại tên environment cộng chờ 3 giây có đủ, hay sau này cần thêm người duyệt thứ hai cho team?
-3. Proposal lưu cục bộ và sống qua việc đóng app cho tới khi hết TTL (giả định của spec). Giữ như vậy hay mất khi đóng project?
-4. `dry_run` bị cấm cứng ở `pro` trong bản đầu. Giữ cấm hẳn, hay mở sau với điều kiện (ví dụ chỉ DML và bảng không có trigger)?
-5. `CREATE INDEX CONCURRENTLY` không chạy được trong transaction, mà `propose_change` chạy cả proposal trong một transaction. Đề xuất: proposal chứa đúng một câu lệnh loại này được chạy ngoài transaction và gắn cờ `nonTransactional` trên màn hình duyệt. Đồng ý không?
-6. Trên MySQL, restore point mức schema không khôi phục dữ liệu của cột hoặc bảng bị `DROP`. Có muốn bắt buộc restore point mức dữ liệu (user tạo trong app) trước mọi `DROP` và `TRUNCATE` trên MySQL không?
-7. Trường `viewMode` trong `get_app_context` hiện có nghĩa gì? Nếu đó là chế độ chỉ xem, nhóm `changes` nên trả lỗi khi `viewMode` bật.
+1. Does Zentro already have a logging mechanism? If so, it should be extended rather than building a new SQLite store as in section 8.
+2. Approval on `pro`: is retyping the environment name plus waiting 3 seconds enough, or will a second approver be needed later for teams?
+3. Proposals are stored locally and survive closing the app until the TTL expires (the spec's assumption). Keep it that way, or lose them when the project is closed?
+4. `dry_run` is hard-banned on `pro` in the first version. Keep the outright ban, or open it later with conditions (for example only DML and tables without triggers)?
+5. `CREATE INDEX CONCURRENTLY` cannot run in a transaction, but `propose_change` runs the whole proposal in one transaction. Proposal: a proposal containing exactly one statement of this kind is run outside a transaction and flagged `nonTransactional` on the approval screen. Agreed?
+6. On MySQL, a schema-level restore point does not restore the data of a `DROP`ped column or table. Do you want to require a data-level restore point (created by the user in the app) before every `DROP` and `TRUNCATE` on MySQL?
+7. What does the existing `viewMode` field in `get_app_context` mean? If it is a view-only mode, the `changes` group should return an error when `viewMode` is on.

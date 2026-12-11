@@ -105,11 +105,11 @@ export const UpgradeDialog: React.FC<UpgradeDialogProps> = ({
                 <div className='mt-2 flex items-center justify-between gap-2 px-6 py-4'>
                     <StartTrialButton variant='ghost' label='Or start a 30-day trial' />
                     <div className='flex items-center gap-2'>
-                        <Button variant='ghost' size='sm' onClick={onClose}>
+                        <Button variant='ghost' size='default' onClick={onClose}>
                             Continue with Free
                         </Button>
                         <Button
-                            size='sm'
+                            size='default'
                             variant='default'
                             onClick={() => {
                                 void (async () => {

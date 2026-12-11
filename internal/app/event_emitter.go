@@ -48,11 +48,15 @@ func toLegacyEventPayload(payload any) any {
 			"databases":   p.Databases,
 		}
 	case SchemaErrorEvent:
-		return map[string]any{
+		legacy := map[string]any{
 			"profileName": p.ProfileName,
 			"dbName":      p.DBName,
 			"error":       p.Error,
 		}
+		if p.Cancelled {
+			legacy["cancelled"] = true
+		}
+		return legacy
 	case SchemaLoadedEvent:
 		return map[string]any{
 			"profileName": p.ProfileName,

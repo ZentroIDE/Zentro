@@ -158,6 +158,8 @@ export interface AppApiGateway {
     SetPendingQueryAuditMeta?(tabId: string, meta: QueryAuditMeta): Promise<void>;
     FetchMoreRows(tabId: string, offset: number): Promise<void>;
     FetchRowRange(tabId: string, offset: number, count: number): Promise<void>;
+    CountQueryRows(tabId: string, profileName: string, dbName: string): Promise<void>;
+    CancelCountRows(tabId: string): Promise<void>;
     // Pinned Environment execution (ADR-0001) — Table/Catalog tabs target
     // their own profileName/dbName instead of the Active Environment.
     ExecutePinnedQuery(
@@ -253,6 +255,11 @@ export interface AppApiGateway {
         schema: string,
         table: string,
     ): Promise<models.ColumnDef[]>;
+    FetchSchemaColumns(
+        connectionID: string,
+        dbName: string,
+        schema: string,
+    ): Promise<models.ColumnRef[]>;
     FetchTableRelationships(
         connectionID: string,
         dbName: string,
@@ -520,6 +527,7 @@ export interface AppApiGateway {
     ): Promise<Record<string, app.ExecutionPolicy>>;
     ShouldPromptForFeedback(): Promise<boolean>;
     MarkFeedbackPrompted(): Promise<void>;
+    SnoozeFeedbackPrompt(): Promise<void>;
     SubmitFeedback(rating: number, comment: string): Promise<void>;
     GetProSecurityState?(): Promise<ProSecurityState>;
     ConfigureAppLock?(enabled: boolean, timeoutSec: number, pin: string): Promise<ProSecurityState>;

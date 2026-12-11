@@ -13,7 +13,6 @@ import { DOM_EVENT, type DroppableObjectType } from '../../../lib/constants';
 import { emitCommand, onCommand } from '../../../lib/commandBus';
 import { createCatalogTab, createTableTab } from '../../../lib/tabFactory';
 import { categoryKeyToCatalogKind } from '../catalogObjectKinds';
-import { logClientEvent } from '../../../lib/clientEventLog';
 
 interface ExplorerActionsInput {
     /** Active connection's pool ID — the identity every write/pinned call
@@ -45,23 +44,9 @@ export function useExplorerActions({ connectionID, dbName, driver }: ExplorerAct
 
     const handleOpenDefinition = useCallback(
         (schemaName: string, objectName: string) => {
-            const addTabStart = performance.now();
-            const tabId = addTab(createTableTab(`${schemaName}.${objectName}`, pinnedConnection));
-            const addTabMs = performance.now() - addTabStart;
-            logClientEvent('table-tab.click', {
-                tabId,
-                schema: schemaName,
-                table: objectName,
-                connectionID,
-                dbName,
-                // How long the synchronous addTab() call itself took, to
-                // tell apart "addTab's own work is slow" from "something
-                // else blocks the main thread between click and the tab's
-                // mount effect running" (see the click.addTab-sync log).
-                addTabSyncMs: addTabMs.toFixed(1),
-            });
+            addTab(createTableTab(`${schemaName}.${objectName}`, pinnedConnection));
         },
-        [addTab, dbName, pinnedConnection, connectionID],
+        [addTab, pinnedConnection],
     );
 
     const handleOpenCatalog = useCallback(

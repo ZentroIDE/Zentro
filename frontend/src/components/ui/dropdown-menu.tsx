@@ -44,8 +44,6 @@ const DropdownMenuSubContent = React.forwardRef<
         ref={ref}
         className={cn(
             'z-[calc(var(--layer-dropdown)+1)] min-w-36 overflow-hidden rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-elevation-md',
-            'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
-            'data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
             className,
         )}
         {...props}
@@ -63,8 +61,6 @@ const DropdownMenuContent = React.forwardRef<
             sideOffset={sideOffset}
             className={cn(
                 'z-dropdown min-w-36 overflow-hidden rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-elevation-md',
-                'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
-                'data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
                 className,
             )}
             {...props}
@@ -172,7 +168,7 @@ DropdownMenuSeparator.displayName = DropdownMenuPrimitive.Separator.displayName;
 const DropdownMenuShortcut = ({ className, ...props }: React.HTMLAttributes<HTMLSpanElement>) => {
     return (
         <span
-            className={cn('ml-auto text-label tracking-widest opacity-60', className)}
+            className={cn('ml-auto text-label tracking-widest text-muted-foreground', className)}
             {...props}
         />
     );

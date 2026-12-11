@@ -54,6 +54,9 @@ export {
     mergeDatetimeEditableValue,
     getDragIds,
 } from './cells/cellUtils';
+export { ForeignKeyLinksContext } from './cells/foreignKeyLinks';
+export type { ForeignKeyLinks } from './cells/foreignKeyLinks';
+export { useForeignKeyNavigation } from './useForeignKeyNavigation';
 export { formatCellDisplayValue } from './cells/cellDisplay';
 export type { DisplayableCellValue } from './cells/cellDisplay';
 export { applyDraftRowValueChanges } from './cells/draftRowUpdates';

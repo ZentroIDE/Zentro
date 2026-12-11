@@ -32,6 +32,16 @@ describe('resolveSearchMode', () => {
         expect(resolveSearchMode('@env prod').mode.id).toBe('env');
     });
 
+    it('resolves @field to field mode and strips the prefix', () => {
+        const { mode, effectiveQuery } = resolveSearchMode('@field user_id');
+        expect(mode.id).toBe('field');
+        expect(effectiveQuery).toBe('user_id');
+    });
+
+    it('keeps a partially typed @fi in the scope directory', () => {
+        expect(resolveSearchMode('@fi').mode.id).toBe('scope');
+    });
+
     it('resolves bare @ to the scope directory', () => {
         expect(resolveSearchMode('@').mode.id).toBe('scope');
         expect(resolveSearchMode('@gi').mode.id).toBe('scope');

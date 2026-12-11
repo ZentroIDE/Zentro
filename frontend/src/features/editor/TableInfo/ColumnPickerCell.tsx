@@ -50,7 +50,7 @@ export const ColumnPickerCell: React.FC<ColumnPickerCellProps> = ({
                     `}
                 >
                     <span
-                        className={`truncate ${selected.length === 0 ? 'text-muted-foreground/50' : 'text-foreground'}`}
+                        className={`truncate ${selected.length === 0 ? 'text-text-muted' : 'text-foreground'}`}
                     >
                         {label}
                     </span>

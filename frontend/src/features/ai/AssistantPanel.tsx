@@ -11,11 +11,14 @@ import { FEATURE } from '../../lib/license/entitlementMatrix';
 import { useFeatureGate } from '../../lib/license/useFeatureGate';
 import { requestRunWhenReady } from '../../lib/pendingRun';
 import { getExecuteActionMeta } from '../../lib/executeActionMeta';
+import { getEnvironmentMeta } from '../../lib/projects';
 import { useEnvironmentStore } from '../../stores/environmentStore';
+import { useProjectStore } from '../../stores/projectStore';
 import { useSidebarSideState } from '../../stores/sidebarUiStore';
 import { activeAIProvider } from '../../lib/aiAssistant';
 import { ChatHistoryPopover } from '../../components/layout/ChatHistoryPopover';
 import { AssistantMessages } from './AssistantMessages';
+import { RunLockContext } from './assistantRunLock';
 import { AssistantInput, type AssistantInputHandle } from './AssistantInput';
 import { AssistantRowApproval } from './AssistantRowApproval';
 
@@ -54,11 +57,19 @@ export function AssistantPanel() {
         void load({ auto: true });
     }, [assistantOpen, canUse, load]);
 
+    // Chats belong to one project. Switching project drops the open chat and
+    // reloads that project's list.
+    const projectId = useProjectStore(state => state.activeProject?.id ?? '');
+    const bindScope = useAIChatStore(state => state.bindScope);
+    useEffect(() => {
+        bindScope(projectId);
+    }, [bindScope, projectId]);
+
     useEffect(() => {
         if (!canUse || !assistantOpen) return;
         void loadSessions();
         void loadMentions();
-    }, [assistantOpen, canUse, loadSessions, loadMentions]);
+    }, [assistantOpen, canUse, loadSessions, loadMentions, projectId]);
 
     // These two are handed to the conversation, which only re-renders when its own
     // data changes, so they must keep their identity between renders.
@@ -93,6 +104,18 @@ export function AssistantPanel() {
     const busy = chatBusy || storeBusy;
     const title = session?.title ?? 'New chat';
 
+    // A chat's schema context comes from the environment it was started in. After
+    // the project moves to another one the answers may not fit it, and a statement
+    // written for the first must not run on the second.
+    const chatEnvironment =
+        session && session.turns.length > 0 ? session.environmentKey : undefined;
+    const environmentChanged = Boolean(
+        chatEnvironment && environmentKey && chatEnvironment !== environmentKey,
+    );
+    const runLock = environmentChanged
+        ? `This chat was started on ${getEnvironmentMeta(chatEnvironment).label}. Start a new chat to run on ${getEnvironmentMeta(environmentKey).label}.`
+        : null;
+
     const hint = settings.connectionDisabled
         ? 'The assistant is off for this connection.'
         : !provider
@@ -112,86 +135,105 @@ export function AssistantPanel() {
     };
 
     return (
-        <div
-            data-zone='assistant'
-            className='flex h-full min-h-0 select-text flex-col'
-            onPointerEnter={() => void load()}
-        >
-            <div className='flex items-center gap-1 border-b border-border px-2 py-1.5'>
-                {editingTitle !== null ? (
-                    <Input
-                        autoFocus
-                        aria-label='Chat title'
-                        value={editingTitle}
-                        className='min-w-0 flex-1'
-                        onChange={event => setEditingTitle(event.target.value)}
-                        onKeyDown={event => {
-                            if (event.key === 'Enter') commitTitle();
-                            if (event.key === 'Escape') setEditingTitle(null);
-                        }}
-                        onBlur={commitTitle}
+        <RunLockContext.Provider value={runLock}>
+            <div
+                data-zone='assistant'
+                className='flex h-full min-h-0 select-text flex-col'
+                onPointerEnter={() => void load()}
+            >
+                <div className='flex items-center gap-1 border-b border-border px-2 py-1.5'>
+                    {editingTitle !== null ? (
+                        <Input
+                            autoFocus
+                            aria-label='Chat title'
+                            value={editingTitle}
+                            className='min-w-0 flex-1'
+                            onChange={event => setEditingTitle(event.target.value)}
+                            onKeyDown={event => {
+                                if (event.key === 'Enter') commitTitle();
+                                if (event.key === 'Escape') setEditingTitle(null);
+                            }}
+                            onBlur={commitTitle}
+                        />
+                    ) : (
+                        <Button
+                            type='button'
+                            variant='ghost'
+                            className='min-w-0 flex-1 justify-start truncate font-medium'
+                            title='Rename chat'
+                            disabled={!session}
+                            onClick={() => setEditingTitle(title)}
+                        >
+                            {title}
+                        </Button>
+                    )}
+                    <Button
+                        type='button'
+                        size='icon'
+                        variant='ghost'
+                        aria-label='New chat'
+                        title='New chat'
+                        disabled={busy}
+                        onClick={() => void newSession()}
+                    >
+                        <Plus className='size-3.5' aria-hidden />
+                    </Button>
+                    <ChatHistoryPopover
+                        sessions={sessions}
+                        currentId={session?.id ?? null}
+                        disabled={busy}
+                        onOpen={id => void openSession(id)}
+                        onNew={() => void newSession()}
+                        onRename={(id, next) => void renameSession(id, next)}
+                        onDelete={id => void deleteSession(id)}
                     />
-                ) : (
-                    <Button
-                        type='button'
-                        variant='ghost'
-                        className='min-w-0 flex-1 justify-start truncate font-medium'
-                        title='Rename chat'
-                        disabled={!session}
-                        onClick={() => setEditingTitle(title)}
-                    >
-                        {title}
-                    </Button>
-                )}
-                <Button
-                    type='button'
-                    size='icon'
-                    variant='ghost'
-                    aria-label='New chat'
-                    title='New chat'
-                    disabled={busy}
-                    onClick={() => void newSession()}
-                >
-                    <Plus className='size-3.5' aria-hidden />
-                </Button>
-                <ChatHistoryPopover
-                    sessions={sessions}
-                    currentId={session?.id ?? null}
-                    disabled={busy}
-                    onOpen={id => void openSession(id)}
-                    onNew={() => void newSession()}
-                    onRename={(id, next) => void renameSession(id, next)}
-                    onDelete={id => void deleteSession(id)}
-                />
-            </div>
-
-            {settings?.dataPolicyNotice && (
-                <div
-                    role='status'
-                    className='flex items-start justify-between gap-2 border-b border-border px-4 py-2'
-                >
-                    <p className='text-label text-muted-foreground'>
-                        The assistant now sees your schema only, never rows. To let it read a few
-                        rows, turn on Data mode in Settings &gt; Assistant. Each sample is shown to
-                        you before it is sent.
-                    </p>
-                    <Button
-                        type='button'
-                        variant='ghost'
-                        onClick={() => void saveSettings({ ...settings })}
-                    >
-                        Got it
-                    </Button>
                 </div>
-            )}
-            <AssistantMessages
-                hint={hint}
-                runLabel={runLabel}
-                onOpenSql={openSql}
-                onPickSuggestion={fillMessage}
-            />
-            <AssistantInput ref={inputHandle} />
-            <AssistantRowApproval />
-        </div>
+
+                {runLock && (
+                    <div
+                        role='status'
+                        className='flex items-start justify-between gap-2 border-b border-border px-4 py-2'
+                    >
+                        <p className='text-label text-muted-foreground'>{runLock}</p>
+                        <Button
+                            type='button'
+                            variant='ghost'
+                            disabled={busy}
+                            onClick={() => void newSession()}
+                        >
+                            New chat
+                        </Button>
+                    </div>
+                )}
+
+                {settings?.dataPolicyNotice && (
+                    <div
+                        role='status'
+                        className='flex items-start justify-between gap-2 border-b border-border px-4 py-2'
+                    >
+                        <p className='text-label text-muted-foreground'>
+                            The assistant now sees your schema only, never rows. To let it read a
+                            few rows, turn on Data mode in Settings &gt; Assistant. Each sample is
+                            shown to you before it is sent.
+                        </p>
+                        <Button
+                            type='button'
+                            variant='ghost'
+                            onClick={() => void saveSettings({ ...settings })}
+                        >
+                            Got it
+                        </Button>
+                    </div>
+                )}
+                <AssistantMessages
+                    hint={hint}
+                    runLabel={runLabel}
+                    onOpenSql={openSql}
+                    onPickSuggestion={fillMessage}
+                />
+                <AssistantInput ref={inputHandle} />
+                <AssistantRowApproval />
+            </div>
+        </RunLockContext.Provider>
     );
 }

@@ -19,6 +19,7 @@ func startTestMCP(t *testing.T, environment string) (*AIService, AIMCPStatus) {
 	svc := toolService(t, "http://127.0.0.1:1")
 	svc.environment = func() string { return environment }
 	svc.mcpTokenFn = func() (string, error) { return "test-token", nil }
+	svc.mcpListenAddr = "127.0.0.1:0"
 	status, err := svc.StartMCPServer()
 	if err != nil {
 		t.Fatal(err)
@@ -178,6 +179,7 @@ func TestMCPIsRefusedUnderAnAirgapLicense(t *testing.T) {
 func TestMCPAutoStartIsRememberedAndUsed(t *testing.T) {
 	svc := toolService(t, "http://127.0.0.1:1")
 	svc.mcpTokenFn = func() (string, error) { return "t", nil }
+	svc.mcpListenAddr = "127.0.0.1:0"
 	status, err := svc.SetMCPAutoStart(true)
 	if err != nil || !status.AutoStart {
 		t.Fatalf("auto start not saved: %+v %v", status, err)
@@ -211,6 +213,7 @@ func TestConnectingAnAgentNeedsTheServerAndAKnownAgent(t *testing.T) {
 		t.Fatalf("connected with the server off: %v", err)
 	}
 	svc.mcpTokenFn = func() (string, error) { return "t", nil }
+	svc.mcpListenAddr = "127.0.0.1:0"
 	if _, err := svc.StartMCPServer(); err != nil {
 		t.Fatal(err)
 	}
@@ -220,5 +223,48 @@ func TestConnectingAnAgentNeedsTheServerAndAKnownAgent(t *testing.T) {
 	}
 	if _, err := svc.DisconnectMCPClient("claude-code"); err == nil || !strings.Contains(err.Error(), "claude mcp remove") {
 		t.Fatalf("disconnect for Claude Code should point to its own command: %v", err)
+	}
+}
+
+func TestMCPServerRefusesToMoveWhenItsPortIsTaken(t *testing.T) {
+	_, first := startTestMCP(t, "Local")
+	second := toolService(t, "http://127.0.0.1:1")
+	second.mcpTokenFn = func() (string, error) { return "test-token", nil }
+	second.mcpListenAddr = strings.TrimSuffix(strings.TrimPrefix(first.URL, "http://"), aiMCPPath)
+	if _, err := second.StartMCPServer(); err == nil || !strings.Contains(err.Error(), "already in use") {
+		t.Fatalf("want an in-use error, got %v (first server at %s)", err, first.URL)
+	}
+}
+
+func TestMCPNamesTheCallerFromItsInitializeSession(t *testing.T) {
+	svc, status := startTestMCP(t, "Local")
+	post := func(body, session string) *http.Response {
+		req, _ := http.NewRequest(http.MethodPost, status.URL, strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer test-token")
+		req.Header.Set("User-Agent", "mcp-remote")
+		if session != "" {
+			req.Header.Set("Mcp-Session-Id", session)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp
+	}
+	resp := post(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"claude-code","version":"2.1"}}}`, "")
+	session := resp.Header.Get("Mcp-Session-Id")
+	if session == "" {
+		t.Fatal("initialize returned no session id")
+	}
+	req, _ := http.NewRequest(http.MethodPost, status.URL, nil)
+	req.Header.Set("User-Agent", "mcp-remote")
+	req.Header.Set("Mcp-Session-Id", session)
+	if got := svc.mcpAgent(req); got != "claude-code 2.1" {
+		t.Fatalf("agent %q, want the clientInfo name", got)
+	}
+	req.Header.Del("Mcp-Session-Id")
+	if got := svc.mcpAgent(req); got != "mcp-remote" {
+		t.Fatalf("agent %q, want the User-Agent fallback", got)
 	}
 }

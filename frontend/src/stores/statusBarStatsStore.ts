@@ -13,21 +13,19 @@ interface StatusBarStatsState {
     enabled: boolean;
     showLatency: boolean;
     showNetwork: boolean;
-    showResources: boolean;
     intervalMs: StatsIntervalMs;
 
     setEnabled: (enabled: boolean) => void;
     setShowLatency: (show: boolean) => void;
     setShowNetwork: (show: boolean) => void;
-    setShowResources: (show: boolean) => void;
     setIntervalMs: (intervalMs: StatsIntervalMs) => void;
 }
 
 /** True when at least one stat is visible, i.e. the sampler has a reason to run. */
 export function isStatsSamplingWanted(
-    s: Pick<StatusBarStatsState, 'enabled' | 'showLatency' | 'showNetwork' | 'showResources'>,
+    s: Pick<StatusBarStatsState, 'enabled' | 'showLatency' | 'showNetwork'>,
 ): boolean {
-    return s.enabled && (s.showLatency || s.showNetwork || s.showResources);
+    return s.enabled && (s.showLatency || s.showNetwork);
 }
 
 export const useStatusBarStatsStore = create<StatusBarStatsState>()(
@@ -36,13 +34,11 @@ export const useStatusBarStatsStore = create<StatusBarStatsState>()(
             enabled: true,
             showLatency: true,
             showNetwork: true,
-            showResources: true,
             intervalMs: 2000 as StatsIntervalMs,
 
             setEnabled: enabled => set({ enabled }),
             setShowLatency: showLatency => set({ showLatency }),
             setShowNetwork: showNetwork => set({ showNetwork }),
-            setShowResources: showResources => set({ showResources }),
             setIntervalMs: intervalMs => set({ intervalMs }),
         }),
         {
@@ -51,7 +47,6 @@ export const useStatusBarStatsStore = create<StatusBarStatsState>()(
                 enabled: state.enabled,
                 showLatency: state.showLatency,
                 showNetwork: state.showNetwork,
-                showResources: state.showResources,
                 intervalMs: state.intervalMs,
             }),
         },

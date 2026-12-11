@@ -42,6 +42,10 @@ export interface QueryAdapter {
     setPendingQueryAuditMeta?(tabId: string, meta: QueryAuditMeta): Promise<KernelResult<void>>;
     fetchMoreRows(tabId: string, offset: number): Promise<KernelResult<void>>;
     fetchRowRange(tabId: string, offset: number, count: number): Promise<KernelResult<void>>;
+    // Counts the result's total rows on demand and reports it through query:count.
+    // profileName/dbName are empty for a Query tab, set for a Table/Catalog tab's pin.
+    countQueryRows(tabId: string, profileName: string, dbName: string): Promise<KernelResult<void>>;
+    cancelCountRows(tabId: string): Promise<KernelResult<void>>;
     // Pinned Environment execution (ADR-0001, docs/adr/0001-pinned-environment-context-for-data-tabs.md)
     // — Table/Catalog tabs target their own pinned profileName/dbName
     // instead of the Active Environment that drives Query tabs above.

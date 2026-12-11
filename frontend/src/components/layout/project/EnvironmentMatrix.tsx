@@ -4,6 +4,7 @@ import React from 'react';
 import { Plus, Settings2, X } from 'lucide-react';
 
 import { cn } from '../../../lib/cn';
+import { ENVIRONMENT_KEY } from '../../../lib/constants';
 import { ENVIRONMENT_KEYS, getEnvironmentMeta } from '../../../lib/projects';
 import { getProvider } from '../../../lib/providers';
 import {
@@ -19,6 +20,7 @@ import {
     DialogTitle,
     DialogTrigger,
     Input,
+    InlineConfirm,
 } from '../../ui';
 import { EnvironmentBadge } from '../../shared/EnvironmentBadge';
 import { useConnectionDatabases } from './useConnectionDatabases';
@@ -55,6 +57,7 @@ const ConnectionStatusDot: React.FC<{ entry: ConnectionProbe; className?: string
             : { tone: 'bg-muted-foreground/40', label: 'Not checked yet' };
     return (
         <span
+            role='img'
             aria-label={label}
             title={label}
             className={cn('inline-block h-1.5 w-1.5 shrink-0 rounded-full', tone, className)}
@@ -95,6 +98,7 @@ export const EnvironmentMatrix: React.FC<EnvironmentMatrixProps> = ({
 }) => {
     const [openEnvKey, setOpenEnvKey] = React.useState<EnvironmentKey | null>(null);
     const [query, setQuery] = React.useState('');
+    const [pendingUnbind, setPendingUnbind] = React.useState<EnvironmentKey | null>(null);
     const { getEntry, loadAll } = useConnectionDatabases();
 
     React.useEffect(() => {
@@ -139,77 +143,101 @@ export const EnvironmentMatrix: React.FC<EnvironmentMatrixProps> = ({
                                 open={isOpen}
                                 onOpenChange={(open: boolean) => handleOpenChange(envKey, open)}
                             >
-                                <DialogTrigger asChild>
-                                    {binding ? (
-                                        <div
-                                            role='button'
-                                            tabIndex={0}
-                                            className={cn(
-                                                'group flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left cursor-pointer',
-                                                interactiveSurface,
-                                            )}
-                                        >
-                                            {boundProvider && (
-                                                <img
-                                                    src={boundProvider.icon}
-                                                    alt={boundProvider.label}
-                                                    className='h-8 w-8 shrink-0 object-contain'
-                                                />
-                                            )}
-                                            <div className='flex min-w-0 flex-1 flex-col'>
-                                                <span className='truncate text-small font-semibold text-foreground'>
-                                                    {boundLabel}
-                                                    <span className='mx-1 font-normal text-muted-foreground/60'>
-                                                        /
-                                                    </span>
-                                                    <span className='font-normal'>
-                                                        {binding.database}
-                                                    </span>
-                                                </span>
-                                                {bindingMissing ? (
-                                                    <span className='truncate text-label font-normal text-destructive'>
-                                                        Connection no longer in the pool — pick
-                                                        another, or add it back in Settings
-                                                    </span>
-                                                ) : (
-                                                    boundHost && (
-                                                        <span
-                                                            className='truncate text-label font-normal text-muted-foreground/70'
-                                                            title={boundHost}
-                                                        >
-                                                            {boundHost}
-                                                        </span>
-                                                    )
+                                <div className='group flex w-full items-center gap-1'>
+                                    <DialogTrigger asChild>
+                                        {binding ? (
+                                            <Button
+                                                type='button'
+                                                variant='ghost'
+                                                className='h-auto min-w-0 flex-1 justify-start gap-2 whitespace-normal px-2 py-1.5 text-left'
+                                            >
+                                                {boundProvider && (
+                                                    <img
+                                                        src={boundProvider.icon}
+                                                        alt={boundProvider.label}
+                                                        className='h-8 w-8 shrink-0 object-contain'
+                                                    />
                                                 )}
-                                            </div>
+                                                <span className='flex min-w-0 flex-1 flex-col'>
+                                                    <span className='truncate text-small font-semibold text-foreground'>
+                                                        {boundLabel}
+                                                        <span className='mx-1 font-normal text-text-muted'>
+                                                            /
+                                                        </span>
+                                                        <span className='font-normal'>
+                                                            {binding.database}
+                                                        </span>
+                                                    </span>
+                                                    {bindingMissing ? (
+                                                        <span className='truncate text-label font-normal text-destructive'>
+                                                            Connection no longer in the pool — pick
+                                                            another, or add it back in Settings
+                                                        </span>
+                                                    ) : (
+                                                        boundHost && (
+                                                            <span
+                                                                className='truncate text-label font-normal text-muted-foreground'
+                                                                title={boundHost}
+                                                            >
+                                                                {boundHost}
+                                                            </span>
+                                                        )
+                                                    )}
+                                                </span>
+                                            </Button>
+                                        ) : (
+                                            <Button
+                                                type='button'
+                                                variant='outline'
+                                                className='h-auto w-full justify-start gap-1.5 border-dashed px-2.5 py-1.5 text-label text-muted-foreground'
+                                            >
+                                                <Plus size={12} />
+                                                Bind connection &amp; database
+                                            </Button>
+                                        )}
+                                    </DialogTrigger>
+                                    {/* Sibling of the trigger, not a child: a button inside a button is invalid, and
+                                        the unbind must not open the picker. Shown on hover, or when focus reaches it. */}
+                                    {binding && pendingUnbind === envKey ? (
+                                        // Production is the one binding a stray click must not
+                                        // remove silently: confirm before unbinding it.
+                                        <InlineConfirm
+                                            label='Unbind Production?'
+                                            confirmTitle='Unbind'
+                                            cancelTitle='Keep'
+                                            className='shrink-0'
+                                            onConfirm={() => {
+                                                setPendingUnbind(null);
+                                                onUnbind(envKey);
+                                            }}
+                                            onCancel={() => setPendingUnbind(null)}
+                                        />
+                                    ) : (
+                                        binding && (
                                             <Button
                                                 type='button'
                                                 variant='ghost'
                                                 size='micro'
                                                 title='Unbind'
+                                                aria-label={`Unbind ${meta.label}`}
                                                 className={cn(
-                                                    'shrink-0 opacity-0 transition-opacity group-hover:opacity-100',
+                                                    'shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100',
                                                     interactiveGhostDestructive,
                                                 )}
                                                 onClick={event => {
                                                     event.stopPropagation();
+                                                    if (envKey === ENVIRONMENT_KEY.PRODUCTION) {
+                                                        setPendingUnbind(envKey);
+                                                        return;
+                                                    }
                                                     onUnbind(envKey);
                                                 }}
                                             >
                                                 <X size={11} />
                                             </Button>
-                                        </div>
-                                    ) : (
-                                        <Button
-                                            type='button'
-                                            variant='outline'
-                                            className='h-auto w-full justify-start gap-1.5 border-dashed px-2.5 py-1.5 text-label text-muted-foreground'
-                                        >
-                                            <Plus size={12} />
-                                            Bind connection &amp; database
-                                        </Button>
+                                        )
                                     )}
-                                </DialogTrigger>
+                                </div>
 
                                 <DialogContent
                                     data-testid='env-binding-picker'
@@ -242,6 +270,7 @@ export const EnvironmentMatrix: React.FC<EnvironmentMatrixProps> = ({
                                             size='micro'
                                             value={query}
                                             onChange={event => setQuery(event.target.value)}
+                                            aria-label='Filter connections and databases'
                                             placeholder='Filter connection or database…'
                                             className='h-7'
                                         />
@@ -259,7 +288,7 @@ export const EnvironmentMatrix: React.FC<EnvironmentMatrixProps> = ({
                                                         <Button
                                                             type='button'
                                                             variant='default'
-                                                            size='sm'
+                                                            size='default'
                                                             className='gap-1.5'
                                                             onClick={() => {
                                                                 setOpenEnvKey(null);
@@ -381,7 +410,7 @@ export const EnvironmentMatrix: React.FC<EnvironmentMatrixProps> = ({
                                         <Button
                                             type='button'
                                             variant='ghost'
-                                            size='sm'
+                                            size='default'
                                             className='gap-1.5 rounded-sm'
                                             onClick={() => {
                                                 setOpenEnvKey(null);
@@ -395,7 +424,7 @@ export const EnvironmentMatrix: React.FC<EnvironmentMatrixProps> = ({
                                             <Button
                                                 type='button'
                                                 variant='default'
-                                                size='sm'
+                                                size='default'
                                                 className='gap-1.5 rounded-sm'
                                                 onClick={() => {
                                                     setOpenEnvKey(null);

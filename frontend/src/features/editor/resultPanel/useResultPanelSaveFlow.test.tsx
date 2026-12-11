@@ -49,17 +49,10 @@ describe('useResultPanelSaveFlow relationship notice', () => {
         mocks.executePinnedUpdateSync.mockReset().mockResolvedValue(ok(1));
     });
 
-    it('works out the notice first and hands it to the one write confirmation', async () => {
-        const order: string[] = [];
+    it('opens the one write confirmation without waiting for the notice', async () => {
         const deps = makeDeps({
-            resolveDeleteNotice: vi.fn(async () => {
-                order.push('notice');
-                return notice;
-            }),
-            guardSql: vi.fn(async () => {
-                order.push('guard');
-                return { allowed: true };
-            }),
+            // Never settles: the guard must still be asked straight away.
+            resolveDeleteNotice: vi.fn(() => new Promise<WriteGuardNotice | null>(() => {})),
         });
         const { result } = renderHook(() => useResultPanelSaveFlow(deps));
 
@@ -67,27 +60,22 @@ describe('useResultPanelSaveFlow relationship notice', () => {
             await result.current.handleSaveRequest();
         });
 
-        expect(order).toEqual(['notice', 'guard']);
         expect(deps.guardSql).toHaveBeenCalledWith('DELETE FROM users WHERE id = 1;', 'Execute', {
-            notice,
+            notice: expect.any(Promise),
         });
         expect(mocks.executeUpdateSync).toHaveBeenCalledTimes(1);
     });
 
-    it('guards as it always did when nothing references the deleted rows', async () => {
-        const deps = makeDeps();
+    it('hands the resolved notice to the guard', async () => {
+        const deps = makeDeps({ resolveDeleteNotice: vi.fn().mockResolvedValue(notice) });
         const { result } = renderHook(() => useResultPanelSaveFlow(deps));
 
         await act(async () => {
             await result.current.handleSaveRequest();
         });
 
-        expect(deps.guardSql).toHaveBeenCalledWith(
-            'DELETE FROM users WHERE id = 1;',
-            'Execute',
-            undefined,
-        );
-        expect(mocks.executeUpdateSync).toHaveBeenCalledTimes(1);
+        const options = vi.mocked(deps.guardSql).mock.calls[0][2];
+        await expect(options?.notice).resolves.toBe(notice);
     });
 
     it('stops without executing or reloading when the user backs out of the confirmation', async () => {

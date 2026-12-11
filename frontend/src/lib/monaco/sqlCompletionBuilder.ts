@@ -327,13 +327,17 @@ export async function buildSqlCompletionItems(
                 .filter(Boolean),
         );
         for (const entry of catalog.entries) {
-            const label =
-                entry.duplicateCount > 1 ? `${entry.schemaName}.${entry.name}` : entry.name;
-            const detail = `${entry.kind === 'view' ? 'View' : 'Table'} - ${entry.schemaName}`;
             const entrySchema = normalizeIdentifier(entry.schemaName);
-            const forceQualifiedBySchema =
-                entry.duplicateCount > 1 &&
-                (!effectiveContextSchema || effectiveContextSchema !== entrySchema);
+            // An unqualified name resolves against the selected schema, so a table from any other
+            // schema must carry its schema or the inserted query hits the wrong (or no) table.
+            const forceQualifiedBySchema = effectiveContextSchema
+                ? effectiveContextSchema !== entrySchema
+                : entry.duplicateCount > 1;
+            const label =
+                forceQualifiedBySchema || entry.duplicateCount > 1
+                    ? `${entry.schemaName}.${entry.name}`
+                    : entry.name;
+            const detail = `${entry.kind === 'view' ? 'View' : 'Table'} - ${entry.schemaName}`;
             const qualifiedName = forceQualifiedBySchema
                 ? `${quoteIdentifierForDriver(entry.schemaName, env.driver, true)}.${quoteIdentifierForDriver(entry.name, env.driver, true)}`
                 : quoteIdentifierForDriver(entry.name, env.driver);
@@ -343,11 +347,13 @@ export async function buildSqlCompletionItems(
             const insertTextBase = alias ? `${qualifiedName} ${alias}` : qualifiedName;
             const insertText = options?.appendTerminator ? `${insertTextBase};` : insertTextBase;
 
-            let priority = 60;
+            // The selected schema must beat a remembered acceptance (up to +180 in the engine's
+            // ranking), so the gap to every other schema is wider than that boost.
+            let priority = 210;
             if (entrySchema === currentSchemaNorm) {
                 priority = 20;
             } else if (SYSTEM_SCHEMAS.has(entry.schemaName.toLowerCase())) {
-                priority = 150;
+                priority = 240;
             }
 
             items.push({

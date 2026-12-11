@@ -18,7 +18,7 @@ function mountSections() {
     document.body.innerHTML = items
         .map(
             item =>
-                `<div data-radix-scroll-area-viewport><section data-user-turn="${item.id}"></section></div>`,
+                `<div data-message-scroller-viewport><section data-user-turn="${item.id}"></section></div>`,
         )
         .join('');
     const scrolled: string[] = [];

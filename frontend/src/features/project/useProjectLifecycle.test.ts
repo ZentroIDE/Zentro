@@ -38,6 +38,7 @@ const connectionState = {
     activeProfile: null as { name: string; db_name: string } | null,
     connectionStatus: CONNECTION_STATUS.DISCONNECTED as string,
     setConnections: vi.fn(),
+    setConnectionStatus: vi.fn(),
 };
 
 const statusState = { setMessage: vi.fn() };
@@ -57,8 +58,10 @@ vi.mock('../../stores/environmentStore', () => ({
         selector(environmentState),
 }));
 vi.mock('../../stores/connectionStore', () => ({
-    useConnectionStore: (selector: (state: typeof connectionState) => unknown) =>
-        selector(connectionState),
+    useConnectionStore: Object.assign(
+        (selector: (state: typeof connectionState) => unknown) => selector(connectionState),
+        { getState: () => connectionState },
+    ),
 }));
 vi.mock('../../stores/statusStore', () => ({
     useStatusStore: (selector: (state: typeof statusState) => unknown) => selector(statusState),
@@ -181,6 +184,18 @@ describe('useProjectLifecycle auto-reconnect effect', () => {
         renderHook(() => useProjectLifecycle());
 
         expect(mocks.connectProjectEnvironment).toHaveBeenCalledWith('dev');
+    });
+
+    it('marks the status Connecting as soon as it starts a connect, before the backend event', () => {
+        connectionState.connectionStatus = CONNECTION_STATUS.DISCONNECTED;
+        connectionState.activeProfile = null;
+        connectionState.setConnectionStatus.mockClear();
+
+        renderHook(() => useProjectLifecycle());
+
+        expect(connectionState.setConnectionStatus).toHaveBeenCalledWith(
+            CONNECTION_STATUS.CONNECTING,
+        );
     });
 
     it('reconnects to reconcile a stale profile once an explicit switch releases the lock', () => {

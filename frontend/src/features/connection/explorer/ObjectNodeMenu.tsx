@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import React from 'react';
-import { RefreshCw, Trash2 } from 'lucide-react';
+import { Copy, RefreshCw, Trash2 } from 'lucide-react';
+import { setClipboardText } from '../../../services/clipboardService';
 import {
     ContextMenuContent,
     ContextMenuItem,
@@ -50,6 +51,11 @@ export const ObjectNodeMenu: React.FC<ObjectNodeMenuProps> = ({
         >
             <RefreshCw size={14} />
             Refresh...
+        </ContextMenuItem>
+
+        <ContextMenuItem onSelect={() => void setClipboardText(itemName)}>
+            <Copy size={14} />
+            {isTableCategory ? 'Copy table name' : 'Copy name'}
         </ContextMenuItem>
 
         <ContextMenuItem

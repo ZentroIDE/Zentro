@@ -6,6 +6,7 @@ import { useEditorStore } from '../../stores/editorStore';
 import { useLayoutStore } from '../../stores/layoutStore';
 import { useSettingsStore } from '../../stores/settingsStore';
 import { useStatusStore } from '../../stores/statusStore';
+import { useVimModeStore } from '../../stores/vimModeStore';
 import type { ShortcutWhenContext } from './whenExpression';
 
 function elementFromTarget(target: EventTarget | null): HTMLElement | null {
@@ -50,6 +51,7 @@ export function buildShortcutWhenContext(target: EventTarget | null): ShortcutWh
         queryTabActive,
         viewMode,
         readOnlyMode: viewMode,
+        vimMode: useVimModeStore.getState().enabled,
         connectionActive: connection.isConnected,
         transactionActive: txActive,
         sidebarVisible: layout.showSidebar,

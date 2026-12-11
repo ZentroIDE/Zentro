@@ -51,7 +51,7 @@ export const TipOfTheDayDialog: React.FC<TipOfTheDayDialogProps> = ({ open, onCl
                         />
                         Show tips on startup
                     </label>
-                    <Button variant='default' size='sm' onClick={onClose}>
+                    <Button variant='default' size='default' onClick={onClose}>
                         Close
                     </Button>
                 </DialogFooter>

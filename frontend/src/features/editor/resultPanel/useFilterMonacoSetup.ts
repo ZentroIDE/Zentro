@@ -243,6 +243,9 @@ export function useFilterMonacoSetup({
             editor.addCommand(
                 monaco.KeyCode.Escape,
                 () => {
+                    // Empty the editor itself, then reload without the filter.
+                    emitChange('');
+                    applyExternalValue('');
                     onClearRef.current();
                 },
                 '!suggestWidgetVisible',
@@ -271,7 +274,7 @@ export function useFilterMonacoSetup({
                 runNow(currentValue, orderValueRef.current);
             });
         },
-        [emitChange, normalizeFilterInput, registerCompletion, runNow],
+        [applyExternalValue, emitChange, normalizeFilterInput, registerCompletion, runNow],
     );
 
     return {

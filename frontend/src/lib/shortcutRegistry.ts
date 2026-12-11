@@ -80,6 +80,18 @@ export type BuiltInCommandId =
     | 'editor.goToTab7'
     | 'editor.goToTab8'
     | 'editor.goToTab9'
+    | 'editor.moveTabLeft'
+    | 'editor.moveTabRight'
+    | 'editor.renameActiveTab'
+    | 'tabs.focusPrev'
+    | 'tabs.focusNext'
+    | 'tabs.first'
+    | 'tabs.last'
+    | 'tabs.moveFirst'
+    | 'tabs.moveLast'
+    | 'tabs.moveToPrevGroup'
+    | 'tabs.moveToNextGroup'
+    | 'tabs.showCheatsheet'
     | 'connection.openEnvironmentSwitcher'
     | 'connection.openProjectSwitcher'
     | 'connection.openProjectHub'
@@ -109,6 +121,11 @@ export interface CommandRegistryEntry {
     defaultWhen?: string;
     action: () => void | Promise<void>;
     isEnabled?: () => boolean;
+    // Additional default bindings for the same command (e.g. "h" and
+    // "ArrowLeft" both moving tab focus left). Each gets its own system rule
+    // in shortcutRules.ts (`system:<commandId>#<index>`); a user override on
+    // the command replaces all of them at once, same as the primary binding.
+    extraDefaultBindings?: { binding: string; when?: string }[];
 }
 
 export type ShortcutRegistryEntry = CommandRegistryEntry;
@@ -177,14 +194,97 @@ export function switchTabRelative(direction: 1 | -1) {
     const baseIndex = currentIndex === -1 ? 0 : currentIndex;
     const nextIndex = (baseIndex + direction + group.tabs.length) % group.tabs.length;
     const nextTab = group.tabs[nextIndex];
-    if (nextTab) state.setActiveTabId(nextTab.id, group.id);
+    if (nextTab) {
+        state.setActiveTabId(nextTab.id, group.id);
+        focusTabElementIfTabStripFocused(nextTab.id);
+    }
 }
 
 function goToTabIndex(index: number) {
     const state = useEditorStore.getState();
     const group = state.groups.find(g => g.id === state.activeGroupId);
     const tab = group?.tabs[index];
-    if (group && tab) state.setActiveTabId(tab.id, group.id);
+    if (group && tab) {
+        state.setActiveTabId(tab.id, group.id);
+        focusTabElementIfTabStripFocused(tab.id);
+    }
+}
+
+// ── TABS mode (Vim-style keyboard tab management, see TabBar.tsx) ───────
+//
+// Every helper below is safe to reuse from both a globally-bound chord (e.g.
+// Ctrl+Shift+PageUp, usable from anywhere) and a tabStripFocus-scoped extra
+// binding (e.g. "H", usable only once the tab strip itself has DOM focus —
+// see editor.focusTabStrip / Alt+Shift+T). They only ever move DOM focus
+// when focus was already somewhere inside the tab strip when the command
+// fired, so the global bindings can never steal focus away from the editor.
+
+function focusTabElementIfTabStripFocused(tabId: string): void {
+    if (!document.activeElement?.closest('[data-zone="tabStrip"]')) return;
+    // rAF: a cross-group move (tabs.moveToPrevGroup/NextGroup, or the
+    // split-on-no-group-right fallback) mounts a brand-new TabBar instance,
+    // so the target element doesn't exist in the DOM until after React
+    // flushes the state update this command just made.
+    requestAnimationFrame(() => {
+        document
+            .querySelector<HTMLElement>(`[data-tab-id="${window.CSS.escape(tabId)}"]`)
+            ?.focus({ preventScroll: true });
+    });
+}
+
+function focusTabAtIndex(position: 'first' | 'last') {
+    const state = useEditorStore.getState();
+    const group = state.groups.find(g => g.id === state.activeGroupId);
+    if (!group || group.tabs.length === 0) return;
+    const tab = position === 'first' ? group.tabs[0] : group.tabs[group.tabs.length - 1];
+    state.setActiveTabId(tab.id, group.id);
+    focusTabElementIfTabStripFocused(tab.id);
+}
+
+function moveActiveTabBy(delta: number) {
+    const state = useEditorStore.getState();
+    const group = state.groups.find(g => g.id === state.activeGroupId);
+    if (!group?.activeTabId) return;
+    const currentIndex = group.tabs.findIndex(tab => tab.id === group.activeTabId);
+    if (currentIndex === -1) return;
+    const nextIndex = currentIndex + delta;
+    // No wrap-around for a reorder (unlike focus cycling): nudging the first
+    // tab further left is a no-op, same as VS Code.
+    if (nextIndex < 0 || nextIndex >= group.tabs.length) return;
+    state.moveTab(group.activeTabId, group.id, group.id, nextIndex);
+    focusTabElementIfTabStripFocused(group.activeTabId);
+}
+
+function moveActiveTabTo(position: 'first' | 'last') {
+    const state = useEditorStore.getState();
+    const group = state.groups.find(g => g.id === state.activeGroupId);
+    if (!group?.activeTabId) return;
+    const targetIndex = position === 'first' ? 0 : group.tabs.length - 1;
+    state.moveTab(group.activeTabId, group.id, group.id, targetIndex);
+    focusTabElementIfTabStripFocused(group.activeTabId);
+}
+
+function moveActiveTabToAdjacentGroup(direction: -1 | 1) {
+    const state = useEditorStore.getState();
+    const groups = state.groups;
+    const sourceIndex = groups.findIndex(g => g.id === state.activeGroupId);
+    if (sourceIndex === -1) return;
+    const sourceGroup = groups[sourceIndex];
+    const tabId = sourceGroup.activeTabId;
+    if (!tabId) return;
+
+    const targetGroup = groups[sourceIndex + direction];
+    if (!targetGroup) {
+        // No group to the right: split one off, same as the tab context
+        // menu's "Split Right". No group to the left has no equivalent
+        // (splitGroup only ever inserts to the right) and is a no-op.
+        if (direction === 1) state.splitGroup(sourceGroup.id, tabId);
+        focusTabElementIfTabStripFocused(tabId);
+        return;
+    }
+
+    state.moveTab(tabId, sourceGroup.id, targetGroup.id, targetGroup.tabs.length);
+    focusTabElementIfTabStripFocused(tabId);
 }
 
 async function toggleViewModeShortcut() {
@@ -229,8 +329,28 @@ function getBaseCommandRegistry(): CommandRegistryEntry[] {
             label: 'Close Current Tab',
             category: 'Editor',
             defaultBinding: 'Ctrl+W',
+            // TABS mode (see editor.focusTabStrip): "x" closes the focused
+            // tab without leaving the tab strip.
+            extraDefaultBindings: [
+                { binding: 'x', when: 'vimMode && tabStripFocus && !inputFocus' },
+            ],
             action: () => {
+                const wasInTabStrip = Boolean(
+                    document.activeElement?.closest('[data-zone="tabStrip"]'),
+                );
                 emitCommand(DOM_EVENT.CLOSE_ACTIVE_TAB);
+                if (!wasInTabStrip) return;
+                requestAnimationFrame(() => {
+                    const state = useEditorStore.getState();
+                    const group = state.groups.find(g => g.id === state.activeGroupId);
+                    const nextTabId = group?.activeTabId;
+                    if (!nextTabId) return;
+                    document
+                        .querySelector<HTMLElement>(
+                            `[data-tab-id="${window.CSS.escape(nextTabId)}"]`,
+                        )
+                        ?.focus({ preventScroll: true });
+                });
             },
         },
         {
@@ -331,6 +451,15 @@ function getBaseCommandRegistry(): CommandRegistryEntry[] {
             label: 'Focus Editor',
             category: 'Editor',
             defaultBinding: 'Ctrl+I',
+            // TABS mode (see editor.focusTabStrip): "i", Enter and Escape all
+            // leave the tab strip back into the SQL editor — Enter no longer
+            // needs to "activate" the focused tab since tabs.focusPrev/Next
+            // already activate as they move focus.
+            extraDefaultBindings: [
+                { binding: 'i', when: 'vimMode && tabStripFocus && !inputFocus' },
+                { binding: 'Enter', when: 'tabStripFocus && !inputFocus' },
+                { binding: 'Escape', when: 'tabStripFocus && !inputFocus' },
+            ],
             action: () => {
                 emitCommand(DOM_EVENT.FOCUS_ACTIVE_EDITOR);
             },
@@ -667,6 +796,128 @@ function getBaseCommandRegistry(): CommandRegistryEntry[] {
                 emitCommand(DOM_EVENT.FOCUS_ZONE, { zoneId: 'tabStrip' });
             },
         },
+        // ── TABS mode ─────────────────────────────────────────────────
+        // Once the tab strip has focus (editor.focusTabStrip / click), these
+        // give the strip a small Vim-style keymap: h/l move focus, Shift+h/l
+        // (also editor.moveTabLeft/Right, which double as global chords)
+        // reorder, 0/$ jump to the ends, g0/g$ move to the ends, </> cross
+        // groups, 1-9 jump by index, x closes, r renames, and i/Enter/Escape
+        // leave back to the SQL editor. Every binding here is user-rebindable
+        // like any other command (see docs/ui-interaction-contract.md).
+        {
+            id: 'editor.moveTabLeft',
+            label: 'Move Tab Left',
+            category: 'Editor',
+            defaultBinding: 'Ctrl+Shift+PageUp',
+            extraDefaultBindings: [
+                { binding: 'Shift+H', when: 'vimMode && tabStripFocus && !inputFocus' },
+                { binding: 'Shift+ArrowLeft', when: 'tabStripFocus && !inputFocus' },
+            ],
+            action: () => moveActiveTabBy(-1),
+        },
+        {
+            id: 'editor.moveTabRight',
+            label: 'Move Tab Right',
+            category: 'Editor',
+            defaultBinding: 'Ctrl+Shift+PageDown',
+            extraDefaultBindings: [
+                { binding: 'Shift+L', when: 'vimMode && tabStripFocus && !inputFocus' },
+                { binding: 'Shift+ArrowRight', when: 'tabStripFocus && !inputFocus' },
+            ],
+            action: () => moveActiveTabBy(1),
+        },
+        {
+            id: 'tabs.focusPrev',
+            label: 'Tab Strip: Focus Previous Tab',
+            category: 'Editor',
+            defaultBinding: 'h',
+            defaultWhen: 'vimMode && tabStripFocus && !inputFocus',
+            extraDefaultBindings: [{ binding: 'ArrowLeft', when: 'tabStripFocus && !inputFocus' }],
+            action: () => switchTabRelative(-1),
+        },
+        {
+            id: 'tabs.focusNext',
+            label: 'Tab Strip: Focus Next Tab',
+            category: 'Editor',
+            defaultBinding: 'l',
+            defaultWhen: 'vimMode && tabStripFocus && !inputFocus',
+            extraDefaultBindings: [{ binding: 'ArrowRight', when: 'tabStripFocus && !inputFocus' }],
+            action: () => switchTabRelative(1),
+        },
+        {
+            id: 'tabs.first',
+            label: 'Tab Strip: Focus First Tab',
+            category: 'Editor',
+            defaultBinding: '0',
+            defaultWhen: 'vimMode && tabStripFocus && !inputFocus',
+            extraDefaultBindings: [{ binding: 'Home', when: 'tabStripFocus && !inputFocus' }],
+            action: () => focusTabAtIndex('first'),
+        },
+        {
+            id: 'tabs.last',
+            label: 'Tab Strip: Focus Last Tab',
+            category: 'Editor',
+            defaultBinding: 'Shift+$',
+            defaultWhen: 'vimMode && tabStripFocus && !inputFocus',
+            extraDefaultBindings: [{ binding: 'End', when: 'tabStripFocus && !inputFocus' }],
+            action: () => focusTabAtIndex('last'),
+        },
+        {
+            id: 'tabs.moveFirst',
+            label: 'Tab Strip: Move Tab to Start',
+            category: 'Editor',
+            defaultBinding: 'g 0',
+            defaultWhen: 'vimMode && tabStripFocus && !inputFocus',
+            action: () => moveActiveTabTo('first'),
+        },
+        {
+            id: 'tabs.moveLast',
+            label: 'Tab Strip: Move Tab to End',
+            category: 'Editor',
+            defaultBinding: 'g Shift+$',
+            defaultWhen: 'vimMode && tabStripFocus && !inputFocus',
+            action: () => moveActiveTabTo('last'),
+        },
+        {
+            id: 'tabs.moveToPrevGroup',
+            label: 'Tab Strip: Move Tab to Left Group',
+            category: 'Editor',
+            defaultBinding: 'Shift+<',
+            defaultWhen: 'vimMode && tabStripFocus && !inputFocus',
+            action: () => moveActiveTabToAdjacentGroup(-1),
+        },
+        {
+            id: 'tabs.moveToNextGroup',
+            label: 'Tab Strip: Move Tab to Right Group (splits if none)',
+            category: 'Editor',
+            defaultBinding: 'Shift+>',
+            defaultWhen: 'vimMode && tabStripFocus && !inputFocus',
+            action: () => moveActiveTabToAdjacentGroup(1),
+        },
+        {
+            id: 'editor.renameActiveTab',
+            label: 'Rename Active Tab',
+            category: 'Editor',
+            defaultBinding: 'r',
+            defaultWhen: 'vimMode && tabStripFocus && !inputFocus',
+            action: () => {
+                const state = useEditorStore.getState();
+                const activeGroup = state.groups.find(g => g.id === state.activeGroupId);
+                if (activeGroup?.activeTabId) {
+                    emitCommand(DOM_EVENT.RENAME_TAB, activeGroup.activeTabId);
+                }
+            },
+        },
+        {
+            id: 'tabs.showCheatsheet',
+            label: 'Tab Strip: Show Commands',
+            category: 'Editor',
+            defaultBinding: 'Shift+?',
+            defaultWhen: 'vimMode && tabStripFocus && !inputFocus',
+            action: () => {
+                emitCommand(DOM_EVENT.OPEN_CONTEXT_SEARCH, { initialQuery: '>tab ' });
+            },
+        },
         {
             id: 'editor.nextTab',
             label: 'Next Tab',
@@ -690,6 +941,9 @@ function getBaseCommandRegistry(): CommandRegistryEntry[] {
             label: 'Go to Tab 1',
             category: 'Editor',
             defaultBinding: 'Ctrl+1',
+            extraDefaultBindings: [
+                { binding: '1', when: 'vimMode && tabStripFocus && !inputFocus' },
+            ],
             action: () => goToTabIndex(0),
         },
         {
@@ -697,6 +951,9 @@ function getBaseCommandRegistry(): CommandRegistryEntry[] {
             label: 'Go to Tab 2',
             category: 'Editor',
             defaultBinding: 'Ctrl+2',
+            extraDefaultBindings: [
+                { binding: '2', when: 'vimMode && tabStripFocus && !inputFocus' },
+            ],
             action: () => goToTabIndex(1),
         },
         {
@@ -704,6 +961,9 @@ function getBaseCommandRegistry(): CommandRegistryEntry[] {
             label: 'Go to Tab 3',
             category: 'Editor',
             defaultBinding: 'Ctrl+3',
+            extraDefaultBindings: [
+                { binding: '3', when: 'vimMode && tabStripFocus && !inputFocus' },
+            ],
             action: () => goToTabIndex(2),
         },
         {
@@ -711,6 +971,9 @@ function getBaseCommandRegistry(): CommandRegistryEntry[] {
             label: 'Go to Tab 4',
             category: 'Editor',
             defaultBinding: 'Ctrl+4',
+            extraDefaultBindings: [
+                { binding: '4', when: 'vimMode && tabStripFocus && !inputFocus' },
+            ],
             action: () => goToTabIndex(3),
         },
         {
@@ -718,6 +981,9 @@ function getBaseCommandRegistry(): CommandRegistryEntry[] {
             label: 'Go to Tab 5',
             category: 'Editor',
             defaultBinding: 'Ctrl+5',
+            extraDefaultBindings: [
+                { binding: '5', when: 'vimMode && tabStripFocus && !inputFocus' },
+            ],
             action: () => goToTabIndex(4),
         },
         {
@@ -725,6 +991,9 @@ function getBaseCommandRegistry(): CommandRegistryEntry[] {
             label: 'Go to Tab 6',
             category: 'Editor',
             defaultBinding: 'Ctrl+6',
+            extraDefaultBindings: [
+                { binding: '6', when: 'vimMode && tabStripFocus && !inputFocus' },
+            ],
             action: () => goToTabIndex(5),
         },
         {
@@ -732,6 +1001,9 @@ function getBaseCommandRegistry(): CommandRegistryEntry[] {
             label: 'Go to Tab 7',
             category: 'Editor',
             defaultBinding: 'Ctrl+7',
+            extraDefaultBindings: [
+                { binding: '7', when: 'vimMode && tabStripFocus && !inputFocus' },
+            ],
             action: () => goToTabIndex(6),
         },
         {
@@ -739,6 +1011,9 @@ function getBaseCommandRegistry(): CommandRegistryEntry[] {
             label: 'Go to Tab 8',
             category: 'Editor',
             defaultBinding: 'Ctrl+8',
+            extraDefaultBindings: [
+                { binding: '8', when: 'vimMode && tabStripFocus && !inputFocus' },
+            ],
             action: () => goToTabIndex(7),
         },
         {
@@ -746,6 +1021,9 @@ function getBaseCommandRegistry(): CommandRegistryEntry[] {
             label: 'Go to Tab 9',
             category: 'Editor',
             defaultBinding: 'Ctrl+9',
+            extraDefaultBindings: [
+                { binding: '9', when: 'vimMode && tabStripFocus && !inputFocus' },
+            ],
             action: () => goToTabIndex(8),
         },
         {

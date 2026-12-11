@@ -93,7 +93,7 @@ func jsonMCPConfigured(paths []string) bool {
 // writeMCPJSONFileEntry sets mcpServers.zentro to entry, or removes it when
 // entry is nil. Other keys in the file are kept. A .bak is written first when
 // the file already exists. createMissing writes a new file when the path is
-// absent (Cursor); Claude Desktop never creates a config that was not there.
+// absent (Cursor, and Claude Desktop, whose folder exists before its first server).
 func writeMCPJSONFileEntry(path string, entry map[string]json.RawMessage, createMissing bool) error {
 	root, err := readJSONObject(path)
 	if errors.Is(err, os.ErrNotExist) {

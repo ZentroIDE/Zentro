@@ -16,6 +16,8 @@ function setupRepo(files) {
   return { repoRoot, srcRoot };
 }
 
+// A rule whose MIGRATION_DEADLINES date has passed is reported as critical, with its
+// name suffixed "::migration-deadline". Look in both lists and match the name prefix.
 function run() {
   {
     const { repoRoot, srcRoot } = setupRepo({
@@ -26,7 +28,7 @@ function run() {
       `,
     });
     const result = analyzeFeGuardrails({ repoRoot, sourceRoot: srcRoot });
-    assert.ok(result.migration.some((v) => v.rule === 'no-inline-px-spacing-or-typography'));
+    assert.ok([...result.migration, ...result.critical].some((v) => v.rule.startsWith('no-inline-px-spacing-or-typography')));
   }
 
   {
@@ -39,7 +41,7 @@ function run() {
     });
     const result = analyzeFeGuardrails({ repoRoot, sourceRoot: srcRoot });
     assert.equal(
-      result.critical.some((v) => v.rule === 'no-native-controls-outside-allowlist'),
+      [...result.migration, ...result.critical].some((v) => v.rule.startsWith('no-native-controls-outside-allowlist')),
       false,
     );
   }
@@ -58,10 +60,10 @@ function run() {
       `,
     });
     const result = analyzeFeGuardrails({ repoRoot, sourceRoot: srcRoot });
-    assert.ok(result.migration.some((v) => v.rule === 'interactive-requires-focus-visible'));
-    assert.ok(result.migration.some((v) => v.rule === 'compact-spacing-scale-only'));
+    assert.ok([...result.migration, ...result.critical].some((v) => v.rule.startsWith('interactive-requires-focus-visible')));
+    assert.ok([...result.migration, ...result.critical].some((v) => v.rule.startsWith('compact-spacing-scale-only')));
     assert.ok(
-      result.migration.some((v) => v.rule === 'no-feature-local-interactive-state-styling'),
+      [...result.migration, ...result.critical].some((v) => v.rule.startsWith('no-feature-local-interactive-state-styling')),
     );
   }
 
@@ -74,7 +76,7 @@ function run() {
       `,
     });
     const result = analyzeFeGuardrails({ repoRoot, sourceRoot: srcRoot });
-    assert.ok(result.critical.some((v) => v.rule === 'interactive-requires-focus-visible::migration-deadline'));
+    assert.ok([...result.migration, ...result.critical].some((v) => v.rule.startsWith('interactive-requires-focus-visible::migration-deadline')));
   }
 
   {
@@ -87,8 +89,8 @@ function run() {
     });
     const result = analyzeFeGuardrails({ repoRoot, sourceRoot: srcRoot });
     assert.ok(
-      result.critical.some(
-        (v) => v.rule === 'no-feature-local-interactive-state-styling::migration-deadline',
+      [...result.migration, ...result.critical].some(
+        (v) => v.rule.startsWith('no-feature-local-interactive-state-styling::migration-deadline'),
       ),
     );
   }
@@ -109,11 +111,11 @@ function run() {
     });
     const result = analyzeFeGuardrails({ repoRoot, sourceRoot: srcRoot });
     assert.equal(
-      result.critical.some((v) => v.rule.includes('no-feature-local-interactive-state-styling')),
+      [...result.migration, ...result.critical].some((v) => v.rule.includes('no-feature-local-interactive-state-styling')),
       false,
     );
     assert.equal(
-      result.migration.some((v) => v.rule === 'no-feature-local-interactive-state-styling'),
+      [...result.migration, ...result.critical].some((v) => v.rule.startsWith('no-feature-local-interactive-state-styling')),
       false,
     );
   }
@@ -127,7 +129,43 @@ function run() {
       `,
     });
     const result = analyzeFeGuardrails({ repoRoot, sourceRoot: srcRoot });
-    assert.ok(result.critical.some((v) => v.rule === 'no-shared-primitive-forks'));
+    assert.ok([...result.migration, ...result.critical].some((v) => v.rule.startsWith('no-shared-primitive-forks')));
+  }
+
+  {
+    const { repoRoot, srcRoot } = setupRepo({
+      'components/layout/Dim.tsx': `
+        export function Dim() {
+          return <span className="text-muted-foreground/50">dim</span>;
+        }
+      `,
+      'components/layout/Fine.tsx': `
+        export function Fine() {
+          return <span className="text-foreground/80 text-muted-foreground">fine</span>;
+        }
+      `,
+    });
+    const result = analyzeFeGuardrails({ repoRoot, sourceRoot: srcRoot });
+    const hits = result.critical.filter((v) => v.rule === 'no-alpha-dimmed-text');
+    assert.equal(hits.length, 1);
+    assert.ok(hits[0].file.endsWith('Dim.tsx'));
+  }
+
+  {
+    const { repoRoot, srcRoot } = setupRepo({
+      'components/layout/Row.tsx': `
+        export function Row() {
+          return <div role="button" tabIndex={0}>row</div>;
+        }
+      `,
+      'components/layout/Selector.tsx': `
+        export const css = '[role="button"]';
+      `,
+    });
+    const result = analyzeFeGuardrails({ repoRoot, sourceRoot: srcRoot });
+    const hits = result.migration.filter((v) => v.rule === 'no-role-button-outside-ui');
+    assert.equal(hits.length, 1);
+    assert.ok(hits[0].file.endsWith('Row.tsx'));
   }
 
   console.log('Guardrail regression tests passed.');

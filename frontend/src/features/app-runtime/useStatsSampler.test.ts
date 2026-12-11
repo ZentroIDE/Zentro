@@ -19,7 +19,6 @@ function resetStore() {
         enabled: true,
         showLatency: true,
         showNetwork: true,
-        showResources: true,
         intervalMs: 2000,
     });
 }
@@ -54,8 +53,6 @@ describe('useStatsSampler', () => {
             latencyState: 'ok',
             rxBytesPerSec: 0,
             txBytesPerSec: 0,
-            cpuPercent: 0,
-            memBytes: 0,
         });
         renderHook(() => useStatsSampler());
         start.mockClear();
@@ -75,7 +72,6 @@ describe('useStatsSampler', () => {
             const s = useStatusBarStatsStore.getState();
             s.setShowLatency(false);
             s.setShowNetwork(false);
-            s.setShowResources(false);
         });
 
         expect(start).not.toHaveBeenCalled();

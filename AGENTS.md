@@ -62,13 +62,6 @@ If the task touches frontend UX, also read:
 - Repo-specific overlays for those skills live under `docs/agents/`
 - When a skill is relevant, agents should follow the wrapper/canonical chain and then apply this repo's local rules from `AGENTS.md` and `.agent/`
 
-## Jev (TypeSafe System One)
-
-When a task adds a fuzzy decision (routing, classification, scoring, replacing fragile
-parsing), use `../.claude/skills/typesafe-ai/SKILL.md`. Data and key rules are in
-`../.claude/skills/18-jev-guardrails/SKILL.md`: never send connection credentials,
-query text, or result rows, and never embed `TYPESAFE_API_KEY` in the desktop app.
-
 ## Verification Expectations
 
 Before finalizing:

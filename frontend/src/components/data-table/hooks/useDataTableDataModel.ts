@@ -23,7 +23,6 @@ interface UseDataTableDataModelArgs {
 export interface DataTableDataModel {
     displayRows: DisplayRow[];
     displayRowsByKey: Map<string, DisplayRow>;
-    rowOrder: Map<string, number>;
     dataColumns: DataColumnMeta[];
     dataColumnById: Map<string, DataColumnMeta>;
     dataColumnIds: string[];
@@ -53,10 +52,6 @@ export function useDataTableDataModel({
     );
     const displayRowsByKey = useMemo(
         () => new Map(displayRows.map(row => [row.key, row])),
-        [displayRows],
-    );
-    const rowOrder = useMemo(
-        () => new Map(displayRows.map((row, index) => [row.key, index])),
         [displayRows],
     );
 
@@ -200,7 +195,6 @@ export function useDataTableDataModel({
     return {
         displayRows,
         displayRowsByKey,
-        rowOrder,
         dataColumns,
         dataColumnById,
         dataColumnIds,

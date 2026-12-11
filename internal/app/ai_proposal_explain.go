@@ -65,7 +65,7 @@ type aiExplanationInput struct {
 	RollbackPlan    string   `json:"rollback_plan"`
 }
 
-const aiExplanationSchema = `"explanation":{"type":"object","description":"Required. Explain the change to the person who will approve it, in plain words: what it does to the data and what could go wrong afterwards.","properties":{` +
+const aiExplanationSchema = `"explanation":{"type":"object","description":"Required. Explain the change to the person who will approve it, in plain words, in the language the user is speaking: what it does to the data and what could go wrong afterwards.","properties":{` +
 	`"summary":{"type":"string","description":"What the SQL does, in one or two sentences. At most 400 characters."},` +
 	`"affected_objects":{"type":"array","items":{"type":"string"},"description":"Tables, columns, indexes, or constraints it touches. At most 20."},` +
 	`"expected_effect":{"type":"string","description":"What the data or schema looks like afterwards, and who or what notices. At most 500 characters."},` +
@@ -166,7 +166,7 @@ func (s *AIService) computeProposalChecks(ctx context.Context, env *resolvedEnv,
 	}
 
 	if risk.HasDestructive {
-		checks = append(checks, AIProposalCheck{Name: "destructive", Status: aiCheckWarn, Detail: "Drops or truncates something. The data in it is gone once this runs; only a restore point brings it back."})
+		checks = append(checks, AIProposalCheck{Name: "destructive", Status: aiCheckWarn, Detail: destructiveDetail(risk)})
 	}
 
 	checks = append(checks, rowCountCheck(analysis, risk))
@@ -178,6 +178,41 @@ func (s *AIService) computeProposalChecks(ctx context.Context, env *resolvedEnv,
 		checks = append(checks, s.migrationCheck(ctx, env, sqlText))
 	}
 	return checks
+}
+
+// destructiveDetail says what the statements overwrite or remove, by what they
+// are: an UPDATE does not drop anything, so it must not read as a DROP.
+func destructiveDetail(risk db.SQLRisk) string {
+	drops, deletes := false, false
+	for _, st := range risk.Statements {
+		switch st.Operation {
+		case db.WriteOperationDrop, db.WriteOperationTruncate:
+			drops = true
+		case db.WriteOperationDelete:
+			deletes = true
+		}
+	}
+	switch {
+	case drops:
+		return "Drops or truncates something. The data in it is gone once this runs; only a restore point brings it back."
+	case deletes:
+		return "Deletes rows. They are gone once this runs; only a restore point or a backup brings them back."
+	default:
+		return "Overwrites existing values. The old values are gone once this runs unless you note them first."
+	}
+}
+
+// proposalRiskLevel is "danger" only for what hits every row or cannot be
+// taken back; a WHERE-scoped UPDATE or DELETE is "caution".
+func proposalRiskLevel(st db.StatementRisk) string {
+	switch {
+	case st.UpdateNoWhere, st.DeleteNoWhere,
+		st.Operation == db.WriteOperationDrop, st.Operation == db.WriteOperationTruncate:
+		return "danger"
+	case st.Operation == db.WriteOperationRead, st.Operation == db.WriteOperationUnknown:
+		return "safe"
+	}
+	return "caution"
 }
 
 func hasOperation(risk db.SQLRisk, op db.WriteOperation) bool {

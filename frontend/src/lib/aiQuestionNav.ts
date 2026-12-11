@@ -46,7 +46,7 @@ export function currentQuestionIndex(items: QuestionItem[]): number {
     let current = 0;
     items.forEach((item, index) => {
         const el = document.querySelector<HTMLElement>(`[data-user-turn="${CSS.escape(item.id)}"]`);
-        const viewport = el?.closest<HTMLElement>('[data-radix-scroll-area-viewport]');
+        const viewport = el?.closest<HTMLElement>('[data-message-scroller-viewport]');
         if (!el || !viewport) return;
         if (el.getBoundingClientRect().top - viewport.getBoundingClientRect().top <= 8) {
             current = index;

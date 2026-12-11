@@ -79,7 +79,7 @@ export function DmlResultPanel({ result, tabId, transactionSummary }: DmlResultP
     const transactionClass = React.useMemo(() => {
         if (isAutoWrapped) return 'text-success font-semibold';
         if (isManualTransaction) return 'text-primary font-semibold';
-        return 'text-muted-foreground/60';
+        return 'text-text-muted';
     }, [isAutoWrapped, isManualTransaction]);
 
     // Format the value for Affected Rows with action and verb (e.g. "1 row deleted", "23 rows updated")

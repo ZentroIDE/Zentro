@@ -161,7 +161,8 @@ func (s *AIService) ApproveChange(ctx context.Context, req AIChangeApproveReques
 	}
 	s.auditProposal(prop, "approve_change", outcome)
 	if execErr != nil {
-		return prop, failTool(aiCodeInternal, failReason, "")
+		// The reviewer ran it, so the database's own reason is shown to them; it is not stored or sent to an agent.
+		return prop, failTool(aiCodeInternal, failReason+": "+firstRunes(execErr.Error(), 300), "")
 	}
 	return prop, nil
 }
@@ -288,4 +289,11 @@ func (s *AIService) auditProposal(prop AIChangeProposal, action, outcome string)
 		ProjectID:      prop.ProjectID,
 		Profile:        prop.ConnectionID,
 	})
+}
+
+func firstRunes(text string, limit int) string {
+	if r := []rune(text); len(r) > limit {
+		return string(r[:limit]) + "..."
+	}
+	return text
 }

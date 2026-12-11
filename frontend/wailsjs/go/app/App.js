@@ -38,6 +38,10 @@ export function CancelAIChat(arg1) {
   return window['go']['app']['App']['CancelAIChat'](arg1);
 }
 
+export function CancelCountRows(arg1) {
+  return window['go']['app']['App']['CancelCountRows'](arg1);
+}
+
 export function CancelJob(arg1) {
   return window['go']['app']['App']['CancelJob'](arg1);
 }
@@ -104,6 +108,10 @@ export function ConsumeLastUpdateResult() {
 
 export function CopyActiveQuery(arg1, arg2) {
   return window['go']['app']['App']['CopyActiveQuery'](arg1, arg2);
+}
+
+export function CountQueryRows(arg1, arg2, arg3) {
+  return window['go']['app']['App']['CountQueryRows'](arg1, arg2, arg3);
 }
 
 export function CountReferencingRows(arg1, arg2, arg3) {
@@ -304,6 +312,10 @@ export function FetchPinnedRowRange(arg1, arg2, arg3, arg4, arg5) {
 
 export function FetchRowRange(arg1, arg2, arg3) {
   return window['go']['app']['App']['FetchRowRange'](arg1, arg2, arg3);
+}
+
+export function FetchSchemaColumns(arg1, arg2, arg3) {
+  return window['go']['app']['App']['FetchSchemaColumns'](arg1, arg2, arg3);
 }
 
 export function FetchSchemaSnapshot(arg1, arg2, arg3) {
@@ -884,6 +896,10 @@ export function Shutdown() {
 
 export function SnapshotStoredProcedures(arg1) {
   return window['go']['app']['App']['SnapshotStoredProcedures'](arg1);
+}
+
+export function SnoozeFeedbackPrompt() {
+  return window['go']['app']['App']['SnoozeFeedbackPrompt']();
 }
 
 export function StartAIMCPServer() {

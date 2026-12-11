@@ -73,18 +73,36 @@ describe('ResultTable', () => {
 
     const EditableHarness: React.FC<{
         tabId: string;
+        tableName?: string;
+        primaryKeys?: string[];
         columns?: string[];
         rows?: string[][];
         blurredColumnIndexes?: Set<number>;
-    }> = ({ tabId, columns = ['id', 'name'], rows = [['1', 'Alice']], blurredColumnIndexes }) => {
+        columnVisibility?: Record<string, boolean>;
+        quickFilter?: string;
+        onSelectedCells?: (cells: Set<string>) => void;
+    }> = ({
+        tabId,
+        tableName,
+        primaryKeys,
+        columns = ['id', 'name'],
+        rows = [['1', 'Alice']],
+        blurredColumnIndexes,
+        columnVisibility,
+        quickFilter,
+        onSelectedCells,
+    }) => {
         const [editedCells, setEditedCells] = React.useState<Map<string, string>>(new Map());
         const [selectedCells, setSelectedCells] = React.useState<Set<string>>(new Set());
+        React.useEffect(() => onSelectedCells?.(selectedCells), [onSelectedCells, selectedCells]);
         const [selectedRowKeys, setSelectedRowKeys] = React.useState<Set<string>>(new Set());
         const [draftRows, setDraftRows] = React.useState<any[]>([]);
 
         return (
             <ResultTable
                 tabId={tabId}
+                tableName={tableName}
+                primaryKeys={primaryKeys}
                 columns={columns}
                 rows={rows}
                 isDone={true}
@@ -107,6 +125,8 @@ describe('ResultTable', () => {
                 onRemoveDraftRows={vi.fn()}
                 onViewStatsChange={vi.fn()}
                 blurredColumnIndexes={blurredColumnIndexes}
+                columnVisibility={columnVisibility}
+                quickFilter={quickFilter}
             />
         );
     };
@@ -505,6 +525,34 @@ describe('ResultTable', () => {
         elementFromPointSpy.mockRestore();
     });
 
+    it('uses table metadata supplied by the result panel when the query store omits it', async () => {
+        mockResults['tab-sqlite-metadata'] = { hasMore: false, primaryKeys: [] };
+
+        render(
+            <EditableHarness tabId='tab-sqlite-metadata' tableName='teams' primaryKeys={['id']} />,
+        );
+
+        fireEvent.doubleClick(screen.getByText('Alice'));
+        expect(await screen.findByRole('textbox')).toHaveValue('Alice');
+
+        delete mockResults['tab-sqlite-metadata'];
+    });
+
+    it('keeps a table without a primary key read-only despite stale store metadata', () => {
+        mockResults['tab-sqlite-no-key'] = {
+            hasMore: false,
+            tableName: 'teams',
+            primaryKeys: ['id'],
+        };
+
+        render(<EditableHarness tabId='tab-sqlite-no-key' tableName='teams' primaryKeys={[]} />);
+
+        fireEvent.doubleClick(screen.getByText('Alice'));
+        expect(screen.queryByRole('textbox')).toBeNull();
+
+        delete mockResults['tab-sqlite-no-key'];
+    });
+
     it('opens a floating textarea editor on double click for editable cells', async () => {
         mockResults['tab-edit-open'] = {
             hasMore: false,
@@ -585,6 +633,31 @@ describe('ResultTable', () => {
         });
 
         delete mockResults['tab-edit-enter'];
+    });
+
+    it('returns focus to the grid after Enter commits an edit, so keyboard shortcuts keep working', async () => {
+        mockResults['tab-edit-focus'] = {
+            hasMore: false,
+            tableName: 'users',
+            primaryKeys: ['id'],
+        };
+
+        const { container } = render(<EditableHarness tabId='tab-edit-focus' />);
+
+        fireEvent.doubleClick(screen.getByText('Alice'));
+        const textarea = await screen.findByRole('textbox');
+        textarea.focus();
+        fireEvent.change(textarea, { target: { value: 'Alice 2' } });
+        fireEvent.keyDown(textarea, { key: 'Enter' });
+
+        await waitFor(() => {
+            expect(screen.queryByRole('textbox')).toBeNull();
+            expect(document.activeElement).toBe(
+                container.querySelector('[data-zone="resultGrid"]'),
+            );
+        });
+
+        delete mockResults['tab-edit-focus'];
     });
 
     it('reverts all selected dirty rows when double-clicking a dirty cell in the selection', async () => {
@@ -928,5 +1001,98 @@ describe('ResultTable', () => {
         expect(loadingRow.closest('td')).toHaveClass('rt-placeholder-cell');
 
         delete mockResults['tab-fetching'];
+    });
+
+    describe('cell range selection', () => {
+        // Handlers and selection classes live on the div inside each td; td 0 is the sticky index cell.
+        const bodyCell = (container: HTMLElement, row: number, col: number) =>
+            container
+                .querySelectorAll('tbody tr[data-rt-row]')
+                [row].querySelectorAll('td')
+                [col + 1].querySelector('.rt-cell-content') as HTMLElement;
+        const selectedTexts = (container: HTMLElement) =>
+            Array.from(container.querySelectorAll('tbody .rt-cell-selected-range')).map(
+                cell => cell.textContent,
+            );
+        const sourceRows = [
+            ['3', 'Carol'],
+            ['1', 'Alice'],
+            ['2', 'Bob'],
+        ];
+
+        it('drag skips rows hidden by the quick filter', () => {
+            let selected = new Set<string>();
+            const { container } = render(
+                <EditableHarness
+                    tabId='tab-range-filtered'
+                    quickFilter='ali'
+                    rows={[
+                        ['1', 'Alice'],
+                        ['2', 'Zed'],
+                        ['3', 'Alicia'],
+                    ]}
+                    onSelectedCells={cells => {
+                        selected = cells;
+                    }}
+                />,
+            );
+
+            fireEvent.mouseDown(bodyCell(container, 0, 1), { button: 0 });
+            fireEvent.mouseEnter(bodyCell(container, 1, 1), { buttons: 1 });
+            fireEvent.mouseUp(window);
+
+            expect(selectedTexts(container)).toEqual(['Alice', 'Alicia']);
+            // "Zed" (source row 1) is filtered out, so it must not end up selected either.
+            expect(Array.from(selected).some(key => key.startsWith('p:1|'))).toBe(false);
+        });
+
+        it('keeps hidden columns out of a drag range', () => {
+            let selected = new Set<string>();
+            const { container } = render(
+                <EditableHarness
+                    tabId='tab-range-hidden'
+                    columns={['a', 'b', 'c']}
+                    rows={[
+                        ['a0', 'b0', 'c0'],
+                        ['a1', 'b1', 'c1'],
+                    ]}
+                    columnVisibility={{ '1_b': false }}
+                    onSelectedCells={cells => {
+                        selected = cells;
+                    }}
+                />,
+            );
+
+            fireEvent.mouseDown(bodyCell(container, 0, 0), { button: 0 });
+            fireEvent.mouseEnter(bodyCell(container, 1, 1), { buttons: 1 }); // visible col 1 = "c"
+            fireEvent.mouseUp(window);
+
+            expect(selectedTexts(container)).toEqual(['a0', 'c0', 'a1', 'c1']);
+            expect(Array.from(selected).some(key => key.endsWith('|1'))).toBe(false);
+        });
+
+        it('shift+click selects the rectangle to the anchor, across columns', () => {
+            const { container } = render(
+                <EditableHarness tabId='tab-range-shift' rows={sourceRows} />,
+            );
+
+            fireEvent.mouseDown(bodyCell(container, 0, 0), { button: 0 });
+            fireEvent.mouseUp(window);
+            fireEvent.mouseDown(bodyCell(container, 1, 1), { button: 0, shiftKey: true });
+
+            expect(selectedTexts(container)).toEqual(['3', 'Carol', '1', 'Alice']);
+        });
+
+        it('shift+click in the same column still extends down that column', () => {
+            const { container } = render(
+                <EditableHarness tabId='tab-range-shift-col' rows={sourceRows} />,
+            );
+
+            fireEvent.mouseDown(bodyCell(container, 0, 1), { button: 0 });
+            fireEvent.mouseUp(window);
+            fireEvent.mouseDown(bodyCell(container, 2, 1), { button: 0, shiftKey: true });
+
+            expect(selectedTexts(container)).toEqual(['Carol', 'Alice', 'Bob']);
+        });
     });
 });

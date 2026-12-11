@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"regexp"
 	"strings"
-	"time"
 
 	"zentro/internal/driver"
 	"zentro/internal/models"
@@ -30,10 +29,6 @@ func (d *SQLiteDriver) Open(p *models.ConnectionProfile) (*sql.DB, error) {
 	if err != nil {
 		return nil, err
 	}
-	db.SetMaxOpenConns(2)
-	db.SetMaxIdleConns(1)
-	db.SetConnMaxLifetime(5 * time.Minute)
-	db.SetConnMaxIdleTime(2 * time.Minute)
 	return db, nil
 }
 
@@ -150,6 +145,32 @@ func (d *SQLiteDriver) InjectPageClause(query string, limit, offset int) string 
 		return trimmed + fmt.Sprintf(" LIMIT %d OFFSET %d", limit, offset)
 	}
 	return trimmed + fmt.Sprintf(" LIMIT %d", limit)
+}
+
+// FetchSchemaColumns lists all columns of all tables/views in the file; schema
+// is ignored (a SQLite file has a single "main" schema).
+func (d *SQLiteDriver) FetchSchemaColumns(ctx context.Context, db *sql.DB, schema string) ([]*models.ColumnRef, error) {
+	query := `
+		SELECT m.name, p.name, p.type, p.pk > 0
+		FROM sqlite_master m, pragma_table_info(m.name) p
+		WHERE m.type IN ('table', 'view') AND m.name NOT LIKE 'sqlite_%'
+		ORDER BY m.name, p.cid
+	`
+	rows, err := db.QueryContext(ctx, query)
+	if err != nil {
+		return nil, fmt.Errorf("sqlite: fetch schema columns: %w", err)
+	}
+	defer rows.Close()
+
+	var cols []*models.ColumnRef
+	for rows.Next() {
+		ref := &models.ColumnRef{Schema: schema}
+		if err := rows.Scan(&ref.Table, &ref.Column, &ref.DataType, &ref.IsPrimaryKey); err != nil {
+			return nil, err
+		}
+		cols = append(cols, ref)
+	}
+	return cols, rows.Err()
 }
 
 func (d *SQLiteDriver) FetchTableColumns(ctx context.Context, db *sql.DB, schema, table string) ([]*models.ColumnDef, error) {

@@ -132,13 +132,13 @@ export const WriteConfirmContent: React.FC<WriteConfirmContentProps> = ({
                                         <div className='flex items-center justify-between gap-3'>
                                             <p className='text-label'>{decision!.message}</p>
                                             {preflight?.riskLevel ? (
-                                                <span className='shrink-0 rounded-md bg-background/50 px-2 py-1 text-[11px] font-medium uppercase tracking-wide'>
+                                                <span className='shrink-0 rounded-md bg-background/50 px-2 py-1 text-label font-medium uppercase tracking-wide'>
                                                     {preflight.riskLevel}
                                                 </span>
                                             ) : null}
                                         </div>
                                         {decision!.description ? (
-                                            <p className='text-label mt-1 opacity-70'>
+                                            <p className='text-label mt-1'>
                                                 {decision!.description}
                                             </p>
                                         ) : null}

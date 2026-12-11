@@ -16,9 +16,13 @@ import type { LatencyState, StatsSample } from '../platform/app-api/contracts/st
 export const EVENT = {
     CONNECTION_CHANGED: 'connection:changed',
     CONNECTION_UPDATED: 'connection:updated',
+    CONNECTION_HANDSHAKE: 'connection:handshake',
     SCHEMA_DATABASES: 'schema:databases',
     SCHEMA_LOADED: 'schema:loaded',
     SCHEMA_ERROR: 'schema:error',
+    SCHEMA_SKELETON: 'schema:skeleton',
+    SCHEMA_CATEGORY: 'schema:category',
+    SCHEMA_CATEGORY_ERROR: 'schema:category-error',
     QUERY_STARTED: 'query:started',
     QUERY_CHUNK: 'query:chunk',
     QUERY_DONE: 'query:done',
@@ -47,6 +51,13 @@ export interface ConnectionChangedPayload {
     status: ConnectionStatus;
     databases?: string[];
     profile?: ConnectionProfile;
+}
+
+/** A new server session (dial, TLS, login) for one connection started or ended. */
+export interface ConnectionHandshakePayload {
+    profileName: string;
+    dbName: string;
+    active: boolean;
 }
 
 export interface ConnectionUpdatedPayload {
@@ -81,6 +92,36 @@ export interface SchemaLoadedPayload {
 export interface SchemaErrorPayload {
     profileName: string;
     dbName: string;
+    error: string;
+    /** The load was stopped on purpose (connection changed), not a failure. */
+    cancelled?: boolean;
+}
+
+/** Opens a schema load; `epoch` lets the store drop events of a superseded load. */
+export interface SchemaSkeletonPayload {
+    profileName: string;
+    dbName: string;
+    epoch: number;
+    schemas: string[];
+    supportedCategories: string[];
+}
+
+/** One catalog group's objects: every schema, with only `categories` filled in. */
+export interface SchemaCategoryPayload {
+    profileName: string;
+    dbName: string;
+    epoch: number;
+    group: string;
+    categories: string[];
+    schemas: SchemaNode[];
+}
+
+export interface SchemaCategoryErrorPayload {
+    profileName: string;
+    dbName: string;
+    epoch: number;
+    group: string;
+    categories: string[];
     error: string;
 }
 
@@ -169,8 +210,6 @@ interface StatsSampleWire {
     latency_state: LatencyState;
     rx_bytes_per_sec: number;
     tx_bytes_per_sec: number;
-    cpu_percent: number;
-    mem_bytes: number;
 }
 
 export type StatsSamplePayload = StatsSample;
@@ -210,8 +249,6 @@ function toStatsSample(wire: StatsSampleWire): StatsSample {
         latencyState: wire.latency_state,
         rxBytesPerSec: wire.rx_bytes_per_sec,
         txBytesPerSec: wire.tx_bytes_per_sec,
-        cpuPercent: wire.cpu_percent,
-        memBytes: wire.mem_bytes,
     };
 }
 
@@ -221,6 +258,10 @@ export type Unsubscribe = () => void;
 
 export function onConnectionChanged(cb: (data: ConnectionChangedPayload) => void): Unsubscribe {
     return EventsOn(EVENT.CONNECTION_CHANGED, cb);
+}
+
+export function onConnectionHandshake(cb: (data: ConnectionHandshakePayload) => void): Unsubscribe {
+    return EventsOn(EVENT.CONNECTION_HANDSHAKE, cb);
 }
 
 export function onConnectionUpdated(cb: (data: ConnectionUpdatedPayload) => void): Unsubscribe {
@@ -237,6 +278,18 @@ export function onSchemaLoaded(cb: (data: SchemaLoadedPayload) => void): Unsubsc
 
 export function onSchemaError(cb: (data: SchemaErrorPayload) => void): Unsubscribe {
     return EventsOn(EVENT.SCHEMA_ERROR, cb);
+}
+
+export function onSchemaSkeleton(cb: (data: SchemaSkeletonPayload) => void): Unsubscribe {
+    return EventsOn(EVENT.SCHEMA_SKELETON, cb);
+}
+
+export function onSchemaCategory(cb: (data: SchemaCategoryPayload) => void): Unsubscribe {
+    return EventsOn(EVENT.SCHEMA_CATEGORY, cb);
+}
+
+export function onSchemaCategoryError(cb: (data: SchemaCategoryErrorPayload) => void): Unsubscribe {
+    return EventsOn(EVENT.SCHEMA_CATEGORY_ERROR, cb);
 }
 
 export function onQueryStarted(cb: (data: QueryStartedPayload) => void): Unsubscribe {

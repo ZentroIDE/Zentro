@@ -2,6 +2,8 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { useConnectionStore } from '../../stores/connectionStore';
+import { useEnvironmentStore } from '../../stores/environmentStore';
+import { useProjectStore } from '../../stores/projectStore';
 import { useSchemaStore } from '../../stores/schemaStore';
 import { useTemplateStore } from '../../stores/templateStore';
 import { buildEditorCompletionPlan, resolveCompletionCatalog } from './sqlCompletionOrchestrator';
@@ -95,5 +97,92 @@ describe('buildEditorCompletionPlan built-in templates', () => {
 
         expect(matches).toHaveLength(1);
         expect(matches[0].item.insertText).toBe('SELECT 1');
+    });
+});
+
+describe('buildEditorCompletionPlan schema context', () => {
+    afterEach(() => {
+        useConnectionStore.setState({ activeProfile: null });
+        useSchemaStore.setState({ trees: {} });
+        useProjectStore.setState({ activeProject: null });
+        useEnvironmentStore.setState({ activeEnvironmentKey: null } as never);
+    });
+
+    // The Toolbar selects the schema of the last active environment when no environment is
+    // explicitly active; completion must rank that schema, not the default environment's.
+    it('ranks the schema selected for the last active environment first', async () => {
+        useConnectionStore.setState({
+            activeProfile: { name: 'main', db_name: 'db', driver: 'postgres' } as never,
+        });
+        useSchemaStore.setState({
+            trees: {
+                'main:db': [
+                    { Name: 'public', Tables: ['audit_logs'], Views: [] },
+                    { Name: 'app', Tables: ['audit_logs'], Views: [] },
+                ] as never,
+            },
+        });
+        useEnvironmentStore.setState({ activeEnvironmentKey: null } as never);
+        useProjectStore.setState({
+            activeProject: {
+                default_environment_key: 'dev',
+                last_active_environment_key: 'uat',
+                environments: [
+                    { key: 'dev', last_schema: 'public' },
+                    { key: 'uat', last_schema: 'app' },
+                ],
+            } as never,
+        });
+
+        const result = await buildEditorCompletionPlan({
+            sqlText: 'SELECT * FROM audi',
+            cursorOffset: 18,
+            currentWord: 'audi',
+            range: { startLineNumber: 1, endLineNumber: 1, startColumn: 15, endColumn: 19 },
+            editorFlavor: 'main',
+        });
+        const positionOf = (schema: string) =>
+            result.candidates.findIndex(c => c.item.detail === `Table - ${schema}`);
+
+        expect(positionOf('app')).toBeGreaterThanOrEqual(0);
+        expect(positionOf('app')).toBeLessThan(positionOf('public'));
+
+        // Wider than the largest remembered-acceptance boost (180), so a habit cannot outrank it.
+        const baseScoreOf = (schema: string) =>
+            result.candidates[positionOf(schema)].ranking.baseScore;
+        expect(baseScoreOf('app') - baseScoreOf('public')).toBeGreaterThanOrEqual(180);
+    });
+
+    it('qualifies a table that lives outside the selected schema', async () => {
+        useConnectionStore.setState({
+            activeProfile: { name: 'main', db_name: 'db', driver: 'postgres' } as never,
+        });
+        useSchemaStore.setState({
+            trees: {
+                'main:db': [
+                    { Name: 'public', Tables: ['only_public'], Views: [] },
+                    { Name: 'app', Tables: ['only_app'], Views: [] },
+                ] as never,
+            },
+        });
+        useProjectStore.setState({
+            activeProject: {
+                default_environment_key: 'dev',
+                environments: [{ key: 'dev', last_schema: 'app' }],
+            } as never,
+        });
+
+        const result = await buildEditorCompletionPlan({
+            sqlText: 'SELECT * FROM only',
+            cursorOffset: 18,
+            currentWord: 'only',
+            range: { startLineNumber: 1, endLineNumber: 1, startColumn: 15, endColumn: 19 },
+            editorFlavor: 'main',
+        });
+        const insertFor = (schema: string) =>
+            result.candidates.find(c => c.item.detail === `Table - ${schema}`)?.item.insertText;
+
+        expect(insertFor('app')).toMatch(/^only_app( |$)/);
+        expect(insertFor('public')).toMatch(/^"public"\.\"only_public\"/);
     });
 });

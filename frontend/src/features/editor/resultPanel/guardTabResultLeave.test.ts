@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useEditorStore } from '../../../stores/editorStore';
 import { useLayoutStore } from '../../../stores/layoutStore';
 import { useResultStore } from '../../../stores/resultStore';
-import { guardTabResultLeave } from './guardTabResultLeave';
+import { guardTabResultLeave, hasAnyDirtyResult } from './guardTabResultLeave';
 import { registerResultUnsavedGate } from './resultUnsavedGate';
 
 const tab = (id: string) => ({ id, name: id, query: '', isRunning: false, type: 'query' }) as any;
@@ -22,7 +22,24 @@ function setUpTabs() {
 }
 
 afterEach(() => {
-    useResultStore.setState({ results: {} });
+    useResultStore.setState({ results: {}, projectResults: {} } as any);
+});
+
+describe('hasAnyDirtyResult', () => {
+    it('is false with no pending edits anywhere', () => {
+        useResultStore.setState({ projectResults: { p1: {} } } as any);
+        expect(hasAnyDirtyResult()).toBe(false);
+    });
+
+    it('finds a dirty result in a project that is not the active one', () => {
+        useResultStore.setState({
+            projectResults: {
+                p1: {},
+                p2: { q1: { pendingDraftRows: [{}] } as any },
+            },
+        } as any);
+        expect(hasAnyDirtyResult()).toBe(true);
+    });
 });
 
 describe('guardTabResultLeave', () => {

@@ -1,13 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import React, { useEffect, useRef, useState } from 'react';
+import { AlertTriangle } from 'lucide-react';
 import { cn } from '../../../lib/cn';
+import { Spinner } from '../../../components/ui';
+import type { SchemaLoadProgress } from '../../../stores/schemaStore';
 import { interactiveSelectable, interactiveSelected } from '../../../components/ui/contract';
 import type { CategoryGroupNode } from '../databaseExplorerTypes';
 import { renderDatabaseExplorerExtension, renderIcon } from './nodeRenderers';
 
 interface CategoryListProps {
     categories: CategoryGroupNode[];
+    /** Progress of the load in flight; the count is replaced while a category has none yet. */
+    loadProgress?: SchemaLoadProgress;
     activeCategoryKey: string | undefined;
     onSelectCategory: (categoryKey: string) => void;
     /** Arrow Down past the last category enters the object tree. */
@@ -16,10 +21,42 @@ interface CategoryListProps {
     focusCategoryRef?: React.MutableRefObject<(() => void) | null>;
 }
 
+const CategoryCount: React.FC<{
+    category: CategoryGroupNode;
+    status: SchemaLoadProgress['status'][string] | undefined;
+}> = ({ category, status }) => {
+    if (status === 'loading') {
+        return (
+            <span
+                className='ml-auto shrink-0'
+                role='status'
+                aria-label={`Loading ${category.label}`}
+            >
+                <Spinner size={10} />
+            </span>
+        );
+    }
+    if (status === 'error') {
+        return (
+            <AlertTriangle
+                size={12}
+                className='ml-auto shrink-0 text-warning'
+                aria-label={`${category.label} failed to load`}
+            />
+        );
+    }
+    return (
+        <span className='ml-auto shrink-0 text-label text-muted-foreground tabular-nums'>
+            {category.totalCount}
+        </span>
+    );
+};
+
 // Category rows (Tables, Views, …) above the object tree. One row is in the
 // tab order; arrows move through the list and into the tree below it.
 export const CategoryList: React.FC<CategoryListProps> = ({
     categories,
+    loadProgress,
     activeCategoryKey,
     onSelectCategory,
     onExitDown,
@@ -97,9 +134,10 @@ export const CategoryList: React.FC<CategoryListProps> = ({
                             <span className='truncate leading-5'>{category.label}</span>
                         </>
                     )}
-                    <span className='ml-auto shrink-0 text-label text-muted-foreground tabular-nums'>
-                        {category.totalCount}
-                    </span>
+                    <CategoryCount
+                        category={category}
+                        status={loadProgress?.status[category.key]}
+                    />
                 </div>
             ))}
         </div>

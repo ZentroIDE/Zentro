@@ -25,8 +25,7 @@ import (
 const queryJobTitleMaxLen = 140
 
 // queryJobTitle collapses a query's whitespace and truncates it for display
-// as a Job's title. The full statement text is never sent anywhere outside
-// the app (see the Jev guardrails); this only feeds the app's own UI.
+// as a Job's title. This only feeds the app's own UI.
 func queryJobTitle(query string) string {
 	collapsed := strings.Join(strings.Fields(query), " ")
 	if collapsed == "" {
@@ -353,6 +352,11 @@ func (s *QueryService) runBatchStatement(ctx context.Context, executor sqlExecut
 	}
 	if conn, ok := statementExecutor.(*sql.Conn); ok {
 		s.captureBackendID(ctx, conn, b)
+	}
+	if s.getDriver() == constant.DriverSQLServer {
+		if schema := s.currentSchema(); schema != "" {
+			statement.Text = qualifyMSSQLTables(statement.Text, schema, lookupMSSQLObjects(ctx, statementExecutor))
+		}
 	}
 
 	var err error

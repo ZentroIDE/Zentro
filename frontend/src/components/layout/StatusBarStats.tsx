@@ -1,17 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import React from 'react';
-import {
-    formatBytes,
-    formatBytesPerSec,
-    formatLatency,
-    formatPercent,
-} from '../../lib/formatStats';
+import { formatBytesPerSec, formatLatency } from '../../lib/formatStats';
 import { useLiveStatsStore } from '../../stores/liveStatsStore';
 import { isStatsSamplingWanted, useStatusBarStatsStore } from '../../stores/statusBarStatsStore';
 import type { StatsSample } from '../../platform/app-api/contracts/stats';
 
-const itemClass = 'shrink-0 cursor-help text-label! font-normal text-background/78 tabular-nums';
+const itemClass = 'shrink-0 cursor-help text-label! font-normal tabular-nums';
 
 function latencyText(sample: StatsSample): { text: string; title: string } | null {
     switch (sample.latencyState) {
@@ -35,8 +30,8 @@ function latencyText(sample: StatsSample): { text: string; title: string } | nul
     }
 }
 
-/** Live numbers in the status bar: database latency, Zentro's own database
- *  traffic, and its CPU/memory use. Each part follows its own toggle in
+/** Live numbers in the status bar: database latency and Zentro's own database
+ *  traffic. Each part follows its own toggle in
  *  Settings > Status Bar; the whole thing renders nothing until the first
  *  sample arrives or when stats are off. */
 export const StatusBarStats: React.FC = () => {
@@ -44,7 +39,6 @@ export const StatusBarStats: React.FC = () => {
     const wanted = useStatusBarStatsStore(isStatsSamplingWanted);
     const showLatency = useStatusBarStatsStore(s => s.showLatency);
     const showNetwork = useStatusBarStatsStore(s => s.showNetwork);
-    const showResources = useStatusBarStatsStore(s => s.showResources);
 
     if (!wanted || !sample) return null;
 
@@ -64,14 +58,6 @@ export const StatusBarStats: React.FC = () => {
                 >
                     ↓ {formatBytesPerSec(sample.rxBytesPerSec)} ↑{' '}
                     {formatBytesPerSec(sample.txBytesPerSec)}
-                </span>
-            )}
-            {showResources && (
-                <span
-                    className={itemClass}
-                    title='Zentro CPU (share of the whole machine) and private memory, including the UI renderer processes (WebView2). Matches the sum of those processes in Task Manager'
-                >
-                    CPU {formatPercent(sample.cpuPercent)} · {formatBytes(sample.memBytes)}
                 </span>
             )}
         </div>

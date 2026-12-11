@@ -2,9 +2,13 @@
 
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
-import type { ResultPanelAction } from './types';
-import { ToolbarActionItem, resolveResultToolbarActionTone } from './useResultPanelToolbar';
+import { fireEvent, render, renderHook, screen } from '@testing-library/react';
+import type { ResultPanelAction, ResultPanelToolbarDeps } from './types';
+import {
+    ToolbarActionItem,
+    resolveResultToolbarActionTone,
+    useResultPanelToolbar,
+} from './useResultPanelToolbar';
 import { getExecuteActionMeta } from '../../../lib/executeActionMeta';
 
 describe('resolveResultToolbarActionTone', () => {
@@ -64,6 +68,49 @@ describe('resolveResultToolbarActionTone', () => {
             actionLabel: 'Execute on Staging',
             progressLabel: 'Executing...',
         });
+    });
+});
+
+describe('useResultPanelToolbar pushed actions', () => {
+    it('run the latest handler even when the signature skipped the re-push', () => {
+        const onActionsChange = vi.fn();
+        const firstDuplicate = vi.fn();
+        const latestDuplicate = vi.fn();
+        const deps = (handleDuplicateRows: () => void) =>
+            ({
+                tabId: 't',
+                onActionsChange,
+                canManageDraftRows: true,
+                isSavingDraftRows: false,
+                hasPendingChanges: false,
+                viewMode: false,
+                selectedPersistedRowIndices: [0],
+                selectedDraftIds: [],
+                handleAddRow: vi.fn(),
+                handleDuplicateRows,
+                requestDeleteSelectedRows: vi.fn(),
+                resetEditState: vi.fn(),
+                setSelectedCells: vi.fn(),
+                handleSaveRequest: vi.fn(),
+                handleOpenExportModal: vi.fn(),
+                cancelExport: vi.fn(),
+                setColumnVisibility: vi.fn(),
+                setShowColumnsPopover: vi.fn(),
+                setScreenshotBlurEnabled: vi.fn(),
+            }) as unknown as ResultPanelToolbarDeps;
+
+        // 1 row selected, then 4: Duplicate stays enabled, so nothing visible changes.
+        const { rerender } = renderHook(props => useResultPanelToolbar(props), {
+            initialProps: deps(firstDuplicate),
+        });
+        rerender(deps(latestDuplicate));
+
+        expect(onActionsChange).toHaveBeenCalledTimes(1);
+        const pushed = onActionsChange.mock.calls[0][0] as ResultPanelAction[];
+        pushed.find(action => action.id === 'duplicate-rows')?.onClick?.();
+
+        expect(latestDuplicate).toHaveBeenCalledTimes(1);
+        expect(firstDuplicate).not.toHaveBeenCalled();
     });
 });
 

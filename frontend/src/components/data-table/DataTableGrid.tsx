@@ -24,26 +24,12 @@ import {
 } from './types';
 import { parseCellKey } from './cells/cellUtils';
 import { EMPTY_IMAGE_COLUMN_MARKS, MarkedImageColumnsContext } from './cells/imageColumnMarks';
-import { Spinner } from '../ui';
-import {
-    getArrowNavigationTarget,
-    getSelectedColumnIndexesFromCells,
-    type ArrowNavigationKey,
-} from './selectionUtils';
+import { getSelectedColumnIndexesFromCells } from './selectionUtils';
 import { DataTableHeader } from './DataTableHeader';
+import { DataTablePlaceholderRow, DataTableScrollSpacer } from './DataTableFillerRows';
 import { DataTableRow } from './DataTableRow';
-
-const ARROW_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
-
-function isTextEntryTarget(target: EventTarget | null): boolean {
-    return (
-        target instanceof HTMLElement &&
-        (target.isContentEditable ||
-            target instanceof HTMLInputElement ||
-            target instanceof HTMLTextAreaElement ||
-            target instanceof HTMLSelectElement)
-    );
-}
+import { useDataTableKeyboardNavigation } from './hooks/useDataTableKeyboardNavigation';
+import { useScrollActiveCellIntoView } from './hooks/useScrollActiveCellIntoView';
 
 interface DataTableGridProps {
     parentRef: React.RefObject<HTMLDivElement>;
@@ -195,55 +181,29 @@ export const DataTableGrid: React.FC<DataTableGridProps> = React.memo(
         const bottomSpacerStartsTinted =
             Math.abs(toAbsoluteRowIndex(lastVirtualIndex + 1)) % 2 === 1;
 
-        const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-            if (!ARROW_KEYS.has(event.key)) return;
-            if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-            // An open cell editor (or any input) owns the arrows; they move its caret.
-            if (!isDone || !meta?.handleCellNavigate || editingCell) return;
-            if (isTextEntryTarget(event.target)) return;
+        const handleKeyDown = useDataTableKeyboardNavigation({
+            table,
+            meta,
+            dataColumnById,
+            parentRef,
+            rowHeight,
+            isDone,
+            editingCell,
+        });
+        useScrollActiveCellIntoView(parentRef, meta?.lastSelected ?? null);
 
-            const visibleDataColumns = table
-                .getVisibleLeafColumns()
-                .map(column => dataColumnById.get(column.id))
-                .filter((column): column is DataColumnMeta => column !== undefined);
-            const target = getArrowNavigationTarget({
-                key: event.key as ArrowNavigationKey,
-                rowKeys: tableRows.map(row => row.original.key),
-                columns: visibleDataColumns,
-                current: meta.lastSelected ? parseCellKey(meta.lastSelected) : null,
-            });
-            if (!target) return;
-
-            event.preventDefault();
-            meta.handleCellNavigate(target.rowKey, target.colIdx);
-        };
-
-        // Keep the active cell in view after keyboard navigation. Plain `scrollIntoView`
-        // would slide the cell under the sticky header and index column, so bound the
-        // visible area by those instead.
-        const activeCellKey = meta?.lastSelected ?? null;
+        // Closing the cell editor removes the focused textarea, which drops focus to <body>
+        // and with it every grid shortcut (Ctrl+S, arrows). Hand focus back to the grid,
+        // unless the user already moved it somewhere else.
+        const wasEditingRef = React.useRef(false);
         React.useEffect(() => {
-            const scrollEl = parentRef.current;
-            if (!scrollEl || !activeCellKey) return;
-            const cellEl = scrollEl.querySelector('.rt-cell-active')?.closest('td');
-            if (!cellEl) return;
-
-            const viewport = scrollEl.getBoundingClientRect();
-            const rect = cellEl.getBoundingClientRect();
-            const headerHeight =
-                scrollEl.querySelector('thead')?.getBoundingClientRect().height ?? 0;
-            const indexWidth =
-                scrollEl.querySelector<HTMLElement>('td.rt-index-sticky')?.offsetWidth ?? 0;
-            const minTop = viewport.top + headerHeight;
-            const maxBottom = viewport.top + scrollEl.clientHeight;
-            const minLeft = viewport.left + indexWidth;
-            const maxRight = viewport.left + scrollEl.clientWidth;
-
-            if (rect.top < minTop) scrollEl.scrollTop -= minTop - rect.top;
-            else if (rect.bottom > maxBottom) scrollEl.scrollTop += rect.bottom - maxBottom;
-            if (rect.left < minLeft) scrollEl.scrollLeft -= minLeft - rect.left;
-            else if (rect.right > maxRight) scrollEl.scrollLeft += rect.right - maxRight;
-        }, [activeCellKey, parentRef]);
+            const wasEditing = wasEditingRef.current;
+            wasEditingRef.current = editingCell !== null;
+            if (!wasEditing || editingCell !== null) return;
+            const active = document.activeElement;
+            if (!active || active === document.body)
+                parentRef.current?.focus({ preventScroll: true });
+        }, [editingCell, parentRef]);
 
         return (
             <div
@@ -299,47 +259,28 @@ export const DataTableGrid: React.FC<DataTableGridProps> = React.memo(
                                 />
                                 <tbody>
                                     {paddingTop > 0 && (
-                                        <tr aria-hidden>
-                                            <td
-                                                colSpan={columnsLength + 1}
-                                                className='rt-scroll-spacer'
-                                                style={{
-                                                    height: paddingTop,
-                                                    backgroundPositionY: topSpacerStartsTinted
-                                                        ? `-${rowHeight}px`
-                                                        : undefined,
-                                                }}
-                                            />
-                                        </tr>
+                                        <DataTableScrollSpacer
+                                            colSpan={columnsLength + 1}
+                                            height={paddingTop}
+                                            rowHeight={rowHeight}
+                                            startsTinted={topSpacerStartsTinted}
+                                        />
                                     )}
                                     {virtualItems.map(virtualRow => {
                                         const arrayIdx = virtualRow.index - leadingPlaceholderRows;
                                         const row = tableRows[arrayIdx];
 
                                         if (!row) {
-                                            const isEvictedSlot =
-                                                virtualRow.index < leadingPlaceholderRows;
                                             return (
-                                                <tr
+                                                <DataTablePlaceholderRow
                                                     key={virtualRow.index}
-                                                    style={{ height: rowHeight }}
-                                                >
-                                                    <td
-                                                        colSpan={columnsLength + 2}
-                                                        className='rt-placeholder-cell'
-                                                    >
-                                                        {isEvictedSlot ? (
-                                                            <span className='rt-loading-row'>
-                                                                Earlier rows released from memory
-                                                            </span>
-                                                        ) : isFetchingMore ? (
-                                                            <span className='rt-loading-row'>
-                                                                <Spinner size={11} tone='primary' />
-                                                                <span>Loading more rows...</span>
-                                                            </span>
-                                                        ) : null}
-                                                    </td>
-                                                </tr>
+                                                    colSpan={columnsLength + 2}
+                                                    rowHeight={rowHeight}
+                                                    isEvicted={
+                                                        virtualRow.index < leadingPlaceholderRows
+                                                    }
+                                                    isFetchingMore={isFetchingMore}
+                                                />
                                             );
                                         }
 
@@ -372,21 +313,12 @@ export const DataTableGrid: React.FC<DataTableGridProps> = React.memo(
                                         );
                                     })}
                                     {paddingBottom > 0 && (
-                                        <tr aria-hidden>
-                                            <td
-                                                colSpan={columnsLength + 1}
-                                                className='rt-scroll-spacer'
-                                                style={{
-                                                    height: paddingBottom,
-                                                    // Keep the skeleton's zebra in phase with the real
-                                                    // rows: shift a row when the first row the spacer
-                                                    // stands in for is an odd (tinted) one.
-                                                    backgroundPositionY: bottomSpacerStartsTinted
-                                                        ? `-${rowHeight}px`
-                                                        : undefined,
-                                                }}
-                                            />
-                                        </tr>
+                                        <DataTableScrollSpacer
+                                            colSpan={columnsLength + 1}
+                                            height={paddingBottom}
+                                            rowHeight={rowHeight}
+                                            startsTinted={bottomSpacerStartsTinted}
+                                        />
                                     )}
                                 </tbody>
                             </table>

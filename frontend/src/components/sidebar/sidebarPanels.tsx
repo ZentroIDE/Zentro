@@ -1,8 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import React from 'react';
-import { AlignLeft, Bookmark, GitBranch, Hash, ListChecks, MessageSquare } from 'lucide-react';
+import {
+    AlignLeft,
+    Bookmark,
+    GitBranch,
+    Hash,
+    ListChecks,
+    MessageSquare,
+    Sigma,
+} from 'lucide-react';
 import { BookmarkTab } from './BookmarkTab';
+import { CalculationTab } from './CalculationTab';
 import { SourceControlPanel } from './SourceControlPanel';
 import { RowDetailTab } from './RowDetailTab';
 import {
@@ -57,6 +66,14 @@ export function registerBuiltInSidebarPanels(): void {
         order: 20,
         render: () => <BookmarkTab />,
         defaultState: BOOKMARK_PANEL_STATE_DEFAULT,
+    });
+    registerSidebarPanel({
+        id: 'calculation',
+        side: 'secondary',
+        label: 'Calculation',
+        icon: Sigma,
+        order: 25,
+        render: () => <CalculationTab />,
     });
     registerSidebarPanel({
         id: 'assistant',

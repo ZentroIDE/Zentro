@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { DiffEditor } from '@monaco-editor/react';
+import { defineAppMonacoThemes } from '../../app/useThemeManager';
 import type { editor as MonacoEditor } from 'monaco-editor';
 import {
     AlertTriangle,
@@ -726,7 +727,7 @@ export const SchemaDiffTab: React.FC<SchemaDiffTabProps> = ({ tabId }) => {
                             <HoverCardTrigger asChild>
                                 <Button
                                     variant='ghost'
-                                    size='sm'
+                                    size='default'
                                     className='h-7 w-7 p-0 ui-interactive-surface'
                                 >
                                     <Settings2 size={14} className='text-muted-foreground' />
@@ -775,8 +776,8 @@ export const SchemaDiffTab: React.FC<SchemaDiffTabProps> = ({ tabId }) => {
                                                                 <Button
                                                                     type='button'
                                                                     variant='ghost'
-                                                                    size='sm'
-                                                                    className='h-4 w-4 rounded-full p-0 text-muted-foreground/80 hover:bg-transparent ui-interactive-surface'
+                                                                    size='default'
+                                                                    className='h-4 w-4 rounded-full p-0 text-muted-foreground hover:bg-transparent ui-interactive-surface'
                                                                     aria-label={`What are ${key}?`}
                                                                     onClick={event =>
                                                                         event.preventDefault()
@@ -809,7 +810,7 @@ export const SchemaDiffTab: React.FC<SchemaDiffTabProps> = ({ tabId }) => {
                         </HoverCard>
                         <Button
                             variant='ghost'
-                            size='sm'
+                            size='default'
                             className='h-7 w-7 p-0 text-muted-foreground ui-interactive-surface'
                             onClick={() => {
                                 if (leftSource) void refreshSnapshot('left', leftSource);
@@ -854,6 +855,7 @@ export const SchemaDiffTab: React.FC<SchemaDiffTabProps> = ({ tabId }) => {
                         modified={rightText}
                         language='sql'
                         theme={monacoTheme}
+                        beforeMount={defineAppMonacoThemes}
                         options={{
                             automaticLayout: true,
                             minimap: { enabled: false },
@@ -893,7 +895,7 @@ export const SchemaDiffTab: React.FC<SchemaDiffTabProps> = ({ tabId }) => {
                             visualize schema differences, analyze warnings, and generate standard
                             SQL migration scripts.
                         </p>
-                        <div className='flex gap-6 text-caption text-muted-foreground/80 bg-background/50 px-4 py-3 rounded border border-border/40'>
+                        <div className='flex gap-6 text-caption text-muted-foreground bg-background/50 px-4 py-3 rounded border border-border/40'>
                             <div className='flex items-center gap-1.5'>
                                 <Database size={13} className='text-primary' />
                                 <span>1. Choose Environment & DB</span>

@@ -105,7 +105,7 @@ function ToastBody({
                                 key={action.id}
                                 type='button'
                                 variant='secondary'
-                                size='sm'
+                                size='default'
                                 className='h-7 px-2.5'
                                 onClick={() => {
                                     close();
@@ -191,9 +191,12 @@ export const ToastProvider: React.FC<ToastProviderProps> = ({
     );
 
     const position = placement as NonNullable<ToasterProps['position']>;
+    // Stable value: a fresh object here re-renders every useToast consumer
+    // (each open table tab included) whenever the app root re-renders.
+    const contextValue = useMemo(() => ({ toast }), [toast]);
 
     return (
-        <ToastContext.Provider value={{ toast }}>
+        <ToastContext.Provider value={contextValue}>
             {children}
             <Toaster
                 position={position}

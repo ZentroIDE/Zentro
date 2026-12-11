@@ -61,7 +61,15 @@ describe('gitMode', () => {
         expect(screen.getByText('Checkout detached...')).toBeInTheDocument();
         expect(screen.getByText('main')).toBeInTheDocument();
         expect(screen.getByText('dev')).toBeInTheDocument();
-        expect(screen.getByText('current')).toBeInTheDocument();
+        const badge = screen.getByText('current');
+        expect(badge).toBeInTheDocument();
+        // Regression guard: `text-[--interactive-primary]` is not a valid
+        // Tailwind v4 arbitrary-value token (it needs the `text-(--x)` CSS
+        // custom-property syntax) and silently fails to apply any color —
+        // this was duplicated into both gitMode and envMode before they
+        // shared PaletteItemBadge.
+        expect(badge.className).toContain('text-(--interactive-text)');
+        expect(badge.className).not.toContain('text-[--interactive-text]');
     });
 
     it('filters branches by the query', () => {
@@ -86,5 +94,29 @@ describe('gitMode', () => {
 
         expect(screen.getByText('No git repository in this project.')).toBeInTheDocument();
         expect(screen.queryByText('Create new branch...')).not.toBeInTheDocument();
+    });
+
+    it('explains an empty-query disabled row by asking for a name', () => {
+        renderGitResults('');
+        expect(screen.getByText('Create new branch...').closest('[cmdk-item]')).toHaveAttribute(
+            'title',
+            'Type a branch name first',
+        );
+    });
+
+    it('explains a busy disabled row by the operation in progress, not the empty-query reason', () => {
+        mockGitState.busy = true;
+        renderGitResults('feature-x');
+        // Busy overrides every other cause, on every action row.
+        for (const label of [
+            'Create new branch...',
+            /Create new branch from/,
+            'Checkout detached...',
+        ]) {
+            expect(screen.getByText(label).closest('[cmdk-item]')).toHaveAttribute(
+                'title',
+                'A git operation is in progress',
+            );
+        }
     });
 });

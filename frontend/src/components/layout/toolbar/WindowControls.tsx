@@ -68,7 +68,14 @@ export const WindowControls: React.FC<WindowControlsProps> = ({
         'flex items-center justify-center h-full w-[46px] text-foreground/70 transition-colors duration-100 select-none';
 
     return (
-        <div className='absolute top-0 right-0 flex items-stretch h-7'>
+        <div
+            className='absolute top-0 right-0 flex items-stretch h-7'
+            // Keep a constant on-screen size while the app zoom scales #root.
+            style={{
+                transform: 'scale(calc(1 / var(--app-zoom, 1)))',
+                transformOrigin: 'top right',
+            }}
+        >
             <Button
                 type='button'
                 variant='ghost'

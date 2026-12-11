@@ -5,7 +5,9 @@ package ai
 import (
 	"context"
 	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -29,7 +31,18 @@ func (c claudeCodeClient) ID() string { return MCPClientClaudeCode }
 
 func (c claudeCodeClient) Presence() MCPClientPresence {
 	_, err := c.lookPath("claude")
-	return MCPClientPresence{ID: c.ID(), Found: err == nil, Configured: false, Removable: false}
+	return MCPClientPresence{ID: c.ID(), Found: err == nil, Configured: c.configured(), Removable: false}
+}
+
+// configured reads the user-scope servers Claude Code keeps in ~/.claude.json,
+// where `claude mcp add --scope user` writes. It does not check the URL, so an
+// entry left on an old port still counts; Add replaces it.
+func (c claudeCodeClient) configured() bool {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return false
+	}
+	return jsonMCPConfigured([]string{filepath.Join(home, ".claude.json")})
 }
 
 func (c claudeCodeClient) Configure(ctx context.Context, creds MCPCredentials) (MCPClientResult, error) {

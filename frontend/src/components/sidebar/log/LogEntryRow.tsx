@@ -52,7 +52,7 @@ export const LogEntryRow: React.FC<Props> = ({ entry, onPaste, onPin, onCopy, on
                                 <div className='flex flex-wrap items-center gap-1.5'>
                                     <EnvironmentBadge
                                         label={environmentLabel}
-                                        className='h-5 px-1.5 text-[11px] tracking-[0.08em]'
+                                        className='h-5 px-1.5 text-label tracking-[0.08em]'
                                         title={`Executed in ${environmentLabel}`}
                                     />
                                     <span className='min-w-0 truncate text-label text-muted-foreground'>
@@ -73,7 +73,7 @@ export const LogEntryRow: React.FC<Props> = ({ entry, onPaste, onPin, onCopy, on
 
                         {hasReason && (
                             <div className='mt-1 flex items-start gap-2 text-label text-muted-foreground'>
-                                <span className='shrink-0 text-[10px] uppercase tracking-[0.12em] text-foreground/55'>
+                                <span className='shrink-0 text-label uppercase tracking-[0.12em] text-muted-foreground'>
                                     Reason
                                 </span>
                                 <span className='line-clamp-2 text-foreground/72'>

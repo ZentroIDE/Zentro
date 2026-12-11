@@ -2,7 +2,7 @@
 
 import React from 'react';
 
-import { Command, CommandInput, CommandList, SpotlightDialog, SpotlightPanel } from '../ui';
+import { Command, CommandInput, CommandList, Kbd, SpotlightDialog, SpotlightPanel } from '../ui';
 import { SchemaDiffSourceDialog } from './contextSearch/SchemaDiffSourceDialog';
 import { resolveSearchMode } from './contextSearch/modes/registry';
 
@@ -38,6 +38,13 @@ export const ContextSearchDialog: React.FC<Props> = ({
     const [selectedValue, setSelectedValue] = React.useState('');
     const inputRef = React.useRef<HTMLInputElement>(null);
     const listRef = React.useRef<HTMLDivElement>(null);
+
+    // Picking a scope/mode row with the mouse blurs the input; put the caret back
+    // so the user can keep typing after the prefix is autocompleted.
+    const replaceQuery = React.useCallback((next: string) => {
+        setQuery(next);
+        inputRef.current?.focus();
+    }, []);
 
     // Resolved up here (not just before render) so the reset effect below can
     // depend on it while staying above the early return.
@@ -109,27 +116,45 @@ export const ContextSearchDialog: React.FC<Props> = ({
                     onValueChange={setSelectedValue}
                     className='h-full bg-card text-foreground'
                 >
-                    <div className='relative'>
-                        <CommandInput
-                            ref={inputRef}
-                            value={query}
-                            onValueChange={setQuery}
-                            placeholder={searchMode.placeholder}
-                            hideIcon
-                            className='h-8 mt-1 px-2 w-full border border-(--border-panel)'
-                        />
-                        {searchMode.InputAccessory ? (
-                            <searchMode.InputAccessory onReplaceQuery={setQuery} />
-                        ) : null}
-                    </div>
+                    <CommandInput
+                        ref={inputRef}
+                        value={query}
+                        onValueChange={setQuery}
+                        placeholder={searchMode.placeholder}
+                        hideIcon
+                        className='h-8'
+                        accessory={
+                            searchMode.InputAccessory ? (
+                                <searchMode.InputAccessory onReplaceQuery={replaceQuery} />
+                            ) : null
+                        }
+                    />
 
-                    <CommandList ref={listRef} className='max-h-107.5 py-1 [overflow-anchor:none]'>
+                    {searchMode.BelowInput ? <searchMode.BelowInput /> : null}
+
+                    <CommandList ref={listRef} className='max-h-107.5 px-2 [overflow-anchor:none]'>
                         <searchMode.Results
                             query={effectiveQuery}
                             onClose={onClose}
-                            onReplaceQuery={setQuery}
+                            onReplaceQuery={replaceQuery}
                         />
                     </CommandList>
+
+                    <div className='flex items-center gap-3 border-t border-border px-3 py-1.5 text-label text-muted-foreground'>
+                        <span className='inline-flex items-center gap-1'>
+                            <Kbd>↑</Kbd>
+                            <Kbd>↓</Kbd> navigate
+                        </span>
+                        <span className='inline-flex items-center gap-1'>
+                            <Kbd>↵</Kbd> select
+                        </span>
+                        <span className='inline-flex items-center gap-1'>
+                            <Kbd>esc</Kbd> close
+                        </span>
+                        <span className='ml-auto inline-flex items-center gap-1'>
+                            <Kbd>?</Kbd> modes
+                        </span>
+                    </div>
                 </Command>
             </SpotlightPanel>
         </SpotlightDialog>

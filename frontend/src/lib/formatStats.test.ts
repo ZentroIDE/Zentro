@@ -2,7 +2,7 @@
 
 import { describe, it, expect } from 'vitest';
 
-import { formatBytes, formatBytesPerSec, formatLatency, formatPercent } from './formatStats';
+import { formatBytes, formatBytesPerSec, formatLatency } from './formatStats';
 
 describe('formatBytes', () => {
     it('uses binary units and drops a trailing .0', () => {
@@ -40,15 +40,5 @@ describe('formatLatency', () => {
     it('shows a dash for an unusable value', () => {
         expect(formatLatency(NaN)).toBe('-');
         expect(formatLatency(-1)).toBe('-');
-    });
-});
-
-describe('formatPercent', () => {
-    it('shows <1% for a small but non-zero load and whole numbers otherwise', () => {
-        expect(formatPercent(0)).toBe('0%');
-        expect(formatPercent(0.3)).toBe('<1%');
-        expect(formatPercent(3.4)).toBe('3%');
-        expect(formatPercent(100)).toBe('100%');
-        expect(formatPercent(NaN)).toBe('0%');
     });
 });

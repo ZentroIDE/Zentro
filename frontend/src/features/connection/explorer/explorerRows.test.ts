@@ -8,6 +8,8 @@ import {
     buildExplorerRows,
     explorerObjectKey,
     explorerSchemaKey,
+    activeStickyIndex,
+    schemaRowIndexes,
     type ExplorerObjectRow,
 } from './explorerRows';
 
@@ -125,5 +127,38 @@ describe('buildExplorerRowIndex', () => {
 
         expect(index.size).toBe(0);
         expect(index.get(explorerSchemaKey(CATEGORY_KEY.TABLES, 'dbo'))).toBeUndefined();
+    });
+});
+
+describe('pinned schema header', () => {
+    // 0 dbo, 1 Customer, 2 Orders, 3 inv (collapsed), 4 hr, 5 Alpha, 6 Beta
+    const category = categoryWith([
+        { name: 'dbo', items: ['Customer', 'Orders'] },
+        { name: 'inv', items: ['Stock'] },
+        { name: 'hr', items: ['Alpha', 'Beta'] },
+    ]);
+    const rows = buildExplorerRows(category, (_key, schemaName) => schemaName !== 'inv', false);
+    const schemaIndexes = schemaRowIndexes(rows);
+
+    it('lists every schema header in order', () => {
+        expect(schemaIndexes).toEqual([0, 3, 4]);
+    });
+
+    it('pins the expanded schema whose objects are scrolling under the top edge', () => {
+        expect(activeStickyIndex(rows, schemaIndexes, 0)).toBe(0);
+        expect(activeStickyIndex(rows, schemaIndexes, 2)).toBe(0);
+        expect(activeStickyIndex(rows, schemaIndexes, 6)).toBe(4);
+    });
+
+    it('pins nothing while a collapsed schema is at the top', () => {
+        expect(activeStickyIndex(rows, schemaIndexes, 3)).toBe(-1);
+    });
+
+    it('hands over to the next header once it reaches the top', () => {
+        expect(activeStickyIndex(rows, schemaIndexes, 4)).toBe(4);
+    });
+
+    it('pins nothing for an empty list', () => {
+        expect(activeStickyIndex([], [], 0)).toBe(-1);
     });
 });

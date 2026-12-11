@@ -42,7 +42,7 @@ export const ConnectionInfoHoverCard: React.FC = () => {
                     <span
                         className={cn(
                             'px-0.5',
-                            projectColorOption ? 'text-white/40' : 'text-muted-foreground/30',
+                            projectColorOption ? 'text-white/90' : 'text-text-muted',
                         )}
                     >
                         /

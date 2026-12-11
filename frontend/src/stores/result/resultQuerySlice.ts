@@ -197,7 +197,10 @@ export const createResultQuerySlice: StateCreator<ResultState, [], [], ResultQue
             updateActiveBucket(state, bucket => {
                 const prev = bucket[tabId];
                 if (!prev) return bucket;
-                return { ...bucket, [tabId]: { ...prev, totalCount: count } };
+                return {
+                    ...bucket,
+                    [tabId]: { ...prev, totalCount: count },
+                };
             }),
         ),
 

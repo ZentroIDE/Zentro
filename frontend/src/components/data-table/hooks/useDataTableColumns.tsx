@@ -174,7 +174,10 @@ export function useDataTableColumns({
                             isDeleted={isDeleted}
                             isBlurred={isBlurred}
                             isNull={isNull}
-                            meta={meta}
+                            onCellMouseDown={meta?.handleCellMouseDown}
+                            onCellMouseEnter={meta?.handleCellMouseEnter}
+                            onCellDoubleClick={meta?.handleCellDoubleClick}
+                            onCellContextMenu={meta?.handleCellContextMenu}
                             rowKey={rowKey}
                             colIdx={colIdx}
                         />

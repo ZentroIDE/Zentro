@@ -90,10 +90,10 @@ export function AssistantRowApproval() {
                     ))}
                 </div>
                 <DialogFooter>
-                    <Button type='button' variant='outline' onClick={() => void answer(false)}>
+                    <Button type='button' variant='ghost' onClick={() => void answer(false)}>
                         Don&apos;t share
                     </Button>
-                    <Button type='button' onClick={() => void answer(true)}>
+                    <Button variant='default' type='button' onClick={() => void answer(true)}>
                         Share these rows
                     </Button>
                 </DialogFooter>

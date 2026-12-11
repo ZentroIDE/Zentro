@@ -193,3 +193,16 @@ describe('formatSqlLiteral string dialect rules', () => {
         );
     });
 });
+
+describe('formatSqlLiteral whitespace', () => {
+    const nullable = (dataType: string) => ({ dataType, isNullable: true });
+
+    it('keeps spaces typed into a nullable text column', () => {
+        expect(formatSqlLiteral('   ', nullable('varchar'), 'postgres')).toBe("'   '");
+    });
+
+    it('still turns empty input, or blanks in a typed column, into NULL', () => {
+        expect(formatSqlLiteral('', nullable('varchar'), 'postgres')).toBe('NULL');
+        expect(formatSqlLiteral('  ', nullable('integer'), 'postgres')).toBe('NULL');
+    });
+});

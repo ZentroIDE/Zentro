@@ -3,6 +3,8 @@
 import React from 'react';
 import { RefreshCw, WifiOff } from 'lucide-react';
 import { useConnectionStore } from '../../../stores/connectionStore';
+import { useEnvironmentStore } from '../../../stores/environmentStore';
+import { useProjectStore } from '../../../stores/projectStore';
 import { CONNECTION_STATUS } from '../../../lib/constants';
 import { DatabaseExplorer } from '../../../features/connection/DatabaseExplorer';
 import { Button, Spinner } from '../../ui';
@@ -11,6 +13,10 @@ import { useReconnectLogic } from '@/components/layout/toolbar/useReconnectLogic
 export const PrimaryExplorerPanel: React.FC = () => {
     const isConnected = useConnectionStore(state => state.isConnected);
     const { handleReconnect, canReconnect, isConnecting } = useReconnectLogic();
+    // The outgoing disconnect's event lands before the target's Connecting one,
+    // so connectionStatus alone reads Disconnected for a beat mid-switch.
+    const isSwitchingProject = useProjectStore(state => state.isSwitchingProject);
+    const isSwitchingEnvironment = useEnvironmentStore(state => state.isSwitching);
 
     const connectionStatus = useConnectionStore(state => state.connectionStatus);
 
@@ -18,7 +24,7 @@ export const PrimaryExplorerPanel: React.FC = () => {
         return <DatabaseExplorer />;
     }
 
-    if (isConnecting) {
+    if (isConnecting || isSwitchingProject || isSwitchingEnvironment) {
         return (
             <div className='flex h-full flex-col items-center justify-center gap-2 px-4 text-center'>
                 <Spinner size={16} />
@@ -46,7 +52,7 @@ export const PrimaryExplorerPanel: React.FC = () => {
             </div>
             <Button
                 variant='default'
-                size='sm'
+                size='default'
                 title='Reload Connection'
                 onClick={() => {
                     void handleReconnect();

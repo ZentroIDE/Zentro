@@ -46,7 +46,7 @@ function normalizeIdentifier(value: string): string {
     return unquoteIdentifier(value).toLowerCase();
 }
 
-function unquoteIdentifier(value: string): string {
+export function unquoteIdentifier(value: string): string {
     const trimmed = value.trim();
     if (trimmed.startsWith('"') && trimmed.endsWith('"')) {
         return trimmed.slice(1, -1).replace(/""/g, '"');

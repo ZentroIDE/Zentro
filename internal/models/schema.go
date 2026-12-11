@@ -17,6 +17,17 @@ type ColumnDef struct {
 	SequenceName       string `json:"SequenceName,omitempty"`
 }
 
+// ColumnRef is a column located by its table, as returned by the bulk
+// per-schema column listing used by field search. Deliberately lighter than
+// ColumnDef: no defaults, comments or sequence lookups.
+type ColumnRef struct {
+	Schema       string `json:"Schema"`
+	Table        string `json:"Table"`
+	Column       string `json:"Column"`
+	DataType     string `json:"DataType"`
+	IsPrimaryKey bool   `json:"IsPrimaryKey"`
+}
+
 // TableRelationship represents a foreign key constraint between two tables.
 // It can be outgoing (SourceTable = current table) or incoming (TargetTable = current table).
 type TableRelationship struct {
@@ -83,6 +94,9 @@ type SchemaNode struct {
 	Sequences          []string `json:"Sequences"`
 	DataTypes          []string `json:"DataTypes"`
 	AggregateFunctions []string `json:"AggregateFunctions"`
+	// NoAccess lists the tables/views/foreign tables above that the connected
+	// user cannot SELECT from; they stay listed so the explorer can flag them.
+	NoAccess []string `json:"NoAccess"`
 }
 
 // NewSchemaNode returns a SchemaNode with all slices initialized to empty (not nil).
@@ -99,5 +113,6 @@ func NewSchemaNode(name string) *SchemaNode {
 		Sequences:          []string{},
 		DataTypes:          []string{},
 		AggregateFunctions: []string{},
+		NoAccess:           []string{},
 	}
 }

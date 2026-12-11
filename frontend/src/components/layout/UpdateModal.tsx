@@ -61,7 +61,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
             <Button
                 type='button'
                 variant='ghost'
-                size='sm'
+                size='default'
                 onClick={onDismiss}
                 disabled={isApplying}
             >
@@ -70,7 +70,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
             <div className='flex gap-2'>
                 <Button
                     variant='default'
-                    size='sm'
+                    size='default'
                     className='gap-1.5 px-2'
                     onClick={handlePrimaryAction}
                     disabled={isApplying}

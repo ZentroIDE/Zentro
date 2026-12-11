@@ -46,7 +46,7 @@
     --content-primary: #cccccc;
     --content-emphasized: #e8e8e8;
     --content-secondary: #9d9d9d;
-    --content-muted: #6e7681;
+    --content-muted: #8b949e;
     --content-null: var(--content-muted);
     --content-inverse: var(--primitive-neutral-0);
 
@@ -65,12 +65,16 @@
        raw. An 8% mix of the body text colour gives every dark preset a hairline
        of the same perceived weight — matching the light block. */
     --border-panel: color-mix(in srgb, var(--content-primary) 8%, transparent);
+    /* Boundary of a text-entry control (input, select, checkbox, radio). The
+       only border that has to reach 3:1 against the surface around it (WCAG
+       1.4.11), so it is deliberately heavier than the hairlines above. */
+    --border-control: color-mix(in srgb, var(--content-primary) 48%, var(--surface-app));
 
     /* Interactive — derives from user accent */
     --interactive-primary: var(--user-accent);
     --interactive-primary-hover: color-mix(in srgb, var(--user-accent) 85%, #000);
     --interactive-text: #3ecf8e;
-    --focus-ring: color-mix(in srgb, var(--user-accent) 48%, transparent);
+    --focus-ring: var(--interactive-text);
     --focus-border-opacity: 0.65;
 
     /* Status */
@@ -78,6 +82,13 @@
     --status-destructive: #c92a2a;
     --status-warning: #cca700;
     --status-info: var(--interactive-primary);
+    /* Status colours as TEXT. The values above are tuned as fills (white text
+       on top); painted directly on a dark surface the red and the accent green
+       fall under 4.5:1, so text takes these instead. */
+    --status-destructive-text: color-mix(in srgb, var(--status-destructive) 62%, #fff);
+    --status-warning-text: var(--status-warning);
+    --status-success-text: var(--status-success);
+    --status-info-text: var(--interactive-text);
 
     /* Overlays */
     --overlay-backdrop: rgb(0 0 0 / 56%);
@@ -89,6 +100,8 @@
     /* ── Typography ── */
     --font-family-sans: var(--user-font-sans);
     --font-family-mono: var(--user-font-mono);
+    /* Result grid cells: JetBrains Mono (bundled) reads 0/O and 1/l/I apart at small sizes. */
+    --font-family-grid: 'JetBrains Mono', var(--font-family-mono);
 
     /*
      * Scale — 5 roles, relative to --user-font-size-base (default 13px, VS Code parity):
@@ -192,23 +205,27 @@
     /* Hover — subtle bg on mouse over */
     --state-hover-bg: color-mix(in srgb, var(--content-primary) 6%, transparent);
 
-    /* Active tab fill in the editor-style tab strip. Must read as a distinct
-       surface against the strip's own --card background in every theme —
-       --surface-app collapses to --card on the light presets, so tint --card
-       toward the body text colour instead (lighter on dark, darker on light). */
-    --tab-active-bg: color-mix(in srgb, var(--content-primary) 10%, var(--card));
+    /* Editor-style tab strip (VS Code "connected tab" look): the active tab
+       fuses with the content surface below it, so --tab-active-bg is just
+       --card. The inactive tabs are the ones that need to read as a
+       distinct, dimmed surface against that content — tint --card toward
+       the body text colour (not --surface-app, which collapses to --card on
+       the light presets) so --tab-bar-bg stays visibly separate in every
+       theme. See TAB_STRIP_ITEM_CLASS/TAB_STRIP_ITEM_ACTIVE_CLASS. */
+    --tab-active-bg: var(--card);
+    --tab-bar-bg: color-mix(in srgb, var(--content-primary) 10%, var(--card));
 
     /* Focus */
     --state-focus-ring: var(--focus-ring);
 
     /* Selected — item active in list/nav/tree */
     --state-selected-bg: color-mix(in srgb, var(--interactive-primary) 12%, transparent);
-    --state-selected-text: var(--interactive-primary);
+    --state-selected-text: var(--interactive-text);
     --state-selected-border: color-mix(in srgb, var(--interactive-primary) 35%, transparent);
 
     /* Active/Pressed */
     --state-active-bg: color-mix(in srgb, var(--interactive-primary) 18%, transparent);
-    --state-active-text: var(--interactive-primary);
+    --state-active-text: var(--interactive-text);
 
     /* Table row selected — lighter than selected (row is wide) */
     --state-row-selected-bg: color-mix(in srgb, var(--interactive-primary) 8%, transparent);
@@ -239,11 +256,11 @@
     --state-success-bg: color-mix(in srgb, var(--status-success) 10%, transparent);
     --state-success-border: color-mix(in srgb, var(--status-success) 36%, transparent);
     --state-success-solid-bg: var(--status-success);
-    --state-success-solid-text: var(--content-inverse);
+    --state-success-solid-text: var(--primitive-neutral-1000);
     --state-warning-bg: color-mix(in srgb, var(--status-warning) 14%, transparent);
     --state-warning-border: color-mix(in srgb, var(--status-warning) 36%, transparent);
     --state-warning-solid-bg: var(--status-warning);
-    --state-warning-solid-text: var(--content-inverse);
+    --state-warning-solid-text: var(--primitive-neutral-1000);
     --state-info-bg: color-mix(in srgb, var(--status-info) 12%, transparent);
     --state-info-border: color-mix(in srgb, var(--status-info) 36%, transparent);
     --state-info-solid-bg: var(--status-info);
@@ -311,7 +328,7 @@
     --destructive: var(--status-destructive);
     --destructive-foreground: var(--content-inverse);
     --border: var(--border-default);
-    --input: var(--border-default);
+    --input: var(--border-control);
     --ring: var(--focus-ring);
     --radius: var(--radius-scale-md);
 
@@ -368,7 +385,7 @@
     --btn-destructive-bg-hover: color-mix(in srgb, var(--btn-destructive-bg) 85%, #000);
     --btn-destructive-bg-active: color-mix(in srgb, var(--btn-destructive-bg) 72%, #000);
     --btn-destructive-fg: var(--state-destructive-solid-text);
-    --btn-focus-ring: color-mix(in srgb, var(--interactive-text) 45%, transparent);
+    --btn-focus-ring: var(--interactive-text);
     --btn-radius: var(--radius-scale-sm);
 }
 
@@ -420,8 +437,8 @@
     /* Content */
     --content-primary: #3b3b3b;
     --content-emphasized: #1f1f1f;
-    --content-secondary: #6b6b6b;
-    --content-muted: #8b8b8b;
+    --content-secondary: #5e5e5e;
+    --content-muted: #6e6e6e;
     --content-inverse: #ffffff;
 
     /* Borders */
@@ -436,18 +453,24 @@
        Light #657b83, …) then gets a seam of the same perceived weight —
        matching the divider Solarized Light already shows. */
     --border-panel: color-mix(in srgb, var(--content-primary) 8%, transparent);
+    --border-control: color-mix(in srgb, var(--content-primary) 60%, var(--surface-app));
 
     /* Interactive */
     --interactive-primary: var(--user-accent);
     --interactive-primary-hover: color-mix(in srgb, var(--user-accent) 85%, #000);
     --interactive-text: var(--interactive-primary);
-    --focus-ring: color-mix(in srgb, var(--user-accent) 34%, transparent);
+    --focus-ring: var(--interactive-primary);
 
     /* Status */
-    --status-success: #388a34;
+    --status-success: #2e7d2a;
     --status-destructive: #cd3131;
     --status-warning: #bf8803;
     --status-info: var(--interactive-primary);
+    /* Text variants: darkened so they still pass 4.5:1 on their own tints. */
+    --status-destructive-text: color-mix(in srgb, var(--status-destructive) 85%, #000);
+    --status-warning-text: color-mix(in srgb, var(--status-warning) 70%, #000);
+    --status-success-text: color-mix(in srgb, var(--status-success) 70%, #000);
+    --status-info-text: var(--interactive-text);
 
     /* Overlays */
     --overlay-backdrop: rgb(0 0 0 / 30%);
@@ -460,7 +483,8 @@
 
     /* State tokens — heavier opacity needed on light backgrounds */
     --state-hover-bg: color-mix(in srgb, var(--content-primary) 7%, transparent);
-    --tab-active-bg: color-mix(in srgb, var(--content-primary) 10%, var(--card));
+    --tab-active-bg: var(--card);
+    --tab-bar-bg: color-mix(in srgb, var(--content-primary) 5%, var(--card));
     --state-selected-bg: color-mix(in srgb, var(--interactive-primary) 14%, transparent);
     --state-active-bg: color-mix(in srgb, var(--interactive-primary) 20%, transparent);
     --state-row-selected-bg: color-mix(in srgb, var(--interactive-primary) 10%, transparent);
@@ -479,7 +503,7 @@
     --state-success-solid-bg: var(--status-success);
     --state-success-solid-text: var(--content-inverse);
     --state-warning-solid-bg: var(--status-warning);
-    --state-warning-solid-text: var(--content-inverse);
+    --state-warning-solid-text: var(--primitive-neutral-1000);
     --state-info-bg: color-mix(in srgb, var(--status-info) 14%, transparent);
     --state-info-border: color-mix(in srgb, var(--status-info) 42%, transparent);
     --state-info-solid-bg: var(--status-info);
@@ -522,7 +546,7 @@
     --destructive: var(--status-destructive);
     --destructive-foreground: var(--content-inverse);
     --border: var(--border-default);
-    --input: var(--border-default);
+    --input: var(--border-control);
     --ring: var(--focus-ring);
     --radius: var(--radius-scale-md);
 
@@ -557,30 +581,44 @@
     --btn-destructive-bg-hover: color-mix(in srgb, var(--btn-destructive-bg) 85%, #000);
     --btn-destructive-bg-active: color-mix(in srgb, var(--btn-destructive-bg) 72%, #000);
     --btn-destructive-fg: var(--state-destructive-solid-text);
-    --btn-focus-ring: color-mix(in srgb, var(--interactive-text) 45%, transparent);
+    --btn-focus-ring: var(--interactive-text);
     --btn-radius: var(--radius-scale-sm);
 }
 
 /* ─────────────────────────────────────────────
-   ENVIRONMENT SAFETY TINT
-   Ambient wash for protected environments (staging/production) so the risk
-   stays visible app-wide, not just in the toolbar badge.
-   data-env-tint is set by useEnvironmentTint.
+   ENVIRONMENT IDENTITY (dev/staging/production)
+   --env-color-* are the ONLY place the env hex values live. Fixed brand
+   colors, deliberately not theme tokens (see ADR-0005, "Token ownership").
+   Everything else (badge, toolbar tint, ring, dialog wash) derives from them.
    ───────────────────────────────────────────── */
-:root[data-env-tint='sta'] {
-    --background: color-mix(in srgb, var(--status-warning) 6%, var(--surface-app));
+:root {
+    --env-color-dev: #0078d4;
+    --env-color-sta: #b45309;
+    --env-color-pro: #c92a2a;
+
+    --env-ring-sta: color-mix(in srgb, var(--env-color-sta) 70%, transparent);
+    --env-ring-pro: color-mix(in srgb, var(--env-color-pro) 70%, transparent);
+    --env-glow-sta: color-mix(in srgb, var(--env-color-sta) 90%, transparent);
+    --env-glow-pro: color-mix(in srgb, var(--env-color-pro) 90%, transparent);
+    --env-dialog-bg-sta: color-mix(in srgb, #e8ec01 6%, var(--background));
+    --env-dialog-bg-pro: color-mix(in srgb, var(--env-color-pro) 8%, var(--background));
+
+    /* The environment colour as TEXT on its own tint (ENVIRONMENT_BRAND
+       colorClass). Derived, so the hex above stays the single source; lightened
+       on dark and darkened on light to hold 4.5:1. */
+    --env-text-dev: color-mix(in srgb, var(--env-color-dev) 55%, #fff);
+    --env-text-sta: color-mix(in srgb, var(--env-color-sta) 55%, #fff);
+    --env-text-pro: color-mix(in srgb, var(--env-color-pro) 55%, #fff);
 }
 
-:root[data-env-tint='pro'] {
-    --background: color-mix(in srgb, var(--status-destructive) 6%, var(--surface-app));
-}
-
-[data-theme='light'][data-env-tint='sta'] {
-    --background: color-mix(in srgb, var(--status-warning) 8%, var(--surface-app));
-}
-
-[data-theme='light'][data-env-tint='pro'] {
-    --background: color-mix(in srgb, var(--status-destructive) 8%, var(--surface-app));
+[data-theme='light'] {
+    --env-glow-sta: color-mix(in srgb, var(--env-color-sta) 55%, transparent);
+    --env-glow-pro: color-mix(in srgb, var(--env-color-pro) 55%, transparent);
+    --env-dialog-bg-sta: color-mix(in srgb, var(--env-color-sta) 15%, var(--background));
+    --env-dialog-bg-pro: color-mix(in srgb, var(--env-color-pro) 12%, var(--background));
+    --env-text-dev: color-mix(in srgb, var(--env-color-dev) 85%, #000);
+    --env-text-sta: color-mix(in srgb, var(--env-color-sta) 85%, #000);
+    --env-text-pro: color-mix(in srgb, var(--env-color-pro) 85%, #000);
 }
 
 /* ── AI assistant loading shimmer ── */

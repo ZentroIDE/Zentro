@@ -148,6 +148,7 @@ export function SettingsAssistantMemory({ connectionId }: Props) {
                                 }}
                             />
                             <Button
+                                variant='secondary'
                                 type='button'
                                 disabled={disabled || draft.trim() === ''}
                                 onClick={() => void save()}

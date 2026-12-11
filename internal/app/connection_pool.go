@@ -37,6 +37,9 @@ type ConnectionPool struct {
 	mu      sync.Mutex
 	conns   map[string]*pooledConn
 	maxSize int
+	// keepAlive, when set, keeps pooled connections warm while used and
+	// closes them once idle (conn_keepalive.go). Nil in tests.
+	keepAlive *connKeepAlive
 }
 
 func NewConnectionPool(maxSize int) *ConnectionPool {
@@ -120,6 +123,7 @@ func (p *ConnectionPool) Pin(ctx context.Context, profileName, dbName string, re
 		return existing.db, nil
 	}
 	p.conns[key] = &pooledConn{db: db, profile: profile, refCount: 1}
+	p.keepAlive.Track(db)
 	return db, nil
 }
 
@@ -136,6 +140,7 @@ func (p *ConnectionPool) Unpin(profileName, dbName string) {
 	}
 	existing.refCount--
 	if existing.refCount <= 0 {
+		p.keepAlive.Untrack(existing.db)
 		_ = existing.db.Close()
 		delete(p.conns, key)
 	}
@@ -152,6 +157,7 @@ func (p *ConnectionPool) Lookup(profileName, dbName string) (*sql.DB, bool) {
 	if !ok {
 		return nil, false
 	}
+	p.keepAlive.Touch(existing.db)
 	return existing.db, true
 }
 
@@ -175,6 +181,7 @@ func (p *ConnectionPool) Driver(profileName, dbName string) (string, bool) {
 func (p *ConnectionPool) evictIdleLocked() bool {
 	for key, conn := range p.conns {
 		if conn.refCount == 0 {
+			p.keepAlive.Untrack(conn.db)
 			_ = conn.db.Close()
 			delete(p.conns, key)
 			return true
@@ -189,6 +196,7 @@ func (p *ConnectionPool) CloseAll() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	for key, conn := range p.conns {
+		p.keepAlive.Untrack(conn.db)
 		_ = conn.db.Close()
 		delete(p.conns, key)
 	}

@@ -247,7 +247,7 @@ export const ColumnRow: React.FC<ColumnRowProps> = ({
                 {/* Default */}
                 <TableCell className='p-0 border-b border-border'>
                     {isDeleted ? (
-                        <div className='rt-cell-content rt-cell-content--compact  opacity-40 italic'>
+                        <div className='rt-cell-content rt-cell-content--compact italic'>
                             {col.DefaultValue || 'NULL'}
                         </div>
                     ) : editCell?.rowIdx === rowIdx && editCell.field === 'DefaultValue' ? (

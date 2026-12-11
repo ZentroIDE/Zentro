@@ -42,7 +42,7 @@ Violating these breaks the pre-push gate. If your change isn't covered, open the
 - **New Wails-exposed method** → recipe in [docs/EXTENDING.md § 2](docs/EXTENDING.md) (≥5 files).
 - **New driver** → recipe in [docs/EXTENDING.md § 1](docs/EXTENDING.md) + [internal/driver/driver.go](internal/driver/driver.go).
 - **New event** → [docs/EXTENDING.md § 3](docs/EXTENDING.md) — must edit BOTH `internal/constant/events.go` AND `frontend/src/lib/constants.ts`.
-- **New UI feature** → [docs/EXTENDING.md § 4](docs/EXTENDING.md).
+- **New UI feature** → [docs/EXTENDING.md § 4](docs/EXTENDING.md) + [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md) (philosophy, which token/button to use) + [docs/rules/ui-patterns.md](docs/rules/ui-patterns.md) (Button variant by role, pill/outline/tabs, feedback/confirm patterns — enforced by `scripts/check-ui-patterns.mjs`).
 - **New Pro feature** → [docs/EXTENDING.md § 6](docs/EXTENDING.md) + [docs/adr/0019-open-core-gpl-pro-build.md](docs/adr/0019-open-core-gpl-pro-build.md).
 - **New System Settings section** → `settings-section` skill (workspace-root `.claude/skills/settings-section/SKILL.md`).
 - **Touching a fat file (>400 LOC)** → check [docs/TECH-DEBT.md](docs/TECH-DEBT.md) first to know the planned refactor direction.
@@ -71,10 +71,10 @@ Violating these breaks the pre-push gate. If your change isn't covered, open the
 - `npm run check:frontend:guardrails`
 - `npm run check:frontend:boundaries`
 - `npm run check:frontend:design-system`
-- `npm run verify:push` — runs the full pre-push gate ([scripts/verify-push.mjs](scripts/verify-push.mjs)). Skip only via `SKIP_PRE_PUSH_CHECKS=1` in genuine emergencies.
+- `npm run verify:push` — runs the full pre-push gate ([scripts/verify-push.mjs](scripts/verify-push.mjs)): secret scan (gitleaks, scoped to this push's own commits), backend/frontend guardrails, licenses, entitlements, SPDX, `go vet`/`go test ./...`, frontend build/test, and the public-tree export build. Runs automatically on `git push` once hooks are installed (below) — skip only via `SKIP_PRE_PUSH_CHECKS=1` in genuine emergencies. It mirrors the CI `backend-quality`/`frontend-quality`/`secret-scan`/`public-tree` jobs, so a clean local push should also be clean on CI.
 
 ### Git hooks
-- `npm run hooks:install` — installs `.githooks/pre-commit` and `.githooks/pre-push`.
+- `npm run hooks:install` — installs `.githooks/pre-commit` and `.githooks/pre-push`. Pre-push now actually runs `verify:push` (it used to be a no-op) — expect a real push to take as long as those CI jobs do locally.
 
 ## Conventions
 
@@ -88,10 +88,6 @@ Violating these breaks the pre-push gate. If your change isn't covered, open the
 ## Agent skills
 
 Skills live one level up, at the zentro-eco workspace root's `.claude/skills/` (shared across all repos in the workspace), not inside this repo. Engineering skills from [mattpocock/skills](https://github.com/mattpocock/skills) are installed there (managed by `npx skills` run from the workspace root, pinned in `../skills-lock.json`), alongside this repo's own app-specific skills (`01-project-architecture`, `go-wails-sql-client-definition`, etc. — formerly under `.agent/skills/`). Codex reads matching generated wrappers from the workspace root's `.agents/skills/` so both agents share the same skill entrypoints and repo overlays. Run `npm run sync:agent-skills` (from this repo) after updating the workspace root's `.claude/skills/`. Per-repo config lives in `docs/agents/`.
-
-### Jev (TypeSafe)
-
-For fuzzy decisions (routing, classification, scoring, replacing fragile parsing) use the `typesafe-ai` skill. Guardrails in `../.claude/skills/18-jev-guardrails/SKILL.md`: never send connection credentials, query text or result rows; the desktop app must not embed the `TYPESAFE_API_KEY`, so any product use goes through `zentro-api`.
 
 ### Issue tracker
 
@@ -114,4 +110,5 @@ Don't duplicate this content elsewhere. If you need detail beyond this file, fol
 - **Engineering charter (mission, SOLID, anti-patterns)** → [docs/ENGINEERING.md](docs/ENGINEERING.md).
 - **Decision history** → [docs/adr/](docs/adr/).
 - **Tech debt + known fat files** → [docs/TECH-DEBT.md](docs/TECH-DEBT.md).
+- **Product-readiness backlog (P0/P1/P2 FE audit)** → [docs/PRODUCT-READINESS.md](docs/PRODUCT-READINESS.md).
 - **Focused rules** → [docs/rules/](docs/rules/) (architecture, coding-style, commit-convention, release).

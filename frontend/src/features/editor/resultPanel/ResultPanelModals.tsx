@@ -169,7 +169,7 @@ const ResultPanelModalsInner: React.FC<ResultPanelModalsProps> = ({
                                         <Button
                                             type='button'
                                             variant='ghost'
-                                            size='sm'
+                                            size='default'
                                             className='h-auto px-1 py-0.5 text-label text-muted-foreground ui-interactive-surface'
                                             onClick={toggleAllExportColumns}
                                         >

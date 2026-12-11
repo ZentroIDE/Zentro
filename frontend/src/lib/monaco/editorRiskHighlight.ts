@@ -22,18 +22,13 @@ function classifyBlock(text: string): BlockRisk {
 export function setupRiskHighlight(
     editor: editor.IStandaloneCodeEditor,
     monaco: MonacoInstance,
-    isEnabled: () => boolean,
-): { dispose: () => void; refresh: () => void } {
+): { dispose: () => void } {
     const decorations = editor.createDecorationsCollection();
     let disposed = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
 
     const render = () => {
         if (disposed) return;
-        if (!isEnabled()) {
-            decorations.clear();
-            return;
-        }
         const model = editor.getModel();
         if (!model) {
             decorations.clear();
@@ -92,6 +87,5 @@ export function setupRiskHighlight(
             contentDisposable.dispose();
             decorations.clear();
         },
-        refresh: () => schedule(),
     };
 }

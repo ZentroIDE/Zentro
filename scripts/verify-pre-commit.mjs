@@ -52,6 +52,7 @@ if (frontendFiles.length > 0) {
   const label = suffix => (scoped ? `${suffix} (scoped)` : `${suffix} (full — too many files to scope)`);
   const withFiles = args => (scoped ? [...args, ...frontendFiles] : args);
   runStep(label('Frontend guardrails'), withFiles(['scripts/check-fe-guardrails.mjs']));
+  runStep(label('UI pattern rules'), withFiles(['scripts/check-ui-patterns.mjs']));
   runStep(label('Feature boundaries'), withFiles(['scripts/check-feature-boundaries.mjs']));
   runStep(label('Frontend debt dashboard'), withFiles(['scripts/fe-debt-dashboard.mjs']));
 }

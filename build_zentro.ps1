@@ -113,6 +113,14 @@ if ($Dev) {
     # Dev builds include the dev-only license override (ZENTRO_DEV_TIER) and
     # debug tools. Production builds intentionally omit this tag.
     $buildFlags += "-tags", "dev"
+
+    # Local dev builds skip the ship-grade frontend gate (format/guardrails/
+    # boundaries/design-system-contract) - those already run independently
+    # on every push via verify:push/CI, so repeating them here only slows
+    # down day-to-day dev builds. See scripts/run-frontend-build.mjs.
+    $env:ZENTRO_FAST_BUILD = "1"
+} else {
+    Remove-Item Env:\ZENTRO_FAST_BUILD -ErrorAction SilentlyContinue
 }
 
 # Add NSIS installer if not disabled

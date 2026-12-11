@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Copy, FileJson, CheckSquare, Braces, RefreshCcw } from 'lucide-react';
+import {
+    Copy,
+    FileJson,
+    CheckSquare,
+    Braces,
+    RefreshCcw,
+    SquareArrowOutUpRight,
+} from 'lucide-react';
 import { cn } from '../../lib/cn';
 import { useRowDetailStore } from '../../stores/rowDetailStore';
 import { useToast } from '../layout/Toast';
@@ -20,6 +27,8 @@ import {
     normalizeDataTypeLabel,
 } from '../data-table';
 import { useSidebarPanelState } from '../../stores/sidebarUiStore';
+import { describeForeignKey } from '../../lib/relationships/fkNavigation';
+import { useForeignKeyNavigation } from '../data-table/useForeignKeyNavigation';
 import { ROW_DETAIL_PANEL_STATE_DEFAULT } from './sidebarPanelStateDefaults';
 import { interactiveBadge, interactiveIconAction, interactiveSelected } from '../ui/contract';
 
@@ -46,6 +55,7 @@ const getRowDetailFieldState = (rawValue: string | null | undefined): RowDetailF
 export const RowDetailTab: React.FC = () => {
     const { detail } = useRowDetailStore();
     const { toast } = useToast();
+    const { foreignKeys, openReferencedRow } = useForeignKeyNavigation(detail?.tableName);
 
     const [rowDetailPanelState, setRowDetailPanelState] = useSidebarPanelState(
         'secondary',
@@ -176,6 +186,10 @@ export const RowDetailTab: React.FC = () => {
             return next;
         });
     }, [detail]);
+
+    // The loaded row when the grid knows it, so reselecting an edited row still shows its edits;
+    // otherwise the row as first selected.
+    const baselineRow = detail?.originalRow ?? originalRowRef.current;
 
     const actionBtnClass = interactiveIconAction;
     const actionBtnActiveClass = interactiveSelected;
@@ -322,6 +336,7 @@ export const RowDetailTab: React.FC = () => {
                                     key={`${col}-${idx}`}
                                     col={col}
                                     dataTypeLabel={dataTypeLabel}
+                                    dataTypeText={columnDef?.FullDataType || dataTypeLabel}
                                     dataTypeHint={dataTypeHint}
                                     val={fieldState.displayValue}
                                     isNull={fieldState.isNull}
@@ -330,11 +345,15 @@ export const RowDetailTab: React.FC = () => {
                                     isBlurred={blurredColumnIndexes?.has(idx) === true}
                                     colIdx={idx}
                                     onCopy={() => copyValue(val)}
+                                    onCopyName={() => copyValue(col)}
+                                    referencedTable={describeForeignKey(foreignKeys.get(col))}
+                                    onGoToReferencedRow={() => openReferencedRow(col, detail)}
                                     onSave={detail.onSave}
                                     isModified={
-                                        originalRowRef.current !== null &&
-                                        originalRowRef.current[idx] !== (detail.row[idx] ?? null)
+                                        baselineRow !== null &&
+                                        (baselineRow[idx] ?? null) !== (detail.row[idx] ?? null)
                                     }
+                                    isDraft={detail.isDraft}
                                     isSelectMode={isSelectMode}
                                     isSelected={selectedFields.has(col)}
                                     onToggleSelect={() => toggleFieldSelection(col)}
@@ -351,6 +370,8 @@ export const RowDetailTab: React.FC = () => {
 interface RowDetailFieldProps {
     col: string;
     dataTypeLabel?: string;
+    /** Full declared type shown at the right of the header, e.g. `varchar(100)`. */
+    dataTypeText?: string;
     dataTypeHint?: string;
     val: string;
     isNull: boolean;
@@ -360,8 +381,13 @@ interface RowDetailFieldProps {
     isBlurred: boolean;
     colIdx: number;
     onCopy: () => void;
+    onCopyName: () => void;
+    /** Table this column's foreign key points at; set only for foreign-key columns. */
+    referencedTable?: string;
+    onGoToReferencedRow: () => void;
     onSave?: (colIdx: number, newVal: string) => void;
     isModified?: boolean;
+    isDraft?: boolean;
     isSelectMode: boolean;
     isSelected: boolean;
     onToggleSelect: () => void;
@@ -412,6 +438,7 @@ const RowDetailEditor: React.FC<RowDetailEditorProps> = ({
 const RowDetailField: React.FC<RowDetailFieldProps> = ({
     col,
     dataTypeLabel,
+    dataTypeText,
     dataTypeHint,
     val,
     isNull,
@@ -420,8 +447,12 @@ const RowDetailField: React.FC<RowDetailFieldProps> = ({
     isBlurred,
     colIdx,
     onCopy,
+    onCopyName,
+    referencedTable,
+    onGoToReferencedRow,
     onSave,
     isModified,
+    isDraft,
     isSelectMode,
     isSelected,
     onToggleSelect,
@@ -434,12 +465,13 @@ const RowDetailField: React.FC<RowDetailFieldProps> = ({
     const isImageField = !isVisualNull && detectImageType(val, dataTypeLabel);
 
     const displayCellClassName = cn(
-        'rt-cell-content rt-cell-content--compact rt-data-font',
-        'rounded-md bg-background border! border-border! py-1!',
+        'rt-row-detail-value rt-data-font',
+        'rounded-md bg-muted/60',
         isVisualNull && 'italic text-muted-foreground',
         isBlurred && 'rt-cell-blurred',
         (isDirty || isModified) && 'rt-cell-dirty',
-        (!onSave || isPK) && 'opacity-70',
+        isDraft && 'rt-cell-draft',
+        (!onSave || isPK) && 'text-muted-foreground',
         onSave && !isPK && !isBlurred && !isSelectMode && 'cursor-text',
         isSelectMode && 'cursor-pointer',
         isImageField && 'group',
@@ -463,7 +495,9 @@ const RowDetailField: React.FC<RowDetailFieldProps> = ({
     }, [colIdx, editVal, isDirty, isPK, onSave, suffix]);
 
     const cancel = useCallback(() => {
-        setEditVal(isVisualNull ? '' : val);
+        // Reset to the editable part only: `suffix` is merged back on commit, so seeding the
+        // full value here would duplicate it the next time the field is saved.
+        setEditVal(splitDatetimeEditableValue(isVisualNull ? '' : val).editableValue);
         setIsDirty(false);
         setIsEditing(false);
     }, [isVisualNull, val]);
@@ -496,12 +530,12 @@ const RowDetailField: React.FC<RowDetailFieldProps> = ({
     return (
         <div
             className={cn(
-                'flex flex-col gap-0.5 p-0.5 transition-colors duration-150',
+                'group/field mb-1 flex flex-col gap-1 rounded-md p-1 transition-colors duration-150',
                 isSelected && interactiveSelected,
             )}
         >
-            <div className='group flex items-center justify-between gap-1 text-label font-semibold text-muted-foreground'>
-                <div className='flex items-center gap-1.5 overflow-hidden'>
+            <div className='flex items-center justify-between gap-2 text-label font-semibold text-muted-foreground'>
+                <div className='flex min-w-0 items-center gap-1.5'>
                     {isSelectMode && (
                         <Checkbox
                             id={checkboxId}
@@ -526,7 +560,20 @@ const RowDetailField: React.FC<RowDetailFieldProps> = ({
                                 />
                             </span>
                         )}
-                        {col}
+                        {isSelectMode ? (
+                            col
+                        ) : (
+                            <Button
+                                type='button'
+                                variant='ghost'
+                                size='micro'
+                                className='min-w-0 truncate text-label font-semibold'
+                                onClick={onCopyName}
+                                title='Click to copy column name'
+                            >
+                                {col}
+                            </Button>
+                        )}
                         {isPK && (
                             <span
                                 className={cn(
@@ -538,65 +585,97 @@ const RowDetailField: React.FC<RowDetailFieldProps> = ({
                             </span>
                         )}
                     </Label>
-                </div>
-                <Button
-                    type='button'
-                    variant='ghost'
-                    size='micro'
-                    className={cn(
-                        'shrink-0 opacity-0 transition-opacity duration-200 group-hover:opacity-100 disabled:cursor-default disabled:opacity-0',
-                        interactiveIconAction,
+                    {dataTypeText && (
+                        <span
+                            className='min-w-0 truncate text-label font-normal'
+                            title={dataTypeHint || dataTypeText}
+                        >
+                            {dataTypeText}
+                        </span>
                     )}
-                    onClick={onCopy}
-                    title={isBlurred ? 'Unblur the column to copy' : 'Copy value'}
-                    disabled={isNull || isBlurred}
-                >
-                    <Copy size={11} />
-                </Button>
+                    {referencedTable && (
+                        <Button
+                            type='button'
+                            variant='ghost'
+                            size='micro'
+                            className={cn(
+                                'shrink-0 opacity-0 transition-opacity duration-200 focus-visible:opacity-100 group-hover/field:opacity-100',
+                                interactiveIconAction,
+                            )}
+                            onClick={onGoToReferencedRow}
+                            title={
+                                isBlurred
+                                    ? 'Unblur the column to follow it'
+                                    : `Navigate to ${referencedTable}`
+                            }
+                            disabled={isBlurred}
+                        >
+                            <SquareArrowOutUpRight size={11} />
+                        </Button>
+                    )}
+                </div>
             </div>
             <div
                 ref={valueOuterRef}
                 className='overflow-hidden transition-[height] duration-200 ease-out'
             >
-                <div ref={valueInnerRef}>
+                <div ref={valueInnerRef} className='relative'>
                     {!isEditing ? (
-                        <div
-                            className={displayCellClassName}
-                            title={
-                                isSelectMode
-                                    ? 'Click to select field'
-                                    : isPK
-                                      ? 'Primary key (read-only)'
-                                      : onSave && isBlurred
-                                        ? 'Blurred: unblur the column to edit'
-                                        : onSave
-                                          ? 'Click to edit'
-                                          : 'Read-only (no primary key)'
-                            }
-                            onClick={isSelectMode ? onToggleSelect : openEditor}
-                        >
-                            {isVisualNull ? (
-                                NULL_PLACEHOLDER
-                            ) : suffix ? (
-                                <span className='inline-flex items-baseline gap-1'>
-                                    <span>{editableValue}</span>
-                                    <span className='italic text-muted-foreground'>{suffix}</span>
-                                </span>
-                            ) : isImageField ? (
-                                <>
-                                    <span className='truncate flex-1 min-w-0'>{val}</span>
-                                    <BlobPreviewButton value={val} columnType={dataTypeLabel} />
-                                </>
-                            ) : isBlobValue(val, dataTypeLabel) ? (
-                                <BlobViewer
-                                    value={val}
-                                    columnType={dataTypeLabel}
-                                    className='rt-row-detail-blob'
-                                />
-                            ) : (
-                                val
-                            )}
-                        </div>
+                        <>
+                            <div
+                                className={displayCellClassName}
+                                title={
+                                    isSelectMode
+                                        ? 'Click to select field'
+                                        : isPK
+                                          ? 'Primary key (read-only)'
+                                          : onSave && isBlurred
+                                            ? 'Blurred: unblur the column to edit'
+                                            : onSave
+                                              ? 'Click to edit'
+                                              : 'Read-only (no primary key)'
+                                }
+                                onClick={isSelectMode ? onToggleSelect : openEditor}
+                            >
+                                {isVisualNull ? (
+                                    NULL_PLACEHOLDER
+                                ) : suffix ? (
+                                    <span className='inline-flex items-baseline gap-1'>
+                                        <span>{editableValue}</span>
+                                        <span className='italic text-muted-foreground'>
+                                            {suffix}
+                                        </span>
+                                    </span>
+                                ) : isImageField ? (
+                                    <>
+                                        <span className='truncate flex-1 min-w-0'>{val}</span>
+                                        <BlobPreviewButton value={val} columnType={dataTypeLabel} />
+                                    </>
+                                ) : isBlobValue(val, dataTypeLabel) ? (
+                                    <BlobViewer
+                                        value={val}
+                                        columnType={dataTypeLabel}
+                                        className='rt-row-detail-blob'
+                                    />
+                                ) : (
+                                    val
+                                )}
+                            </div>
+                            <Button
+                                type='button'
+                                variant='ghost'
+                                size='micro'
+                                className={cn(
+                                    'absolute right-1 top-1 opacity-0 transition-opacity duration-200 focus-visible:opacity-100 group-hover/field:opacity-100 disabled:cursor-default disabled:opacity-0',
+                                    interactiveIconAction,
+                                )}
+                                onClick={onCopy}
+                                title={isBlurred ? 'Unblur the column to copy' : 'Copy value'}
+                                disabled={isNull || isBlurred}
+                            >
+                                <Copy size={11} />
+                            </Button>
+                        </>
                     ) : (
                         <RowDetailEditor
                             value={editVal}

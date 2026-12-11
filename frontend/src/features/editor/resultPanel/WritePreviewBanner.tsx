@@ -25,7 +25,7 @@ export const WritePreviewBanner: React.FC<WritePreviewBannerProps> = ({
         <div className='flex items-center gap-2 shrink-0'>
             <Button
                 variant='ghost'
-                size='sm'
+                size='default'
                 onClick={onCancel}
                 disabled={writePreviewActionLoading !== null}
             >
@@ -33,7 +33,7 @@ export const WritePreviewBanner: React.FC<WritePreviewBannerProps> = ({
             </Button>
             <Button
                 variant='destructive'
-                size='sm'
+                size='default'
                 onClick={onConfirm}
                 disabled={writePreviewActionLoading !== null}
             >

@@ -68,11 +68,12 @@ function parseCsvLine(line) {
     return { pkg, license, url };
 }
 
-function moduleVersionFor(pkg, versions) {
-    let best = '';
+// Longest module path that contains pkg, with its version.
+function moduleFor(pkg, versions) {
+    let best = { path: '', version: '' };
     for (const [mod, version] of versions) {
-        if ((pkg === mod || pkg.startsWith(`${mod}/`)) && mod.length > best.length) {
-            best = version;
+        if ((pkg === mod || pkg.startsWith(`${mod}/`)) && mod.length > best.path.length) {
+            best = { path: mod, version };
         }
     }
     return best;
@@ -142,12 +143,18 @@ function goScan() {
                 const { pkg, license, url } = parseCsvLine(trimmed);
                 if (mainModule && (pkg === mainModule || pkg.startsWith(`${mainModule}/`))) continue;
                 if (byPackage.has(pkg)) continue;
+                const mod = moduleFor(pkg, versions);
                 byPackage.set(pkg, {
                     ecosystem: 'go',
                     name: pkg,
-                    version: moduleVersionFor(pkg, versions),
+                    version: mod.version,
                     license,
-                    reference: url === 'Unknown' ? '' : url.replace(/\\/g, '/'),
+                    // go-licenses resolves repo URLs over the network; fall back to
+                    // pkg.go.dev so the notices don't depend on the machine.
+                    reference:
+                        url === 'Unknown'
+                            ? `https://pkg.go.dev/${mod.path || pkg}${mod.version ? `@${mod.version}` : ''}?tab=licenses`
+                            : url.replace(/\\/g, '/'),
                 });
             }
         }

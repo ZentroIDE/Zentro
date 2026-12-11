@@ -13,6 +13,12 @@ func (a *App) FetchRowRange(tabID string, offset int, count int) {
 	a.svc.Query.FetchRowRange(tabID, offset, count)
 }
 
+func (a *App) CountQueryRows(tabID, profileName, dbName string) error {
+	return a.svc.Query.CountQueryRows(tabID, profileName, dbName)
+}
+
+func (a *App) CancelCountRows(tabID string) { a.svc.Query.CancelCountRows(tabID) }
+
 func (a *App) CancelQuery(tabID string) { a.svc.Query.CancelQuery(tabID) }
 
 // CopyActiveQuery makes a result kept under a new tab id keep paging/exporting.

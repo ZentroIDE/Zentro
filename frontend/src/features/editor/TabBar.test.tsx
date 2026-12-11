@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import { DndContext, closestCenter } from '@dnd-kit/core';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { TAB_TYPE } from '../../lib/constants';
+import { DOM_EVENT, TAB_TYPE } from '../../lib/constants';
+import { onCommand } from '../../lib/commandBus';
 import { useResultStore } from '../../stores/resultStore';
 import { TabBar } from './TabBar';
 import { registerTableInfoCloseController } from './TableInfo/tableInfoCloseRegistry';
@@ -244,6 +245,58 @@ describe('TabBar', () => {
         );
 
         expect(screen.queryByTitle(/Pinned to/)).not.toBeInTheDocument();
+    });
+
+    it('activates a clicked tab before handing focus back to the editor', () => {
+        const onActivate = vi.fn();
+        const focused = vi.fn();
+        const stop = onCommand(DOM_EVENT.FOCUS_ACTIVE_EDITOR, focused);
+        let nextFrame: FrameRequestCallback = () => undefined;
+        const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(cb => {
+            nextFrame = cb;
+            return 1;
+        });
+        try {
+            render(
+                <TabBar
+                    groupId='group-1'
+                    tabs={
+                        [
+                            {
+                                id: 'a',
+                                name: 'Query A',
+                                query: '',
+                                isRunning: false,
+                                type: TAB_TYPE.QUERY,
+                            },
+                            {
+                                id: 'b',
+                                name: 'Query B',
+                                query: '',
+                                isRunning: false,
+                                type: TAB_TYPE.QUERY,
+                            },
+                        ] as any
+                    }
+                    activeTabId='a'
+                    onActivate={onActivate}
+                    onClose={vi.fn()}
+                    onNewTab={vi.fn()}
+                    onRename={vi.fn()}
+                />,
+            );
+
+            fireEvent.click(screen.getByText('Query B'));
+
+            // Focusing now would hit tab A's still-active editor, whose onFocus re-activates A.
+            expect(onActivate).toHaveBeenCalledWith('b');
+            expect(focused).not.toHaveBeenCalled();
+            nextFrame(0);
+            expect(focused).toHaveBeenCalledTimes(1);
+        } finally {
+            raf.mockRestore();
+            stop();
+        }
     });
 
     describe('wheel scrolling', () => {

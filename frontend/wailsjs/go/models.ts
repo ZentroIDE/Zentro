@@ -140,6 +140,7 @@ export namespace app {
 	    state: string;
 	    title: string;
 	    rationale: string;
+	    source?: string;
 	    env: string;
 	    sql: string;
 	    sqlNormalized: string;
@@ -178,6 +179,7 @@ export namespace app {
 	        this.state = source["state"];
 	        this.title = source["title"];
 	        this.rationale = source["rationale"];
+	        this.source = source["source"];
 	        this.env = source["env"];
 	        this.sql = source["sql"];
 	        this.sqlNormalized = source["sqlNormalized"];
@@ -688,6 +690,7 @@ export namespace app {
 	    createdAt: string;
 	    updatedAt: string;
 	    turns: AISessionTurn[];
+	    environmentKey?: string;
 	    memory?: AISessionMemory;
 	    summary?: string;
 	    summaryThrough?: number;
@@ -705,6 +708,7 @@ export namespace app {
 	        this.createdAt = source["createdAt"];
 	        this.updatedAt = source["updatedAt"];
 	        this.turns = this.convertValues(source["turns"], AISessionTurn);
+	        this.environmentKey = source["environmentKey"];
 	        this.memory = this.convertValues(source["memory"], AISessionMemory);
 	        this.summary = source["summary"];
 	        this.summaryThrough = source["summaryThrough"];
@@ -767,6 +771,7 @@ export namespace app {
 	    allowChanges: boolean;
 	    allowAudit: boolean;
 	    allowProduction: boolean;
+	    allowProductionData: boolean;
 	    connectionDisabled: boolean;
 	    keyHint: string;
 	    hasKey: boolean;
@@ -774,6 +779,7 @@ export namespace app {
 	    mcpAvailable: boolean;
 	    airgap: boolean;
 	    production: boolean;
+	    ownKey: boolean;
 	    providers: AIProviderStatus[];
 	
 	    static createFrom(source: any = {}) {
@@ -797,6 +803,7 @@ export namespace app {
 	        this.allowChanges = source["allowChanges"];
 	        this.allowAudit = source["allowAudit"];
 	        this.allowProduction = source["allowProduction"];
+	        this.allowProductionData = source["allowProductionData"];
 	        this.connectionDisabled = source["connectionDisabled"];
 	        this.keyHint = source["keyHint"];
 	        this.hasKey = source["hasKey"];
@@ -804,6 +811,7 @@ export namespace app {
 	        this.mcpAvailable = source["mcpAvailable"];
 	        this.airgap = source["airgap"];
 	        this.production = source["production"];
+	        this.ownKey = source["ownKey"];
 	        this.providers = this.convertValues(source["providers"], AIProviderStatus);
 	    }
 	
@@ -1358,6 +1366,8 @@ export namespace app {
 	    version: number;
 	    dataPolicyNotice: boolean;
 	    knownModels: Record<string, Array<string>>;
+	    allowProductionData: boolean;
+	    ownKey: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new ProjectAISettings(source);
@@ -1382,6 +1392,8 @@ export namespace app {
 	        this.version = source["version"];
 	        this.dataPolicyNotice = source["dataPolicyNotice"];
 	        this.knownModels = source["knownModels"];
+	        this.allowProductionData = source["allowProductionData"];
+	        this.ownKey = source["ownKey"];
 	    }
 	}
 	export class QueryAuditMeta {
@@ -2218,6 +2230,26 @@ export namespace models {
 	        this.IdentityGeneration = source["IdentityGeneration"];
 	        this.SequenceSchema = source["SequenceSchema"];
 	        this.SequenceName = source["SequenceName"];
+	    }
+	}
+	export class ColumnRef {
+	    Schema: string;
+	    Table: string;
+	    Column: string;
+	    DataType: string;
+	    IsPrimaryKey: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new ColumnRef(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.Schema = source["Schema"];
+	        this.Table = source["Table"];
+	        this.Column = source["Column"];
+	        this.DataType = source["DataType"];
+	        this.IsPrimaryKey = source["IsPrimaryKey"];
 	    }
 	}
 	export class ConnectionProfile {
@@ -3181,12 +3213,12 @@ export namespace utils {
 	    accent_color: string;
 	    density: string;
 	    chunk_size: number;
+	    fetch_batch_size: number;
 	    toast_placement: string;
 	    query_timeout: number;
 	    connect_timeout: number;
 	    schema_timeout: number;
 	    view_mode: boolean;
-	    risk_highlight: boolean;
 	    minimap: boolean;
 	    editor_focus_mode: boolean;
 	    editor_focus_width: number;
@@ -3195,7 +3227,9 @@ export namespace utils {
 	    environment_safety_levels?: Record<string, string>;
 	    launch_count?: number;
 	    max_pooled_connections?: number;
+	    conn_idle_timeout_min?: number;
 	    feedback_prompted_at?: string;
+	    feedback_snoozed_until_launch?: number;
 	    error_lens?: boolean;
 	    sql_format: SQLFormatPrefs;
 	    sql_editor_style: SQLEditorStyle;
@@ -3215,12 +3249,12 @@ export namespace utils {
 	        this.accent_color = source["accent_color"];
 	        this.density = source["density"];
 	        this.chunk_size = source["chunk_size"];
+	        this.fetch_batch_size = source["fetch_batch_size"];
 	        this.toast_placement = source["toast_placement"];
 	        this.query_timeout = source["query_timeout"];
 	        this.connect_timeout = source["connect_timeout"];
 	        this.schema_timeout = source["schema_timeout"];
 	        this.view_mode = source["view_mode"];
-	        this.risk_highlight = source["risk_highlight"];
 	        this.minimap = source["minimap"];
 	        this.editor_focus_mode = source["editor_focus_mode"];
 	        this.editor_focus_width = source["editor_focus_width"];
@@ -3229,7 +3263,9 @@ export namespace utils {
 	        this.environment_safety_levels = source["environment_safety_levels"];
 	        this.launch_count = source["launch_count"];
 	        this.max_pooled_connections = source["max_pooled_connections"];
+	        this.conn_idle_timeout_min = source["conn_idle_timeout_min"];
 	        this.feedback_prompted_at = source["feedback_prompted_at"];
+	        this.feedback_snoozed_until_launch = source["feedback_snoozed_until_launch"];
 	        this.error_lens = source["error_lens"];
 	        this.sql_format = this.convertValues(source["sql_format"], SQLFormatPrefs);
 	        this.sql_editor_style = this.convertValues(source["sql_editor_style"], SQLEditorStyle);

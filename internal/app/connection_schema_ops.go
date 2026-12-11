@@ -43,6 +43,23 @@ func (s *ConnectionService) FetchTableColumns(profile *models.ConnectionProfile,
 	return d.FetchTableColumns(ctx, db, schema, table)
 }
 
+func (s *ConnectionService) FetchSchemaColumns(profile *models.ConnectionProfile, db *sql.DB, schema string) ([]*models.ColumnRef, error) {
+	if profile == nil || db == nil {
+		return nil, fmt.Errorf("no active connection")
+	}
+	d, ok := getDriver(profile.Driver)
+	if !ok {
+		return nil, fmt.Errorf("driver not found")
+	}
+
+	prefs := s.getPrefs()
+	ctx, cancel := context.WithTimeout(s.ctx, time.Duration(prefs.SchemaTimeout)*time.Second)
+	defer cancel()
+
+	s.logger.Info("fetching schema columns", "schema", schema)
+	return d.FetchSchemaColumns(ctx, db, schema)
+}
+
 func (s *ConnectionService) AlterTableColumn(profile *models.ConnectionProfile, db *sql.DB, schema, table string, old, updated models.ColumnDef) error {
 	if profile == nil || db == nil {
 		return fmt.Errorf("no active connection")

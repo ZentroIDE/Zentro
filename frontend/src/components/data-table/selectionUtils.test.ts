@@ -9,9 +9,12 @@ import {
     addColumnSelection,
     getArrowNavigationTarget,
     getColumnCellKeys,
+    getRectSelection,
+    getRowRangeKeys,
     getSelectedColumnIndexesFromCells,
     getVisualIndexRange,
     toggleColumnSelection,
+    type NavigationKey,
 } from './selectionUtils';
 import { DataColumnMeta } from './types';
 
@@ -143,6 +146,26 @@ describe('getArrowNavigationTarget', () => {
         ).toEqual({ rowKey: 'p:1', colIdx: 2 });
     });
 
+    it('jumps to the grid edges with ctrl, Home/End and pages', () => {
+        const current = { rowKey: 'p:0', columnKey: 'department' };
+        const nav = (key: NavigationKey, ctrl = false, pageSize = 1) =>
+            getArrowNavigationTarget({
+                key,
+                rowKeys,
+                columns: visibleColumns,
+                current,
+                ctrl,
+                pageSize,
+            });
+        expect(nav('ArrowDown', true)).toEqual({ rowKey: 'p:1', colIdx: 2 });
+        expect(nav('ArrowRight', true)).toEqual({ rowKey: 'p:0', colIdx: 0 });
+        expect(nav('End')).toEqual({ rowKey: 'p:0', colIdx: 0 });
+        expect(nav('Home', true)).toEqual({ rowKey: 'p:2', colIdx: 2 });
+        expect(nav('End', true)).toEqual({ rowKey: 'p:1', colIdx: 0 });
+        expect(nav('PageDown', false, 5)).toEqual({ rowKey: 'p:1', colIdx: 2 });
+        expect(nav('PageUp', false, 5)).toEqual({ rowKey: 'p:2', colIdx: 2 });
+    });
+
     it('starts at the first visible cell when the current cell is gone or unset', () => {
         expect(
             getArrowNavigationTarget({
@@ -160,5 +183,82 @@ describe('getArrowNavigationTarget', () => {
                 current: null,
             }),
         ).toBeNull();
+    });
+});
+
+describe('getRectSelection', () => {
+    const rowKeys = ['p:2', 'p:0', 'p:1'];
+    const visibleColumns = [{ columnKey: 'department' }, { columnKey: 'id' }];
+
+    it('selects the on-screen rectangle regardless of corner order', () => {
+        const expected = {
+            [makeCellKey('p:0', 'department')]: true,
+            [makeCellKey('p:0', 'id')]: true,
+            [makeCellKey('p:1', 'department')]: true,
+            [makeCellKey('p:1', 'id')]: true,
+        };
+        const corners = [
+            { rowKey: 'p:0', columnKey: 'department' },
+            { rowKey: 'p:1', columnKey: 'id' },
+        ];
+        expect(
+            getRectSelection({
+                rowKeys,
+                columns: visibleColumns,
+                anchor: corners[0],
+                target: corners[1],
+            }),
+        ).toEqual(expected);
+        expect(
+            getRectSelection({
+                rowKeys,
+                columns: visibleColumns,
+                anchor: corners[1],
+                target: corners[0],
+            }),
+        ).toEqual(expected);
+    });
+
+    it('returns null when a corner is not visible', () => {
+        expect(
+            getRectSelection({
+                rowKeys,
+                columns: visibleColumns,
+                anchor: { rowKey: 'gone', columnKey: 'id' },
+                target: { rowKey: 'p:0', columnKey: 'id' },
+            }),
+        ).toBeNull();
+    });
+});
+
+describe('getRowRangeKeys', () => {
+    const rowKeys = ['p:2', 'p:0', 'p:1'];
+    const rowIndexByKey = new Map(rowKeys.map((key, index) => [key, index]));
+
+    it('returns the on-screen rows between two keys, in either direction', () => {
+        expect(getRowRangeKeys(rowKeys, rowIndexByKey, 'p:2', 'p:1')).toEqual(rowKeys);
+        expect(getRowRangeKeys(rowKeys, rowIndexByKey, 'p:1', 'p:0')).toEqual(['p:0', 'p:1']);
+    });
+
+    it('returns null when an endpoint is not visible', () => {
+        expect(getRowRangeKeys(rowKeys, rowIndexByKey, 'p:2', 'gone')).toBeNull();
+    });
+});
+
+describe('getRectSelection with a row index', () => {
+    it('matches the indexOf path', () => {
+        const rowKeys = ['p:2', 'p:0', 'p:1'];
+        const params = {
+            rowKeys,
+            columns: [{ columnKey: 'id' }, { columnKey: 'name' }],
+            anchor: { rowKey: 'p:2', columnKey: 'id' },
+            target: { rowKey: 'p:0', columnKey: 'name' },
+        };
+        expect(
+            getRectSelection({
+                ...params,
+                rowIndexByKey: new Map(rowKeys.map((key, index) => [key, index])),
+            }),
+        ).toEqual(getRectSelection(params));
     });
 });

@@ -14,8 +14,6 @@ const sample: StatsSample = {
     latencyState: 'ok',
     rxBytesPerSec: 2048,
     txBytesPerSec: 512,
-    cpuPercent: 3.2,
-    memBytes: 210 * 1024 * 1024,
 };
 
 function setSample(next: StatsSample | null) {
@@ -32,7 +30,6 @@ describe('StatusBarStats', () => {
             enabled: true,
             showLatency: true,
             showNetwork: true,
-            showResources: true,
             intervalMs: 2000,
         });
     });
@@ -42,13 +39,13 @@ describe('StatusBarStats', () => {
         expect(screen.queryByTestId('status-bar-stats')).not.toBeInTheDocument();
     });
 
-    it('shows latency, traffic and resource use from a sample', () => {
+    it('shows latency and traffic from a sample', () => {
         render(<StatusBarStats />);
         setSample(sample);
 
         expect(screen.getByText('12 ms')).toBeInTheDocument();
         expect(screen.getByText(/↓ 2 KB\/s ↑ 512 B\/s/)).toBeInTheDocument();
-        expect(screen.getByText('CPU 3% · 210 MB')).toBeInTheDocument();
+        expect(screen.queryByText(/CPU/)).not.toBeInTheDocument();
     });
 
     it('hides each part when its toggle is off', () => {
@@ -60,7 +57,6 @@ describe('StatusBarStats', () => {
 
         act(() => useStatusBarStatsStore.getState().setShowLatency(false));
         expect(screen.queryByText('12 ms')).not.toBeInTheDocument();
-        expect(screen.getByText(/CPU/)).toBeInTheDocument();
     });
 
     it('renders nothing when stats are switched off', () => {
@@ -82,6 +78,6 @@ describe('StatusBarStats', () => {
         setSample({ ...sample, latencyMs: null, latencyState: 'none' });
         expect(screen.queryByText('busy')).not.toBeInTheDocument();
         expect(screen.queryByText('ping failed')).not.toBeInTheDocument();
-        expect(screen.getByText(/CPU/)).toBeInTheDocument();
+        expect(screen.getByText(/↓ 2 KB\/s/)).toBeInTheDocument();
     });
 });

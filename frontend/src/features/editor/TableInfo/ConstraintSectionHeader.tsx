@@ -22,7 +22,7 @@ export const ConstraintSectionHeader: React.FC<ConstraintSectionHeaderProps> = (
     disabled,
 }) => (
     <div className='flex items-center justify-between px-3 py-2 border-b border-border bg-muted/30'>
-        <div className='flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider'>
+        <div className='flex items-center gap-1.5 text-label font-semibold text-muted-foreground uppercase tracking-wider'>
             {icon}
             {label}
         </div>
@@ -32,7 +32,7 @@ export const ConstraintSectionHeader: React.FC<ConstraintSectionHeaderProps> = (
                 variant='ghost'
                 onClick={onAdd}
                 disabled={disabled}
-                className='h-6 px-2 text-[11px] gap-1 text-muted-foreground ui-interactive-surface'
+                className='h-6 px-2 text-label gap-1 text-muted-foreground ui-interactive-surface'
             >
                 <Plus size={10} />
                 {addLabel}

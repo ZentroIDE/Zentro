@@ -253,7 +253,7 @@ export const ConnectionForm: React.FC<ConnectionFormProps> = ({
                                 <TooltipProvider delayDuration={150}>
                                     <Tooltip>
                                         <TooltipTrigger asChild>
-                                            <span className='cursor-help text-muted-foreground/70'>
+                                            <span className='cursor-help text-muted-foreground'>
                                                 <HelpCircle size={11} />
                                             </span>
                                         </TooltipTrigger>
@@ -307,7 +307,7 @@ export const ConnectionForm: React.FC<ConnectionFormProps> = ({
                     </div>
                 </div>
 
-                <div className='mt-1 text-label font-semibold uppercase tracking-wide text-muted-foreground/80'>
+                <div className='mt-1 text-label font-semibold uppercase tracking-wide text-muted-foreground'>
                     Advanced
                 </div>
                 {requiresHost && (

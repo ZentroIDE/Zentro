@@ -10,6 +10,9 @@ const { captured, getTransactionStatus, emitLicenseStateChanged } = vi.hoisted((
         onSchemaDatabases: null,
         onSchemaError: null,
         onSchemaLoaded: null,
+        onSchemaSkeleton: null,
+        onSchemaCategory: null,
+        onSchemaCategoryError: null,
         onLicenseStateChanged: null,
         onQueryStarted: null,
         onQueryChunk: null,
@@ -138,6 +141,53 @@ describe('subscribeSchemaEvents', () => {
             'Failed to load schema for app: boom',
             expect.objectContaining({ dedupeKey: 'schema-error:p:app' }),
         );
+    });
+});
+
+describe('subscribeSchemaEvents progress', () => {
+    it('routes skeleton, category and category-error events into the store', () => {
+        const applySkeleton = vi.fn();
+        const mergeCategory = vi.fn();
+        const markCategoryError = vi.fn();
+        useSchemaStore.setState({ applySkeleton, mergeCategory, markCategoryError } as any);
+        subscribeSchemaEvents({ toast: { error: vi.fn() }, setDatabases: vi.fn() });
+
+        captured.onSchemaSkeleton!({
+            profileName: 'p',
+            dbName: 'app',
+            epoch: 3,
+            schemas: ['dbo'],
+            supportedCategories: ['tables'],
+        });
+        captured.onSchemaCategory!({
+            profileName: 'p',
+            dbName: 'app',
+            epoch: 3,
+            categories: ['tables'],
+            schemas: [{ Name: 'dbo' }],
+        });
+        captured.onSchemaCategoryError!({
+            profileName: 'p',
+            dbName: 'app',
+            epoch: 3,
+            categories: ['views'],
+        });
+
+        expect(applySkeleton).toHaveBeenCalledWith('p', 'app', 3, ['dbo'], ['tables']);
+        expect(mergeCategory).toHaveBeenCalledWith('p', 'app', 3, ['tables'], [{ Name: 'dbo' }]);
+        expect(markCategoryError).toHaveBeenCalledWith('p', 'app', 3, ['views']);
+    });
+
+    it('clears loading without a toast when the load was cancelled', () => {
+        const setLoading = vi.fn();
+        useSchemaStore.setState({ setLoading } as any);
+        const toast = { error: vi.fn() };
+        subscribeSchemaEvents({ toast, setDatabases: vi.fn() });
+
+        captured.onSchemaError!({ profileName: 'p', dbName: 'app', error: 'x', cancelled: true });
+
+        expect(setLoading).toHaveBeenCalledWith('p', 'app', false);
+        expect(toast.error).not.toHaveBeenCalled();
     });
 });
 

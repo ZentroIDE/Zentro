@@ -22,6 +22,12 @@ export interface SchemaAdapter {
         schema: string,
         table: string,
     ): Promise<KernelResult<models.ColumnDef[]>>;
+    /** Every column of every table/view in one schema, in a single round trip (field search). */
+    fetchSchemaColumns(
+        connectionID: string,
+        dbName: string,
+        schema: string,
+    ): Promise<KernelResult<models.ColumnRef[]>>;
     fetchTableRelationships(
         connectionID: string,
         dbName: string,

@@ -4,8 +4,10 @@ import React from 'react';
 import { Laptop } from 'lucide-react';
 import { SettingsClasses } from './SettingsStyles';
 import { SettingsSectionHeader } from './SettingsSectionHeader';
-import { SettingField, SettingToggle } from './SettingItem';
+import { SettingField, SettingGroupTitle, SettingToggle } from './SettingItem';
+import { useFocusModeStore, type FocusTabsMode } from '../../../stores/focusModeStore';
 import { useThemePresets } from '../../../lib/theme/themePresetRegistry';
+import type { EnvironmentIndicatorStyle } from '../../../stores/environmentIndicatorStore';
 import {
     Input,
     Select,
@@ -22,6 +24,8 @@ interface Props {
     theme: string;
     onThemeChange: (val: string) => void;
     resolvedTheme: 'light' | 'dark';
+    indicatorStyle: EnvironmentIndicatorStyle;
+    onIndicatorStyleChange: (val: EnvironmentIndicatorStyle) => void;
     fontSize: number;
     onFontSizeChange: (val: number) => void;
     minimap: boolean;
@@ -45,6 +49,8 @@ export const SettingsAppearance: React.FC<Props> = ({
     theme,
     onThemeChange,
     resolvedTheme,
+    indicatorStyle,
+    onIndicatorStyleChange,
     fontSize,
     onFontSizeChange,
     minimap,
@@ -63,6 +69,7 @@ export const SettingsAppearance: React.FC<Props> = ({
     themePresetDark,
     onThemePresetChange,
 }) => {
+    const focus = useFocusModeStore();
     const presets = useThemePresets();
     const lightPresets = presets.filter(preset => preset.appearance === 'light');
     const darkPresets = presets.filter(preset => preset.appearance === 'dark');
@@ -119,6 +126,26 @@ export const SettingsAppearance: React.FC<Props> = ({
                                     </SelectItem>
                                 ))}
                             </SelectGroup>
+                        </SelectContent>
+                    </Select>
+                </SettingField>
+
+                <SettingField
+                    label='Environment Indicator'
+                    helperText='How the window edge shows staging and production. Ring is a sharp outline; glow is a soft shadow that fades inward.'
+                >
+                    <Select
+                        value={indicatorStyle}
+                        onValueChange={val =>
+                            onIndicatorStyleChange(val as EnvironmentIndicatorStyle)
+                        }
+                    >
+                        <SelectTrigger variant='outline'>
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value='ring'>Ring</SelectItem>
+                            <SelectItem value='glow'>Glow</SelectItem>
                         </SelectContent>
                     </Select>
                 </SettingField>
@@ -210,6 +237,59 @@ export const SettingsAppearance: React.FC<Props> = ({
                         />
                         <span className='text-small text-muted-foreground'>Pixels</span>
                     </div>
+                </SettingField>
+
+                <SettingGroupTitle
+                    title='Focus Mode'
+                    description='What Focus Mode hides. Everything hidden stays reachable from the command palette.'
+                />
+                <SettingToggle
+                    title='Show Line Numbers'
+                    description='Keep line numbers in the editor gutter.'
+                    checked={focus.showLineNumbers}
+                    onCheckedChange={value => focus.setOption('showLineNumbers', value)}
+                />
+                <SettingToggle
+                    title='Hide Editor Toolbar'
+                    description='Hide the run, format and template buttons above the editor.'
+                    checked={focus.hideEditorToolbar}
+                    onCheckedChange={value => focus.setOption('hideEditorToolbar', value)}
+                />
+                <SettingToggle
+                    title='Hide Status Bar'
+                    description='Hide the status bar at the bottom of the window.'
+                    checked={focus.hideStatusBar}
+                    onCheckedChange={value => focus.setOption('hideStatusBar', value)}
+                />
+                <SettingToggle
+                    title='Hide Toolbar Left Actions'
+                    description='Hide the view mode, reload, scripts and branch buttons.'
+                    checked={focus.hideToolbarLeft}
+                    onCheckedChange={value => focus.setOption('hideToolbarLeft', value)}
+                />
+                <SettingToggle
+                    title='Hide Toolbar Right Actions'
+                    description='Hide the plan, update, settings and panel toggle buttons. Window controls stay.'
+                    checked={focus.hideToolbarRight}
+                    onCheckedChange={value => focus.setOption('hideToolbarRight', value)}
+                />
+                <SettingField
+                    label='Show Tabs'
+                    helperText='Whether Focus Mode shows all editor tabs, only the active one, or none.'
+                >
+                    <Select
+                        value={focus.showTabs}
+                        onValueChange={value => focus.setOption('showTabs', value as FocusTabsMode)}
+                    >
+                        <SelectTrigger variant='outline' className='max-w-48'>
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value='multiple'>Multiple</SelectItem>
+                            <SelectItem value='single'>Single</SelectItem>
+                            <SelectItem value='none'>None</SelectItem>
+                        </SelectContent>
+                    </Select>
                 </SettingField>
             </div>
         </div>

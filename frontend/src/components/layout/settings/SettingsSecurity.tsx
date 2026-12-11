@@ -85,7 +85,7 @@ export const SettingsSecurity: React.FC<Props> = ({
                                 <span className='text-small font-semibold text-foreground'>
                                     App Lock
                                 </span>
-                                <span className='rounded-full ui-surface-primary-subtle px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-primary'>
+                                <span className='rounded-full ui-surface-primary-subtle px-1.5 py-0.5 text-label font-semibold tracking-wide text-primary'>
                                     PRO
                                 </span>
                             </div>

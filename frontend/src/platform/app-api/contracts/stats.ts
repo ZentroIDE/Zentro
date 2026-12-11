@@ -16,9 +16,6 @@ export interface StatsSample {
     /** Zentro's own database traffic, not the whole machine's. */
     rxBytesPerSec: number;
     txBytesPerSec: number;
-    /** Share of the whole machine's CPU capacity, 0-100. */
-    cpuPercent: number;
-    memBytes: number;
 }
 
 export interface StatsAdapter {

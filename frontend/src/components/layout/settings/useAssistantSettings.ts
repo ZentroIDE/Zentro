@@ -16,6 +16,7 @@ export interface AssistantSettingsModel {
     hasConnection: boolean;
     setEnabled: (on: boolean) => void;
     setConnectionDisabled: (on: boolean) => void;
+    setOwnKey: (on: boolean) => void;
     setIncludeBodies: (on: boolean) => void;
     setIncludeConnectionDetails: (on: boolean) => void;
     setAllowReadData: (on: boolean) => void;
@@ -24,6 +25,7 @@ export interface AssistantSettingsModel {
     setAllowChanges: (on: boolean) => void;
     setAllowAudit: (on: boolean) => void;
     setAllowProduction: (on: boolean) => void;
+    setAllowProductionData: (on: boolean) => void;
     connectionId: string;
     selectProvider: (id: string) => void;
     selectModel: (model: string) => void;
@@ -69,6 +71,9 @@ export function useAssistantSettings(): AssistantSettingsModel {
             else ids.delete(id);
             void save({ ...settings, disabledConnectionIDs: [...ids] });
         },
+        setOwnKey: on => {
+            if (settings) void save({ ...settings, ownKey: on });
+        },
         setIncludeBodies: on => {
             if (settings) void save({ ...settings, includeBodies: on });
         },
@@ -93,6 +98,9 @@ export function useAssistantSettings(): AssistantSettingsModel {
         },
         setAllowProduction: on => {
             if (settings) void save({ ...settings, allowProduction: on });
+        },
+        setAllowProductionData: on => {
+            if (settings) void save({ ...settings, allowProductionData: on });
         },
         connectionId: profile?.id ?? '',
         selectProvider: id => void selectProvider(id),

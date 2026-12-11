@@ -27,6 +27,8 @@ export interface SearchModeDescriptor {
     /** Accessible dialog title (rendered sr-only). */
     dialogTitle: string;
     Results: React.ComponentType<SearchModeResultsProps>;
-    /** Optional overlay rendered inside the input row (e.g. schema kind toggles). */
+    /** Optional content rendered inside the input row (e.g. the active DB name). */
     InputAccessory?: React.ComponentType<{ onReplaceQuery: (query: string) => void }>;
+    /** Optional strip rendered between the input row and the results (e.g. schema kind chips). */
+    BelowInput?: React.ComponentType;
 }

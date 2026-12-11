@@ -126,6 +126,7 @@ export function SettingsMCPServer({
                             </Button>
                         )}
                         <Button
+                            variant='secondary'
                             type='button'
                             disabled={busy || !running || !row.found}
                             onClick={() => connect(client)}

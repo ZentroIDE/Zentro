@@ -56,7 +56,7 @@ export const WizardStorageField: React.FC<WizardStorageFieldProps> = ({
                 </Button>
             </div>
             <div
-                className='mt-1 truncate text-label text-muted-foreground/70'
+                className='mt-1 truncate text-label text-muted-foreground'
                 title={storagePathPreview || undefined}
             >
                 {storagePathPreview || 'Uses the app default location.'}

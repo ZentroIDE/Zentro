@@ -7,7 +7,7 @@
 <p align="center">The free, cross-platform SQL IDE for anyone who works with data —<br>developers, analysts, and database operators alike.</p>
 
 <p align="center">
-  <img alt="Release" src="https://img.shields.io/badge/release-v0.10.0-2ea44f">
+  <img alt="Release" src="https://img.shields.io/badge/release-v0.11.0-2ea44f">
   <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-blue">
   <img alt="Go" src="https://img.shields.io/badge/Go-1.25+-00ADD8?logo=go">
   <img alt="Wails" src="https://img.shields.io/badge/Wails-v2-orange">
@@ -44,7 +44,7 @@ Built with a Go + Wails backend and a React + TypeScript frontend.
 
 ## Screenshots
 
-![Zentro SQL editor with schema-aware autocomplete, the schema explorer and a record panel](docs/images/screenshot-editor.png)
+![Zentro SQL editor suggesting JOINs from foreign keys, next to the schema explorer](docs/images/screenshot-editor.png)
 
 ## Download
 
@@ -53,7 +53,7 @@ Prefer a binary built in the open from this exact source? Each [release](https:/
 also carries unsigned Community Edition files (`zentro-ce-*`) built by GitHub Actions in this repository, with
 `SHA256SUMS-ce.txt`; the release notes explain the difference.
 
-Current stable release: **v0.10.0** (October 23, 2026).  
+Current stable release: **v0.11.0** (December 11, 2026).  
 See [CHANGELOG.md](CHANGELOG.md) for release notes.
 
 ## Request a database provider

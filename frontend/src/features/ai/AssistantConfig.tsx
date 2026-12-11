@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import React, { useState } from 'react';
-import { Button, Input } from '../../components/ui';
+import { Button, Input, Switch } from '../../components/ui';
 import { useAISettingsStore } from '../../stores/aiSettingsStore';
 import { activeAIProvider, chatProviders } from '../../lib/aiAssistant';
 
@@ -15,6 +15,7 @@ export function AssistantConfig() {
     const selectProvider = useAISettingsStore(state => state.selectProvider);
     const testProvider = useAISettingsStore(state => state.testProvider);
     const clearKey = useAISettingsStore(state => state.clearKey);
+    const save = useAISettingsStore(state => state.save);
     const [draft, setDraft] = useState('');
 
     if (!settings) return null;
@@ -33,10 +34,10 @@ export function AssistantConfig() {
                         <Button
                             key={item.id}
                             type='button'
-                            variant={item.id === provider?.id ? 'default' : 'outline'}
+                            variant={item.id === provider?.id ? 'default' : 'ghost'}
                             aria-pressed={item.id === provider?.id}
                             disabled={busy || cloudLocked}
-                            className='flex-1'
+                            className=''
                             onClick={() => void selectProvider(item.id)}
                         >
                             {item.label}
@@ -55,17 +56,19 @@ export function AssistantConfig() {
                 <div className='flex flex-col gap-1.5'>
                     <p className='text-label text-muted-foreground'>API key</p>
                     <div className='flex gap-1.5'>
-                        <Input
-                            type='password'
-                            value={draft}
-                            placeholder={
-                                provider.hasKey
-                                    ? `Saved ${provider.keyHint}. Paste to replace`
-                                    : `${provider.label} API key`
-                            }
-                            aria-label={`${provider.label} API key`}
-                            onChange={event => setDraft(event.target.value)}
-                        />
+                        {(settings.ownKey || !provider.hasKey) && (
+                            <Input
+                                type='password'
+                                value={draft}
+                                placeholder={
+                                    provider.hasKey
+                                        ? `Saved ${provider.keyHint}. Paste to replace`
+                                        : `${provider.label} API key`
+                                }
+                                aria-label={`${provider.label} API key`}
+                                onChange={event => setDraft(event.target.value)}
+                            />
+                        )}
                         <Button
                             type='button'
                             variant='outline'
@@ -96,6 +99,21 @@ export function AssistantConfig() {
                                 Clear key
                             </Button>
                         )}
+                    </div>
+                    <div className='flex items-center justify-between gap-3'>
+                        <p className='text-label text-muted-foreground'>
+                            {settings.ownKey
+                                ? 'This project uses its own key.'
+                                : 'Shared by every project on this computer.'}
+                        </p>
+                        <Switch
+                            checked={settings.ownKey}
+                            disabled={busy}
+                            aria-label='Use a separate key for this project'
+                            onCheckedChange={checked =>
+                                void save({ ...settings, ownKey: Boolean(checked) })
+                            }
+                        />
                     </div>
                 </div>
             )}

@@ -14,8 +14,6 @@ function renderSection(overrides: Partial<React.ComponentProps<typeof SettingsSt
         onShowLatencyChange: vi.fn(),
         showNetwork: true,
         onShowNetworkChange: vi.fn(),
-        showResources: true,
-        onShowResourcesChange: vi.fn(),
         intervalMs: 2000 as const,
         onIntervalMsChange: vi.fn(),
         ...overrides,
@@ -31,12 +29,10 @@ describe('SettingsStatusBar', () => {
         fireEvent.click(screen.getByRole('switch', { name: 'Show live stats' }));
         fireEvent.click(screen.getByRole('switch', { name: 'Database latency' }));
         fireEvent.click(screen.getByRole('switch', { name: 'Network traffic' }));
-        fireEvent.click(screen.getByRole('switch', { name: 'CPU and memory' }));
 
         expect(props.onEnabledChange).toHaveBeenCalledWith(false);
         expect(props.onShowLatencyChange).toHaveBeenCalledWith(false);
         expect(props.onShowNetworkChange).toHaveBeenCalledWith(false);
-        expect(props.onShowResourcesChange).toHaveBeenCalledWith(false);
     });
 
     it('marks the current interval as pressed and changes it on click', () => {
@@ -55,7 +51,7 @@ describe('SettingsStatusBar', () => {
         expect(screen.getByRole('switch', { name: 'Show live stats' })).toBeEnabled();
         expect(screen.getByRole('switch', { name: 'Database latency' })).toBeDisabled();
         expect(screen.getByRole('switch', { name: 'Network traffic' })).toBeDisabled();
-        expect(screen.getByRole('switch', { name: 'CPU and memory' })).toBeDisabled();
+        expect(screen.queryByRole('switch', { name: 'CPU and memory' })).not.toBeInTheDocument();
         expect(screen.getByRole('button', { name: '1s' })).toBeDisabled();
     });
 });

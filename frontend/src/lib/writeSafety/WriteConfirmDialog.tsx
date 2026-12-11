@@ -9,6 +9,8 @@ import {
     DialogHeader,
     DialogTitle,
 } from '../../components/ui';
+import { cn } from '../cn';
+import { getEnvironmentSafetyClasses } from '../projects';
 import type { QueryPreflightResult } from './safetyPreflight';
 import type { WriteSafetyDecision } from './writeSafety';
 import { WriteConfirmContent } from './WriteConfirmContent';
@@ -41,6 +43,8 @@ interface WriteConfirmDialogProps {
     largePreviewSupported?: boolean;
     largePreviewLoading?: boolean;
     environmentKey?: string | null;
+    /** Holds Confirm disabled while the caller is still gathering context (e.g. relationship check). */
+    confirmBlocked?: boolean;
     showSecondaryCta?: boolean;
     secondaryCtaLabel?: string;
     onSecondaryCta?: () => void;
@@ -70,6 +74,7 @@ export const WriteConfirmDialog: React.FC<WriteConfirmDialogProps> = ({
     largePreviewSupported,
     largePreviewLoading,
     environmentKey,
+    confirmBlocked,
     showSecondaryCta,
     secondaryCtaLabel,
     onSecondaryCta,
@@ -92,8 +97,12 @@ export const WriteConfirmDialog: React.FC<WriteConfirmDialogProps> = ({
         (!preflight && decision?.requiresDoubleConfirm),
     );
 
+    // Anything that can flip while the dialog is open must be folded in here:
+    // the footer below is memoized on confirmDisabled, so a flag read only
+    // inside the footer closure would freeze at its value on open.
     const confirmDisabled =
         loading ||
+        Boolean(confirmBlocked) ||
         Boolean(preflight?.requiresProductionUnlock && !preflight.productionUnlock.unlocked) ||
         (requiresTextInput && inputConfirmDisabled) ||
         Boolean(preflight?.requiresCooldown && cooldownLeft > 0);
@@ -133,7 +142,12 @@ export const WriteConfirmDialog: React.FC<WriteConfirmDialogProps> = ({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className='p-0 max-w-xl max-h-[90vh] overflow-hidden'>
+            <DialogContent
+                className={cn(
+                    'p-0 max-w-xl max-h-[90vh] overflow-hidden',
+                    getEnvironmentSafetyClasses(environmentKey)?.dialogBgClass,
+                )}
+            >
                 <DialogHeader>
                     <DialogTitle>{title}</DialogTitle>
                 </DialogHeader>
@@ -160,7 +174,7 @@ export const WriteConfirmDialog: React.FC<WriteConfirmDialogProps> = ({
                     {showSecondaryCta && secondaryCtaLabel && onSecondaryCta ? (
                         <Button
                             variant='ghost'
-                            size='sm'
+                            size='default'
                             className='mr-auto'
                             onClick={onSecondaryCta}
                             disabled={secondaryCtaDisabled}

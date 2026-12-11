@@ -80,7 +80,9 @@ describe('KeysView', () => {
             />,
         );
 
-        fireEvent.click(screen.getByText('Indexes'));
+        // Radix's TabsTrigger activates on mousedown (and on focus, in its
+        // default "automatic" activation mode) — not click.
+        fireEvent.mouseDown(screen.getByText('Indexes'));
 
         expect(handleActiveTabChange).toHaveBeenCalledWith('indexes' satisfies KeysPanelId);
     });

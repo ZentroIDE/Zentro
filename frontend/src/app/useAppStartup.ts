@@ -4,7 +4,10 @@ import { useCallback } from 'react';
 import type { ToastApi } from '../components/layout/Toast';
 import { useAppEventBridge } from '../features/app-runtime/useAppEventBridge';
 import { useAppZoom } from '../features/app-runtime/useAppZoom';
-import { useBeforeCloseGuard } from '../features/app-runtime/useBeforeCloseGuard';
+import {
+    useBeforeCloseGuard,
+    type CloseGuardReason,
+} from '../features/app-runtime/useBeforeCloseGuard';
 import { useFeedbackPrompt } from '../features/app-runtime/useFeedbackPrompt';
 import { useLogEventBridge } from '../features/app-runtime/useLogEventBridge';
 import { useStartupPhase } from '../features/app-runtime/useStartupPhase';
@@ -20,7 +23,7 @@ import { useActivityPanelRegistration } from './useActivityPanelRegistration';
 import { useTerminalPanelRegistration } from './useTerminalPanelRegistration';
 
 interface UseAppStartupOptions {
-    onBeforeClose: () => void;
+    onBeforeClose: (reason: CloseGuardReason) => void;
     toast: ToastApi;
 }
 

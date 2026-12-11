@@ -94,7 +94,7 @@ export function ChatHistoryPopover({
                     <Button
                         type='button'
                         variant='default'
-                        size='sm'
+                        size='default'
                         onClick={() => {
                             setOpen(false);
                             reset();

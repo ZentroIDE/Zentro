@@ -55,7 +55,7 @@ export const SettingsNotifications: React.FC<Props> = ({
                     <div className='flex flex-wrap items-center gap-2'>
                         <Button
                             type='button'
-                            size='sm'
+                            size='default'
                             variant='ghost'
                             tone={'success'}
                             onClick={() => onTestNotification('success')}
@@ -64,7 +64,7 @@ export const SettingsNotifications: React.FC<Props> = ({
                         </Button>
                         <Button
                             type='button'
-                            size='sm'
+                            size='default'
                             variant='ghost'
                             tone={'destructive'}
                             onClick={() => onTestNotification('error')}
@@ -73,7 +73,7 @@ export const SettingsNotifications: React.FC<Props> = ({
                         </Button>
                         <Button
                             type='button'
-                            size='sm'
+                            size='default'
                             variant='ghost'
                             tone={'neutral'}
                             onClick={() => onTestNotification('info')}

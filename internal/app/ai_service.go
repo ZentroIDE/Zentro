@@ -34,6 +34,7 @@ type AISettingsView struct {
 	AllowChanges             bool               `json:"allowChanges"`
 	AllowAudit               bool               `json:"allowAudit"`
 	AllowProduction          bool               `json:"allowProduction"`
+	AllowProductionData      bool               `json:"allowProductionData"`
 	ConnectionDisabled       bool               `json:"connectionDisabled"`
 	KeyHint                  string             `json:"keyHint"`
 	HasKey                   bool               `json:"hasKey"`
@@ -41,6 +42,7 @@ type AISettingsView struct {
 	MCPAvailable             bool               `json:"mcpAvailable"`
 	Airgap                   bool               `json:"airgap"`
 	Production               bool               `json:"production"`
+	OwnKey                   bool               `json:"ownKey"`
 	Providers                []AIProviderStatus `json:"providers"`
 }
 
@@ -156,6 +158,7 @@ type AIService struct {
 	settingsPath      string
 	catalogFn         func(ctx context.Context, schema string, includeBodies, refresh bool) (ai.Catalog, error)
 	emitter           EventEmitter
+	appCtx            context.Context // the Wails context; events from MCP calls have no request context
 	sessionsDir       string
 
 	grantMu sync.Mutex
@@ -172,6 +175,8 @@ type AIService struct {
 	// in tests.
 	mcp        aiMCPServer
 	mcpTokenFn func() (string, error)
+	// mcpListenAddr replaces the fixed address in tests, which must not collide with a running Zentro.
+	mcpListenAddr string
 
 	cacheMu  sync.Mutex
 	cacheKey string
@@ -238,8 +243,8 @@ func (s *AIService) SetSettings(next ProjectAISettings) (AISettingsView, error) 
 		}
 	}
 	// Model ids are cached by ListModels. The UI cannot write them, so keep the stored list.
-	next.KnownModels = file.Projects[projectID].KnownModels
-	file.Projects[projectID] = next
+	next.KnownModels = file.effective(projectID).KnownModels
+	file.setProject(projectID, next)
 	if err := saveAISettings(path, file); err != nil {
 		return AISettingsView{}, err
 	}
@@ -257,7 +262,7 @@ func (s *AIService) SaveKey(secret, host string) (AISettingsView, error) {
 	if strings.TrimSpace(host) == "" {
 		host = ai.EndpointHost(settings.BaseURL)
 	}
-	if err := ai.SaveProviderKey(projectID, host, secret); err != nil {
+	if err := ai.SaveProviderKey(aiKeyScope(settings, projectID), host, secret); err != nil {
 		return AISettingsView{}, err
 	}
 	return s.GetSettings()
@@ -274,7 +279,7 @@ func (s *AIService) ClearKey(host string) (AISettingsView, error) {
 	if strings.TrimSpace(host) == "" {
 		host = ai.EndpointHost(settings.BaseURL)
 	}
-	if err := ai.DeleteProviderKey(projectID, host); err != nil {
+	if err := deleteAIKey(settings, projectID, host); err != nil {
 		return AISettingsView{}, err
 	}
 	settings = forgetProviderModels(settings, host)
@@ -298,14 +303,15 @@ func (s *AIService) ListModels(ctx context.Context, host string) (AIModelCatalog
 	if s.airgap != nil && s.airgap() {
 		return AIModelCatalog{}, fmt.Errorf("this license keeps the assistant on this computer")
 	}
-	if environmentIsProduction(s.envKey()) {
-		return AIModelCatalog{}, fmt.Errorf("production connections can only use a model on this computer")
-	}
 	projectID, err := s.projectID()
 	if err != nil {
 		return AIModelCatalog{}, err
 	}
-	key, err := ai.LoadProviderKey(projectID, ai.EndpointHost(preset.BaseURL))
+	settings, _, err := s.readSettings()
+	if err != nil {
+		return AIModelCatalog{}, err
+	}
+	key, err := loadAIKey(settings, projectID, ai.EndpointHost(preset.BaseURL))
 	if err != nil {
 		return AIModelCatalog{}, err
 	}
@@ -340,7 +346,7 @@ func (s *AIService) chooseModel(projectID, host string, ids []string, hint strin
 	if err != nil {
 		return err
 	}
-	settings := file.Projects[projectID]
+	settings := file.effective(projectID)
 	if !strings.EqualFold(ai.EndpointHost(settings.BaseURL), host) {
 		return nil
 	}
@@ -349,7 +355,7 @@ func (s *AIService) chooseModel(projectID, host string, ids []string, hint strin
 		return nil
 	}
 	settings.Model = picked
-	file.Projects[projectID] = settings
+	file.setProject(projectID, settings)
 	return saveAISettings(path, file)
 }
 
@@ -373,7 +379,7 @@ func (s *AIService) readSettings() (ProjectAISettings, string, error) {
 	if err != nil {
 		return ProjectAISettings{}, "", err
 	}
-	return file.Projects[projectID], projectID, nil
+	return file.effective(projectID), projectID, nil
 }
 
 // rememberModels caches the ids a host returned so the list survives a restart.
@@ -382,9 +388,9 @@ func (s *AIService) rememberModels(projectID, host string, ids []string) error {
 	if err != nil {
 		return err
 	}
-	settings := file.Projects[projectID]
+	settings := file.effective(projectID)
 	settings.KnownModels = withKnownModels(settings.KnownModels, host, ids)
-	file.Projects[projectID] = settings
+	file.setProject(projectID, settings)
 	return saveAISettings(path, file)
 }
 
@@ -437,7 +443,7 @@ func (s *AIService) writeSettings(projectID string, settings ProjectAISettings) 
 	if err != nil {
 		return err
 	}
-	file.Projects[projectID] = settings
+	file.setProject(projectID, settings)
 	return saveAISettings(path, file)
 }
 
@@ -473,12 +479,12 @@ func (s *AIService) connectionDisabled(settings ProjectAISettings) bool {
 }
 
 func (s *AIService) view(settings ProjectAISettings, projectID string) AISettingsView {
-	secret, _ := ai.LoadProviderKey(projectID, ai.EndpointHost(settings.BaseURL))
+	secret, _ := loadAIKey(settings, projectID, ai.EndpointHost(settings.BaseURL))
 	activeHost := strings.ToLower(ai.EndpointHost(settings.BaseURL))
 	providers := make([]AIProviderStatus, 0, len(ai.ProviderPresets()))
 	for _, preset := range ai.ProviderPresets() {
 		host := ai.EndpointHost(preset.BaseURL)
-		key, _ := ai.LoadProviderKey(projectID, host)
+		key, _ := loadAIKey(settings, projectID, host)
 		active := strings.ToLower(host) == activeHost && host != ""
 		// No model is assumed. The one in use is the active provider's own. For
 		// the others it is the best pick from the list that host last returned.
@@ -514,6 +520,7 @@ func (s *AIService) view(settings ProjectAISettings, projectID string) AISetting
 		AllowChanges:             settings.AllowChanges,
 		AllowAudit:               settings.AllowAudit,
 		AllowProduction:          settings.AllowProduction,
+		AllowProductionData:      settings.AllowProductionData,
 		ConnectionDisabled:       s.connectionDisabled(settings),
 		KeyHint:                  ai.KeyHint(secret),
 		HasKey:                   secret != "",
@@ -521,6 +528,7 @@ func (s *AIService) view(settings ProjectAISettings, projectID string) AISetting
 		MCPAvailable:             false,
 		Airgap:                   s.airgap != nil && s.airgap(),
 		Production:               environmentIsProduction(s.envKey()),
+		OwnKey:                   settings.OwnKey,
 		Providers:                providers,
 	}
 }

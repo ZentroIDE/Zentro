@@ -7,6 +7,19 @@ import { ResultPanelToolbar } from './ResultPanelToolbar';
 import { WritePreviewBanner } from './WritePreviewBanner';
 import type { ResultPanelViewStateDeps } from './types';
 
+/**
+ * Rows fetched so far, counted from the first row of the result. Only a sliding window of them
+ * (WINDOW_SIZE) stays in memory, so `windowStartOffset` rows scrolled out of it still count —
+ * the row-number column shows absolute positions, and the status bar has to agree with it.
+ */
+export function loadedRowCount(
+    windowStartOffset: number | undefined,
+    windowRows: number,
+    draftRows: number,
+): number {
+    return (windowStartOffset ?? 0) + windowRows + draftRows;
+}
+
 export function useResultPanelViewState({
     result,
     generatedKind,
@@ -130,7 +143,7 @@ export function useResultPanelViewState({
     const visibleRowCount = quickFilter.trim()
         ? visibleRows
         : result
-          ? result.rows.length + draftRows.length
+          ? loadedRowCount(result.windowStartOffset, result.rows.length, draftRows.length)
           : 0;
 
     return {

@@ -52,7 +52,7 @@ export const StatusBarActivity: React.FC = () => {
                 <Button
                     variant='ghost'
                     size='micro'
-                    className={cn('gap-1.5 text-background!', interactiveTransparentHover)}
+                    className={cn('gap-1.5 text-inherit!', interactiveTransparentHover)}
                     aria-label='Open Activity panel'
                     title={`Open Activity panel (${hint})`}
                     onClick={openActivityPanel}
@@ -64,8 +64,8 @@ export const StatusBarActivity: React.FC = () => {
                     <Progress
                         value={latestPct}
                         size='sm'
-                        className='w-12 shrink-0 bg-background/25'
-                        fillClassName='bg-background/90!'
+                        className='w-12 shrink-0 bg-current/25'
+                        fillClassName='bg-current/90!'
                         label={`${latestJob.title} progress`}
                     />
                 </Button>

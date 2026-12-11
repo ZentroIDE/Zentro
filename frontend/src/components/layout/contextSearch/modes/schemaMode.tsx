@@ -14,7 +14,7 @@ import { getErrorMessage } from '../../../../lib/errors';
 import { onSchemaLoaded } from '../../../../lib/events';
 import { CommandEmpty } from '../../../ui';
 import { useToast } from '../../Toast';
-import { ObjectKindToggleBar } from '../ObjectKindToggleBar';
+import { ObjectKindScopeControls, ObjectKindToggleBar } from '../ObjectKindToggleBar';
 import { SearchResultContextMenu, type ContextSearchAction } from '../SearchResultContextMenu';
 import { SearchResultRow } from '../SearchResultRow';
 import { useContextSearchMenuActions } from '../useContextSearchMenuActions';
@@ -26,27 +26,44 @@ interface ItemContextMenu {
     item: SearchItem;
 }
 
-const SchemaKindToggleBar: React.FC = () => {
+const SchemaScopeControls: React.FC = () => {
     const activeProfile = useConnectionStore(state => state.activeProfile);
-    const enabledKinds = useContextSearchKindStore(state => state.enabledKinds);
     const showAllKinds = useContextSearchKindStore(state => state.showAllKinds);
-    const toggleKind = useContextSearchKindStore(state => state.toggleKind);
     const toggleShowAllKinds = useContextSearchKindStore(state => state.toggleShowAllKinds);
 
     return (
-        <ObjectKindToggleBar
+        <ObjectKindScopeControls
             dbName={activeProfile?.db_name || ''}
             showAllKinds={showAllKinds}
-            enabledKinds={enabledKinds}
-            onToggleKind={toggleKind}
             onToggleShowAllKinds={toggleShowAllKinds}
         />
     );
 };
 
-const SchemaResults: React.FC<SearchModeResultsProps> = ({ query, onClose }) => {
+const SchemaKindToggleBar: React.FC = () => {
+    const enabledKinds = useContextSearchKindStore(state => state.enabledKinds);
+    const showAllKinds = useContextSearchKindStore(state => state.showAllKinds);
+    const toggleKind = useContextSearchKindStore(state => state.toggleKind);
+
+    return (
+        <ObjectKindToggleBar
+            showAllKinds={showAllKinds}
+            enabledKinds={enabledKinds}
+            onToggleKind={toggleKind}
+        />
+    );
+};
+
+// Rows rendered per search. Every row is a cmdk item, so a few hundred of them re-rendering on
+// each keystroke is what made typing lag; narrowing the query reveals the rest.
+const MAX_RESULTS = 50;
+
+const SchemaResults: React.FC<SearchModeResultsProps> = ({ query: typedQuery, onClose }) => {
     const { toast } = useToast();
-    const { activeProfile, isConnected } = useConnectionStore();
+    // Deferred so the input stays responsive while the list catches up.
+    const query = React.useDeferredValue(typedQuery);
+    const activeProfile = useConnectionStore(state => state.activeProfile);
+    const isConnected = useConnectionStore(state => state.isConnected);
     const setTree = useSchemaStore(state => state.setTree);
     const setLoading = useSchemaStore(state => state.setLoading);
     const addTab = useEditorStore(state => state.addTab);
@@ -85,19 +102,29 @@ const SchemaResults: React.FC<SearchModeResultsProps> = ({ query, onClose }) => 
         };
     }, [dbName, profileName, setLoading, setTree]);
 
-    const allItems = React.useMemo(() => buildItems(schemas), [schemas]);
+    // Overloaded functions arrive once per signature but are opened by name, so identical rows
+    // are noise; they also share a cmdk value, which highlights every copy at once.
+    const allItems = React.useMemo(() => {
+        const seen = new Set<string>();
+        return buildItems(schemas).filter(item => {
+            const key = `${item.kind}:${item.qualifiedName}`;
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+        });
+    }, [schemas]);
 
     const filtered = React.useMemo(() => {
         const normalizedQuery = query.trim().toLowerCase();
         const base = allItems.filter(item => enabledKinds.has(item.kind));
-        if (!normalizedQuery) return base.slice(0, 400);
+        if (!normalizedQuery) return base.slice(0, MAX_RESULTS);
 
         return base
             .map(item => ({ item, score: fuzzyScore(normalizedQuery, item.keywords) }))
             .filter(entry => entry.score > 0)
             .sort((left, right) => right.score - left.score)
             .map(entry => entry.item)
-            .slice(0, 400);
+            .slice(0, MAX_RESULTS);
     }, [allItems, enabledKinds, query]);
 
     const { runItemAction } = useContextSearchMenuActions({
@@ -109,6 +136,21 @@ const SchemaResults: React.FC<SearchModeResultsProps> = ({ query, onClose }) => 
         onClose,
         toast,
     });
+
+    // Stable handlers so the memoized rows below do not re-render on every keystroke.
+    const runItemActionRef = React.useRef(runItemAction);
+    runItemActionRef.current = runItemAction;
+    const handleSelect = React.useCallback((item: SearchItem) => {
+        void runItemActionRef.current(item, 'browse');
+    }, []);
+    const handleRowContextMenu = React.useCallback(
+        (event: React.MouseEvent<HTMLDivElement>, item: SearchItem) => {
+            event.preventDefault();
+            event.stopPropagation();
+            setContextMenu({ x: event.clientX, y: event.clientY, item });
+        },
+        [],
+    );
 
     const emptyMessage = React.useMemo(() => {
         if (!isConnected || !activeProfile) return 'No active connection';
@@ -124,18 +166,8 @@ const SchemaResults: React.FC<SearchModeResultsProps> = ({ query, onClose }) => 
                 <SearchResultRow
                     key={item.id}
                     item={item}
-                    onSelect={selectedItem => {
-                        void runItemAction(selectedItem, 'browse');
-                    }}
-                    onContextMenu={(event, selectedItem) => {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        setContextMenu({
-                            x: event.clientX,
-                            y: event.clientY,
-                            item: selectedItem,
-                        });
-                    }}
+                    onSelect={handleSelect}
+                    onContextMenu={handleRowContextMenu}
                 />
             ))}
 
@@ -162,5 +194,6 @@ export const schemaMode: SearchModeDescriptor = {
     placeholder: 'Search tables, views, functions... (? for more scopes), esc to close',
     dialogTitle: 'Search',
     Results: SchemaResults,
-    InputAccessory: SchemaKindToggleBar,
+    InputAccessory: SchemaScopeControls,
+    BelowInput: SchemaKindToggleBar,
 };

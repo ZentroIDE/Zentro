@@ -4,6 +4,8 @@
 
 Reference: `docs/adr/0005-design-system-contract.md` for the primitive-enforcement ADR.
 Reference: `docs/ui-interaction-contract.md` for semantic interaction-state rules and usage.
+Reference: `docs/rules/ui-patterns.md` for which `Button` variant to use, when a shape is a pill vs.
+an outline vs. a tab, and the feedback/confirm pattern per kind of moment.
 Release workflow: `docs/design-system-changelog.md` + `docs/design-system-release-template.md`.
 
 ## Rules
@@ -28,6 +30,8 @@ Current allowlist:
 - `components/layout/OverlayDialog.test.tsx`
 - `components/ui/Input.tsx`
 - `components/ui/textarea.tsx`
+- `components/ui/chip.tsx`
+- `components/ui/segmented-control.tsx`
 
 ## Guardrails
 Run:
@@ -39,6 +43,10 @@ Guardrails enforce:
 - No direct Radix imports outside `components/ui`
 - No legacy layout dialog wrappers
 - Native-control violations for non-allowlisted files
+- `docs/rules/ui-patterns.md`'s rules (`scripts/check-ui-patterns.mjs`, AST-based): every
+  `Button` sets an explicit `variant` and a current (non-legacy) `size`; at most one
+  `variant='default'` per dialog footer/action group; a pill shape, a hand-rolled tab, an
+  ad-hoc spinner, or a raw error in a toast outside `components/ui`
 
 ## Sidebar Architecture Policy
 - Primary/secondary sidebar shells must render panels from internal `SidebarPanelRegistry`.

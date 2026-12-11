@@ -21,6 +21,7 @@ export function createSettingsRestAdapter(client: RestHttpClient): SettingsAdapt
             ),
         shouldPromptForFeedback: () => client.call<boolean>('/settings/should-prompt-for-feedback'),
         markFeedbackPrompted: () => client.call<void>('/settings/mark-feedback-prompted'),
+        snoozeFeedbackPrompt: () => client.call<void>('/settings/snooze-feedback-prompt'),
         submitFeedback: (rating: number, comment: string) =>
             client.call<void>('/settings/submit-feedback', { rating, comment }),
     });

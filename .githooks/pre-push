@@ -6,5 +6,9 @@ if [ "${SKIP_PRE_PUSH_CHECKS:-0}" = "1" ]; then
   exit 0
 fi
 
-echo "Pre-push checks are enforced during pre-commit."
-exit 0
+if ! command -v npm >/dev/null 2>&1; then
+  echo "npm is required to run pre-push checks."
+  exit 1
+fi
+
+npm run verify:push

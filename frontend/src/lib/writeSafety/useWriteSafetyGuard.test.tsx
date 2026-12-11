@@ -423,6 +423,45 @@ describe('useWriteSafetyGuard notice', () => {
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
+    it('opens before a pending notice settles, holding Execute until it does', async () => {
+        let settle: (notice: WriteGuardNotice | null) => void = () => {};
+        const pending = new Promise<WriteGuardNotice | null>(resolve => {
+            settle = resolve;
+        });
+        function PendingHarness() {
+            const { guardSql, modals } = useWriteSafetyGuard('dev');
+            return (
+                <>
+                    <button
+                        onClick={() =>
+                            void guardSql('DELETE FROM orders WHERE order_id = 10250;', 'Execute', {
+                                notice: pending,
+                            })
+                        }
+                    >
+                        Guard
+                    </button>
+                    {modals}
+                </>
+            );
+        }
+        render(<PendingHarness />);
+        await open();
+
+        expect(screen.getByText('Confirm Destructive Write')).toBeInTheDocument();
+        expect(screen.getByText(/Checking rows that reference these/)).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Execute on Development/i })).toBeDisabled();
+
+        await act(async () => {
+            settle(makeNotice());
+            await pending;
+        });
+
+        expect(screen.getByText('Rows in other tables reference these rows.')).toBeInTheDocument();
+        expect(screen.queryByText(/Checking rows that reference these/)).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Execute on Development/i })).toBeEnabled();
+    });
+
     it('lets the notice close the dialog as a cancel, for an action that leads elsewhere', async () => {
         const onResult = vi.fn();
         render(<NoticeHarness environmentKey='dev' notice={makeNotice()} onResult={onResult} />);

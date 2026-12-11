@@ -4,8 +4,9 @@ import React from 'react';
 import { Bug } from 'lucide-react';
 import { SettingsClasses } from './SettingsStyles';
 import { SettingsSectionHeader } from './SettingsSectionHeader';
+import { SettingAction } from './SettingItem';
 import { Button } from '../../ui';
-import { showFeedbackPromptToast } from '../../../features/app-runtime/FeedbackPromptToast';
+import { showFeedbackPrompt } from '../../../features/app-runtime/FeedbackPrompt';
 
 /** Dev-only section (see SettingsView's `import.meta.env.DEV` gate) for
  *  manually exercising flows that are otherwise gated behind real usage
@@ -19,23 +20,19 @@ export const SettingsDebug: React.FC = () => {
                 description='Dev-build-only tools for exercising gated flows without waiting on real triggers.'
             />
             <div className={SettingsClasses.sectionContent}>
-                <div className='flex items-center justify-between gap-4'>
-                    <div>
-                        <p className='text-small text-foreground'>Feedback prompt</p>
-                        <p className='text-label text-muted-foreground'>
-                            Shows the "rate your experience" toast immediately, bypassing the
-                            launch-count gate.
-                        </p>
-                    </div>
+                <SettingAction
+                    title='Feedback prompt'
+                    description='Shows the feedback prompt immediately, bypassing the launch-count gate.'
+                >
                     <Button
                         type='button'
-                        variant='secondary'
-                        size='sm'
-                        onClick={() => showFeedbackPromptToast()}
+                        variant='default'
+                        size='default'
+                        onClick={() => showFeedbackPrompt()}
                     >
                         Test feedback prompt
                     </Button>
-                </div>
+                </SettingAction>
             </div>
         </div>
     );

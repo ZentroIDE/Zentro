@@ -48,6 +48,8 @@ export interface ObjectLeafNode {
     schemaName: string;
     categoryKey: CategoryKey;
     categoryLabel: string;
+    /** The connected user cannot SELECT from this table/view. */
+    noAccess?: boolean;
 }
 
 export interface SchemaBucketNode {

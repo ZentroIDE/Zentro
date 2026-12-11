@@ -243,7 +243,7 @@ export function useResultPanelDeleteRelationships({
                         return (
                             <Button
                                 variant='ghost'
-                                size='sm'
+                                size='default'
                                 disabled={!plan.ok}
                                 title={
                                     plan.ok

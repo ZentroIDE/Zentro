@@ -574,7 +574,7 @@ export const CheckConstraintsView: React.FC<CheckConstraintsViewProps> = ({
                                                 >
                                                     <span className='truncate  text-label'>
                                                         {row.current.name || (
-                                                            <span className='italic text-muted-foreground/50'>
+                                                            <span className='italic text-text-muted'>
                                                                 untitled
                                                             </span>
                                                         )}
@@ -631,7 +631,7 @@ export const CheckConstraintsView: React.FC<CheckConstraintsViewProps> = ({
                                                     }
                                                 >
                                                     {row.current.expression || (
-                                                        <span className='italic text-muted-foreground/40'>
+                                                        <span className='italic text-text-muted'>
                                                             enter check expression
                                                         </span>
                                                     )}

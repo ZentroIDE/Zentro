@@ -4,6 +4,7 @@ import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'node:path';
+import { uiGuardrailsPlugin } from './vite-plugins/uiGuardrails';
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
@@ -12,7 +13,7 @@ export default defineConfig(({ mode }) => {
     const devPort = Number.isFinite(configuredPort) && configuredPort > 0 ? configuredPort : 5173;
 
     return {
-        plugins: [tailwindcss(), react()],
+        plugins: [tailwindcss(), react(), uiGuardrailsPlugin()],
         resolve: {
             alias: {
                 '@': path.resolve(__dirname, './src'),

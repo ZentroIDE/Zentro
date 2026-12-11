@@ -98,13 +98,13 @@ export const MatchedLinesDisplay: React.FC<MatchedLinesDisplayProps> = ({
             {lines.map(line => (
                 <div
                     key={line.lineNumber}
-                    className='flex w-full items-baseline gap-2 py-0.5 rounded-md text-label text-muted-foreground/85 ui-interactive-surface cursor-pointer'
+                    className='flex w-full items-baseline gap-2 py-0.5 rounded-md text-label text-muted-foreground ui-interactive-surface cursor-pointer'
                     onClick={e => {
                         e.stopPropagation();
                         onLineClick(line.lineNumber);
                     }}
                 >
-                    <span className='shrink-0 pl-2 text-right text-muted-foreground/45 select-none'>
+                    <span className='shrink-0 pl-2 text-right text-text-muted select-none'>
                         {line.lineNumber}
                     </span>
                     <span className='truncate'>{highlightMatch(line.text, keyword)}</span>
@@ -287,7 +287,7 @@ export const ScriptSearchResults: React.FC<ScriptSearchResultsProps> = ({
                                 </div>
                             )}
                             {preview && (
-                                <div className='w-full truncate pl-5 pr-2 pb-1 text-label text-muted-foreground/70'>
+                                <div className='w-full truncate pl-5 pr-2 pb-1 text-label text-muted-foreground'>
                                     {preview}
                                 </div>
                             )}

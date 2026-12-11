@@ -20,8 +20,8 @@ const ScriptSearchSummaryBar: React.FC<{ onReplaceQuery: (query: string) => void
     if (!summary) return null;
 
     return (
-        <div className='absolute top-5 right-3 -translate-y-1/2 inline-flex items-center gap-1'>
-            <span className='text-small text-muted-foreground inline-flex select-all items-center gap-1'>
+        <div className='flex shrink-0 items-center gap-1'>
+            <span className='text-label text-muted-foreground inline-flex select-all items-center gap-1 whitespace-nowrap'>
                 Found {summary.matchCount} {summary.matchCount === 1 ? 'match' : 'matches'} in{' '}
                 {summary.fileCount} {summary.fileCount === 1 ? 'file' : 'files'}
             </span>
